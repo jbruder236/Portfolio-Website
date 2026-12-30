@@ -1,0 +1,9 @@
+{
+  "name": "james-bruder-portfolio",
+  "private": true,
+  "type": "module",
+  "homepage": "https://jamesbruder.com/",
+  "scripts": {
+    "test": "node --test tests/portfolio.mjs tests/garage.mjs tests/arcade.mjs tests/driveway.mjs tests/road.mjs tests/publication.mjs"
+  }
+}

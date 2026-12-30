@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0c0c11" />
+    <meta name="author" content="James Bruder" />
+    <link rel="canonical" href="https://jamesbruder.com/" />
+    <meta property="og:title" content="James Bruder · Software Engineer" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://jamesbruder.com/" />
+    <meta property="og:description" content="Step into my garage to explore the software I write, the hardware I build and the places I ride." />
+    <meta property="og:image" content="https://jamesbruder.com/portfolio/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="James Bruder’s 3D garage, with a glowing workbench and a racing cabinet by the open door." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>James Bruder · Software Engineer</title>
+    <meta
+      name="description"
+      content="Explore James Bruder’s garage in Three.js. Embedded software, music-responsive lighting, an arcade cabinet conversion and lossless compression."
+    />
+    <link rel="icon" href="./portfolio/mark.svg" />
+    <link rel="manifest" href="./portfolio/garage.json" />
+    <link rel="apple-touch-icon" href="./portfolio/app-180.png" />
+    <meta name="apple-mobile-web-app-title" content="Garage" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link
+      rel="preload"
+      href="./portfolio/fonts/space-grotesk.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+
+    <link rel="stylesheet" href="./portfolio/arcade/arcade.css" />
+    <link rel="stylesheet" href="./portfolio/site.css" />
+    <link rel="stylesheet" href="./portfolio/outside/outside.css" />
+    <link rel="stylesheet" href="./portfolio/road/road.css" />
+    <noscript>
+      <style>
+        html body {
+          overflow: auto;
+        }
+        .stage,
+        header,
+        footer,
+        .pins,
+        #road,
+        #about a[href="#road"],
+        .hint,
+        .live-only,
+        .demo,
+        #copy {
+          display: none !important;
+        }
+        body main {
+          padding: 8vw;
+          display: block;
+        }
+        main section {
+          margin: 0 auto 5rem;
+        }
+      </style>
+    </noscript>
+    <script type="module" src="./portfolio/site.js"></script>
+  </head>
+  <body>
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></symbol>
+      <symbol id="shrink" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4" /></symbol>
+      <symbol id="drive" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.6" />
+        <circle cx="12" cy="12" r="2" />
+        <path d="M3 10h18M4 14q6-1 6 7m10-7q-6-1-6 7" />
+      </symbol>
+      <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+      <symbol id="orbit" viewBox="0 0 24 24">
+        <path d="M7 12 10 15 7 18M10 15C-1 15 0 6 12 6c11 0 13 7 3 9" />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" /></symbol>
+      <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13" /></symbol>
+      <symbol id="back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" /></symbol>
+      <symbol id="forward" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5" /></symbol>
+      <symbol id="drag" viewBox="0 0 32 24">
+        <path d="m6 8-4 4 4 4m20-8 4 4-4 4M2 12h8m12 0h8" />
+        <circle cx="16" cy="12" r="3.5" />
+      </symbol>
+      <symbol id="github" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M12 .7a11.6 11.6 0 0 0-3.7 22.6c.6.1.8-.2.8-.5v-2.2c-3.2.7-3.9-1.3-3.9-1.3-.5-1.4-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.7.4-1.2.7-1.5-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2 1.9-.6 3.9-.6 5.8 0 2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.7.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3c0 .3.2.6.8.5A11.6 11.6 0 0 0 12 .7Z"
+        />
+      </symbol>
+    </svg>
+    <div class="stage">
+      <canvas
+        id="garage"
+        tabindex="0"
+        aria-label="3D garage. Drag or use arrow keys to look around. Home resets the view."
+      ></canvas>
+      <div class="shade"></div>
+    </div>
+    <header>
+      <a class="brand" href="#home" aria-label="James Bruder · Return to the workbench">
+        <img src="./portfolio/mark.svg" alt="" />
+      </a>
+      <button id="sound" aria-pressed="false" aria-label="Enable sound" title="Enable sound">
+        <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      </button>
+      <button id="menu" aria-label="Open menu" aria-haspopup="dialog" aria-controls="index">
+        <svg viewBox="0 0 24 24"><path d="M3 8h18M3 16h18" /></svg>
+      </button>
+    </header>
+    <dialog id="index" aria-label="Portfolio menu">
+      <button id="dismiss" aria-label="Close menu" autofocus>
+        <svg><use href="#close" /></svg>
+      </button>
+      <nav aria-label="Main">
+        <a href="#home">Garage</a>
+        <a href="#projects">Projects</a>
+        <a href="#driveway">Step outside</a>
+        <a href="#about">About me</a>
+        <a href="#contact">Contact</a>
+      </nav>
+      <div class="options">
+        <a href="https://github.com/jbruder236" target="_blank" rel="noopener">
+          <svg><use href="#github" /></svg> GitHub
+        </a>
+        <button id="fullscreen" hidden>
+          <svg><use href="#expand" /></svg><span>Full screen</span>
+        </button>
+      </div>
+    </dialog>
+    <main>
+      <section id="home">
+        <div class="eyebrow">Software engineer</div>
+        <h1>James Bruder<span>.</span></h1>
+        <a class="flat" href="#projects"
+          >Explore projects <svg><use href="#arrow" /></svg
+        ></a>
+        <div class="hint" aria-hidden="true">
+          <svg><use href="#drag" /></svg>Drag to look around <b></b><span>Tap</span><i>+</i>to explore
+        </div>
+      </section>
+      <section id="projects">
+        <a class="return" href="#home"
+          ><svg><use href="#back" /></svg>Garage</a
+        >
+        <h2>Projects<span>.</span></h2>
+        <div class="list">
+          <a href="#lights"
+            ><small>01</small><span>Sound Lighting<em>Python · Raspberry Pi · Three.js</em></span
+            ><svg><use href="#arrow" /></svg
+          ></a>
+          <a href="#arcade"
+            ><small>02</small><span>Arcade Conversion<em>C++ · Arduino · XInput</em></span
+            ><svg><use href="#arrow" /></svg
+          ></a>
+          <a href="#compression"
+            ><small>03</small><span>M-SEC Compression<em>Python · Algorithms</em></span
+            ><svg><use href="#arrow" /></svg
+          ></a>
+        </div>
+      </section>
+      <section id="lights" class="detail">
+        <a class="return" href="#home"
+          ><svg><use href="#back" /></svg>Garage</a
+        >
+        <h2>Sound Lighting<span>.</span></h2>
+        <div class="stack">Python · Raspberry Pi · Three.js</div>
+        <p>
+          My laptop splits music into six frequency bands. A Raspberry Pi turns them into moving color across
+          100 groups of LEDs.
+        </p>
+        <p>
+          This garage started as a preview for the real lights.
+          <span class="live-only">Listen to hear what’s driving them.</span>
+        </p>
+        <div class="demo palettes" role="group" aria-label="Bench lighting">
+          <button data-light="warm" aria-pressed="true">Ember</button>
+          <button data-light="aurora" aria-pressed="false">Aurora</button>
+          <button data-light="sunset" aria-pressed="false">Sunset</button>
+        </div>
+        <div class="actions">
+          <a
+            href="https://github.com/jbruder236/Sound-Lighting-Project/tree/feature/aurora-web-studio"
+            target="_blank"
+            rel="noopener"
+            ><svg><use href="#github" /></svg>View source <svg><use href="#external" /></svg
+          ></a>
+          <a href="#arcade"
+            >Next project <svg><use href="#arrow" /></svg
+          ></a>
+        </div>
+      </section>
+      <section id="arcade" class="detail">
+        <a class="return" href="#home"
+          ><svg><use href="#back" /></svg>Garage</a
+        >
+        <h2>Arcade <br />Conversion<span>.</span></h2>
+        <div class="stack">C++ · Arduino · XInput</div>
+        <p id="part-story" aria-live="polite">
+          I put a PC and an HD screen inside a Sega Rally cabinet. An Arduino turns the original wheel,
+          shifter and pedals into an XInput controller.
+        </p>
+        <p class="arcade-static">Enable WebGL 2 to turn the cabinet and drive.</p>
+        <div class="live-only assembly" role="group" aria-label="Inspect the arcade cabinet">
+          <button data-part="shell" aria-pressed="true">Cabinet</button>
+          <button data-part="controls" aria-pressed="false">Controls</button>
+          <button data-part="pedals" aria-pressed="false">Pedals</button>
+          <button data-part="rear" aria-pressed="false">PC bay</button>
+        </div>
+        <div class="actions">
+          <button id="play" class="primary live-only" aria-haspopup="dialog">
+            <svg><use href="#drive" /></svg>Play Garage Seven
+          </button>
+          <a href="https://github.com/jbruder236/arcade" target="_blank" rel="noopener"
+            >View source <svg><use href="#external" /></svg
+          ></a>
+        </div>
+        <a href="#compression" class="arcade-next"
+          >Next project <svg><use href="#arrow" /></svg
+        ></a>
+      </section>
+      <section id="compression" class="detail">
+        <a class="return" href="#home"
+          ><svg><use href="#back" /></svg>Garage</a
+        >
+        <h2>M-SEC Compression<span>.</span></h2>
+        <div class="stack">Python · Algorithms · UConn</div>
+        <p>
+          My lossless compressor uses a Burrows–Wheeler transform, move-to-front coding and Huffman coding.
+        </p>
+        <p>Try a word. The notebook sorts its rotations and reads the last column. The $ marks the end.</p>
+        <div class="demo transform">
+          <label for="word">Word</label>
+          <input
+            id="word"
+            value="BANANA"
+            maxlength="9"
+            spellcheck="false"
+            autocomplete="off"
+            aria-label="Word to transform, up to nine letters"
+          />
+          <svg><use href="#arrow" /></svg><output for="word">ANNB$AA</output>
+        </div>
+        <div class="actions">
+          <a href="https://github.com/jbruder236/M-SEC_Compression_Algorithm" target="_blank" rel="noopener"
+            ><svg><use href="#github" /></svg>View source <svg><use href="#external" /></svg
+          ></a>
+          <a href="#lights"
+            >Next project <svg><use href="#arrow" /></svg
+          ></a>
+        </div>
+      </section>
+      <section id="driveway">
+        <a class="return" href="#home"
+          ><svg><use href="#back" /></svg><span>Garage</span></a
+        >
+        <h2>The driveway<span>.</span></h2>
+        <p>Under the hood of my Volvo and inside a Coachmen restoration.</p>
+        <div class="yard-actions">
+          <button id="panel-test" hidden>Test panel</button>
+          <button id="cladding" aria-pressed="false" hidden><span>Show skin</span></button>
+          <button id="ignition" aria-pressed="false" hidden><i></i><span>Start engine</span></button>
+          <button id="cabin-light" aria-pressed="true" hidden><i></i><span>Lights off</span></button>
+          <a id="next-stop" href="#driveway/volvo"
+            ><span>Volvo 240</span><svg><use href="#arrow" /></svg
+          ></a>
+          <a id="next-vehicle" href="#driveway/rv"
+            ><span>Coachmen</span><svg><use href="#arrow" /></svg
+          ></a>
+        </div>
+      </section>
+      <section id="road">
+        <div class="print-title">
+          <a class="return" href="#home"
+            ><svg><use href="#back" /></svg><span>Garage</span></a
+          >
+          <h2>High Pass<span>.</span></h2>
+        </div>
+        <div class="print-controls">
+          <button id="night" aria-label="Stay until night" title="Stay until night" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M20.8 14.7A9 9 0 0 1 9.3 3.2a9 9 0 1 0 11.5 11.5Z" /></svg>
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" />
+            </svg>
+          </button>
+          <a id="next-print" href="#road/rock"
+            ><small id="print-number">01 / 03</small><span>Red Rock</span><svg><use href="#arrow" /></svg
+          ></a>
+        </div>
+      </section>
+      <section id="about">
+        <a class="return" href="#home"
+          ><svg><use href="#back" /></svg>Garage</a
+        >
+        <h2>About me<span>.</span></h2>
+        <p>I’m James, a software engineer who likes to work on both sides of the screen.</p>
+        <p>
+          At Naiad Dynamics, I worked on embedded control systems in C, built a touchscreen interface with C++
+          and Qt, and maintained Debian images for ARM hardware.
+        </p>
+        <p>
+          I studied computer science and engineering at UConn, where I taught a weekly systems programming lab
+          before graduating in 2023. At home, I split my bench time between electronics and old motorcycles.
+        </p>
+        <div class="actions">
+          <a class="primary" href="#contact"
+            >Get in touch <svg><use href="#arrow" /></svg
+          ></a>
+          <a href="#road"
+            >From the road <svg><use href="#arrow" /></svg
+          ></a>
+        </div>
+      </section>
+      <section id="contact">
+        <a class="return" href="#home"
+          ><svg><use href="#back" /></svg>Garage</a
+        >
+        <h2>Get in touch<span>.</span></h2>
+        <p>Have a project in mind or a question about something in the garage? Send me a note.</p>
+        <div class="list">
+          <a href="mailto:jbruder236@gmail.com"
+            >jbruder236@gmail.com <svg><use href="#external" /></svg
+          ></a>
+          <a href="https://github.com/jbruder236" target="_blank" rel="noopener"
+            ><svg><use href="#github" /></svg>GitHub <svg><use href="#external" /></svg
+          ></a>
+        </div>
+        <button id="copy" aria-live="polite">Copy email address</button>
+      </section>
+    </main>
+    <a hidden id="print-rock" href="#road/rock">Red Rock</a>
+    <a hidden id="print-pines" href="#road/pines">Pine Ridge</a>
+    <div id="road-pins" role="group" aria-label="Explore the bike">
+      <button class="pin" id="seat" aria-label="Take a seat"><span>Take a seat</span></button>
+    </div>
+    <div id="yard-pins" role="group" aria-label="Explore outside"></div>
+    <div class="pins" role="group" aria-label="Explore the garage">
+      <a class="pin" href="#lights" data-project="lights"><span>Sound Lighting</span></a>
+      <a class="pin" href="#arcade" data-project="arcade"><span>Arcade Conversion</span></a>
+      <a class="pin" href="#compression" data-project="compression"><span>M-SEC Compression</span></a>
+      <a class="pin" href="#road" data-project="road"><span>From the road</span></a>
+      <a class="pin" href="#driveway" data-project="driveway"><span>Step outside</span></a>
+      <a class="pin" href="#about" data-project="about"><span>About me</span></a>
+      <a class="pin" href="#contact" data-project="contact"><span>Contact</span></a>
+    </div>
+    <span class="caption" role="tooltip" id="piece" hidden></span>
+    <footer>
+      <div class="inspect-bar live-only" role="group" aria-label="Cabinet view">
+        <button id="spin-left" aria-label="Rotate left">
+          <svg><use href="#back" /></svg>
+        </button>
+        <button id="center" aria-label="Recenter cabinet" title="Recenter cabinet">
+          <svg><use href="#orbit" /></svg><span>Drag to orbit</span>
+        </button>
+        <button id="spin-right" aria-label="Rotate right">
+          <svg><use href="#forward" /></svg>
+        </button>
+        <i></i>
+        <button id="zoom-out" aria-label="Zoom out">
+          <svg><use href="#minus" /></svg>
+        </button>
+        <button id="zoom-in" aria-label="Zoom in">
+          <svg><use href="#plus" /></svg>
+        </button>
+        <i></i>
+        <button id="inspect-full" aria-label="Expand cabinet">
+          <svg><use href="#expand" /></svg>
+        </button>
+      </div>
+    </footer>
+    <dialog id="game" aria-label="Garage Seven"></dialog>
+  </body>
+</html>

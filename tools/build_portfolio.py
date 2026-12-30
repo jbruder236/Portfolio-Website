@@ -1,0 +1,149 @@
+"""Check the Pages folder and copy it for an isolated preview or test."""
+
+import argparse
+import shutil
+from pathlib import Path
+
+PROJECT = Path(__file__).resolve().parents[1]
+ROOT = PROJECT / "docs"
+DIST = PROJECT / "dist" / "portfolio"
+FILES = (
+    ".nojekyll",
+    "CNAME",
+    "index.html",
+    "robots.txt",
+    "sitemap.xml",
+    "portfolio/share.jpg",
+    "portfolio/site.css",
+    "portfolio/site.js",
+    "portfolio/scene.js",
+    "portfolio/look.js",
+    "portfolio/drafting.js",
+    "portfolio/road/journal.js",
+    "portfolio/road/road.css",
+    "portfolio/road/pass.webp",
+    "portfolio/road/pass-tall.webp",
+    "portfolio/road/rock.webp",
+    "portfolio/road/rock-tall.webp",
+    "portfolio/road/pines.webp",
+    "portfolio/road/pines-tall.webp",
+    "portfolio/road/trip.js",
+    "portfolio/road/sky.js",
+    "portfolio/road/falls.mp3",
+    "portfolio/road/ridge.mp3",
+    "portfolio/road/brush.js",
+    "portfolio/road/camp.js",
+    "portfolio/road/ridge.js",
+    "portfolio/road/redrock.js",
+    "portfolio/road/outcrops.js",
+    "portfolio/road/nature.js",
+    "portfolio/road/terrain.js",
+    "portfolio/road/bike.js",
+    "portfolio/outside/notes.js",
+    "portfolio/outside/threshold.js",
+    "portfolio/outside/gesture.js",
+    "portfolio/outside/film.js",
+    "portfolio/outside/outside.css",
+    "portfolio/outside/yard.js",
+    "portfolio/outside/street.js",
+    "portfolio/outside/volvo.js",
+    "portfolio/outside/redblock.js",
+    "portfolio/outside/coach.js",
+    "portfolio/outside/coach-shell.js",
+    "portfolio/outside/cabin.js",
+    "portfolio/outside/wiring.js",
+    "portfolio/outside/idle.mp3",
+    "portfolio/outside/evening.webp",
+    "portfolio/outside/looking-in.webp",
+    "portfolio/evening.mp3",
+    "portfolio/switches.mp3",
+    "portfolio/arcade/arcade.css",
+    "portfolio/arcade/cabinet.js",
+    "portfolio/arcade/cape.webp",
+    "portfolio/arcade/card.webp",
+    "portfolio/arcade/cars.js",
+    "portfolio/arcade/circuit.js",
+    "portfolio/arcade/controller.js",
+    "portfolio/arcade/corners.bin",
+    "portfolio/arcade/display.js",
+    "portfolio/arcade/driving-view.js",
+    "portfolio/arcade/electronics.js",
+    "portfolio/arcade/engine.js",
+    "portfolio/arcade/fallback.webp",
+    "portfolio/arcade/game.js",
+    "portfolio/arcade/graphics.js",
+    "portfolio/arcade/header.webp",
+    "portfolio/arcade/hills.webp",
+    "portfolio/arcade/inspect.js",
+    "portfolio/arcade/lod.js",
+    "portfolio/arcade/motorcycles.js",
+    "portfolio/arcade/occlusion.js",
+    "portfolio/arcade/parts.js",
+    "portfolio/arcade/play-cabinet.js",
+    "portfolio/arcade/ridge.webp",
+    "portfolio/arcade/routes.js",
+    "portfolio/arcade/scenery.js",
+    "portfolio/arcade/side.webp",
+    "portfolio/arcade/simulation.js",
+    "portfolio/arcade/tilt.js",
+    "portfolio/arcade/track.js",
+    "portfolio/arcade/visibility.webp",
+    "portfolio/examples.js",
+    "portfolio/bench.js",
+    "portfolio/audio.js",
+    "portfolio/bench.webp",
+    "portfolio/mark.svg",
+    "portfolio/garage.json",
+    "portfolio/app-180.png",
+    "portfolio/app-192.png",
+    "portfolio/app-512.png",
+    "portfolio/workbench.mp3",
+    "portfolio/fonts/dm-sans.woff2",
+    "portfolio/fonts/dm-sans-LICENSE.txt",
+    "portfolio/fonts/space-grotesk.woff2",
+    "portfolio/fonts/space-grotesk-LICENSE.txt",
+    "web/garage.js",
+    "web/workshop.js",
+    "web/bikes.js",
+    "web/details.js",
+    "web/lighting.js",
+    "web/model.js",
+    "web/street.js",
+    "web/vendor/three.module.min.js",
+    "web/vendor/three.core.min.js",
+    "web/vendor/three.LICENSE",
+)
+
+
+def check():
+    # GitHub Pages publishes the whole directory, including files that are
+    # never referenced by the app. Catch accidental additions before merging.
+    actual = set()
+    for path in ROOT.rglob("*"):
+        if path.is_symlink():
+            raise ValueError(f"Unexpected link inside docs: {path}")
+        if path.is_file():
+            actual.add(path.relative_to(ROOT).as_posix())
+    missing = sorted(set(FILES) - actual)
+    extra = sorted(actual - set(FILES))
+    if missing or extra:
+        raise ValueError(f"Missing public files: {missing}. Unlisted public files: {extra}.")
+
+
+def build(destination=DIST):
+    check()
+    for name in FILES:
+        target = destination / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, target)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Verify the public file list without copying it.")
+    if parser.parse_args().check:
+        check()
+        print(f"Checked {len(FILES)} public files")
+    else:
+        build()
+        print(f"Built {len(FILES)} static files in {DIST}")

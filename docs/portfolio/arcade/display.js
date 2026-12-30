@@ -1,0 +1,381 @@
+import { fleet, stopwatch, opponents } from "./simulation.js";
+import { circuits } from "./circuit.js";
+import { courseMap, routeIcon } from "./routes.js";
+
+const icon = (id) => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>';
+const keys = (cap, name) => "<span><kbd>" + cap + "</kbd> " + name + "</span>";
+const instructions = [
+  ["↑", "Accelerate"],
+  ["↓", "Brake / reverse"],
+  ["← →", "Steer"],
+  ["Q E", "Shift down / up"],
+  ["C", "Camera"],
+  ["V", "Cabinet view"],
+  ["T", "Shift assist"],
+  ["Esc", "Pause / resume"],
+  ["P", "Pause"],
+  ["M", "Sound"],
+];
+const button = (action, name, content, cls = "") =>
+  '<button type="button" class="' +
+  cls +
+  '" data-action="' +
+  action +
+  '" aria-label="' +
+  name +
+  '" title="' +
+  name +
+  '">' +
+  content +
+  "</button>";
+const pedal = (action, label) =>
+  '<button type="button" data-input="' + action + '" aria-label="' + action + '">' + label + "</button>";
+
+const phoneIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2" transform="rotate(20 12 12)"/><path d="M2 11q-1-5 5-8M22 13q1 5-5 8"/><path d="M2 6v5l3-2m17 9v-5l-3 2"/></svg>`;
+const tiltGauge = `<div class="tilt-gauge" aria-hidden="true">
+ <div class="axes"><i></i><b></b><em></em></div>
+ <span class="power">Neutral</span>
+</div>`;
+const tiltSwitch = () => button("tilt", "Set up tilt driving", phoneIcon + "Tilt <b>Off</b>", "tilt-pref");
+const distance = (track) => (track.length / 1000).toFixed(2) + " km";
+const terrain = {
+  ridge: "Golden slopes · Corkscrew",
+  hills: "Alpine lake · Uphill esses",
+  cape: "Sunset · Twin bridges",
+};
+export function buildDisplay(dialog) {
+  const $ = (s) => dialog.querySelector(s);
+  const all = (s) => [...dialog.querySelectorAll(s)];
+  const help = instructions.map((pair) => keys(...pair)).join("");
+  dialog.innerHTML = `
+   <canvas class="video" aria-label="Garage Seven 3D racing view"></canvas>
+   <div class="wash"></div>
+   <div class="game-top">
+     ${button("exit", "Back to cabinet", icon("back") + "<span>Cabinet</span>", "leave")}
+     <div class="race-logo" aria-label="Garage Seven">GARAGE <b>7</b></div>
+     <div class="game-tools">
+       ${button("sound", "Engine sound", "<svg viewBox='0 0 24 24'><path d='M11 4 5.5 9H2v6h3.5L11 20Z'/><path class='off' d='m16 9 6 6m0-6-6 6'/><path class='on' d='M15 8q4 4 0 8m3-11q7 7 0 14'/></svg>")}
+       ${button("help", "How to play", "<span>Controls</span><kbd>?</kbd>", "help")}
+       ${button("camera", "Change camera", icon("camera"), "camera-view")}
+       ${button("cabinet", "Cabinet view (V)", icon("drive"), "cab-view")}
+       ${button("pause", "Pause race", "<svg viewBox='0 0 24 24'><path d='M8 5v14m8-14v14' stroke-width='4'/></svg>", "pause")}
+     </div>
+   </div>
+   <div class="select">
+     <div class="driver">
+       <div class="garage-kicker">My garage <i></i> <output class="index"></output></div>
+       <div class="identity" aria-live="polite">
+         <div class="make"></div>
+         <h2 class="model"></h2>
+         <div class="build"></div>
+       </div>
+       <div class="format" role="group" aria-label="Game mode">
+         <button data-mode="race">Circuit race</button>
+         <button data-mode="trial">Time trial</button>
+       </div>
+       <button type="button" class="circuit" data-action="tracks" aria-label="Choose circuit"></button>
+       <div class="preferences">
+         <button class="shift-pref" data-action="assist">Shift assist <b></b></button>
+         ${tiltSwitch()}
+       </div>
+       <div>
+       ${button("start", "Start race", icon("drive") + "Start race <kbd>SPACE</kbd>", "race-start")}
+       </div>
+       <div class="record" aria-live="polite"></div>
+     </div>
+     <div class="show-controls">
+       ${button("prev", "Previous vehicle", icon("back"))}
+       <span>${icon("orbit")} Drag to rotate</span>
+       ${button("next", "Next vehicle", icon("forward"))}
+     </div>
+     <div class="fleet" aria-label="Vehicles" role="group">
+       ${fleet.map(({ year, make, name, color }, i) => `<button data-index="${i}" style="--paint:#${color.toString(16).padStart(6, "0")}" aria-label="${year} ${make} ${name}"><small>${make}</small><strong>${name}</strong></button>`).join("")}
+     </div>
+   </div>
+   <div class="race-hud">
+     <div class="timing">
+       <div class="rank"><small>Position</small><strong></strong><span></span></div>
+       <div class="lap"><small>Lap</small><strong></strong><span></span></div>
+       <div class="clock"><small>Lap time</small><output></output></div>
+     </div>
+     <div class="timed"><span>Best lap</span> <output></output></div>
+     <div class="course-map"><canvas width="456" height="400" aria-label="Track map"></canvas></div>
+     <div class="speedometer">
+       <svg class="rev" viewBox="0 0 200 200" aria-hidden="true">
+         <path class="base" d="M26 152 A90 90 0 1 1 174 152" pathLength="100"/>
+         <path class="rpm" d="M26 152 A90 90 0 1 1 174 152" pathLength="100"/>
+         <path class="redline" d="M26 152 A90 90 0 1 1 174 152" pathLength="100"/>
+       </svg>
+       <div class="gear-box"><span>Gear</span><b class="gear"></b></div><strong class="speed"></strong><small>km/h</small>
+       <span class="drive-mode"></span>
+     </div>
+     <div class="swipe-guide" aria-hidden="true">${["left", "right"].map(() => "<div><b>⌃</b>+<i></i>−<b>⌄</b></div>").join("")}</div>
+     <div class="count"></div>
+     <div class="warning"></div>
+     <div class="flash"></div>
+     <div class="legend">
+       ${keys("↑", "Gas")}${keys("↓", "Brake")}${keys("← →", "Steer")}${keys("Q E", "Shift − / +")}${keys("C", "View")}${keys("V", "Cabinet")}${keys("P", "Pause")}
+     </div>
+     <div class="touch">
+       <div>${pedal("left", icon("back"))}${pedal("right", icon("forward"))}</div>
+       <div>${button("down", "Shift down", "−")}${button("up", "Shift up", "+")}</div>
+       <div>${pedal("brake", "Brake")}${pedal("gas", "Gas")}</div>
+       <div class="motion-tools">
+         ${button("tilt", "Set up tilt driving", phoneIcon + "Tilt", "quick-tilt")}
+         ${button("center", "Recenter tilt", tiltGauge + "<span>Center</span>", "calibrate")}
+       </div>
+     </div>
+   </div>
+   <div class="overlay">
+     <div class="sheet" role="group" aria-labelledby="sheet-title">
+       <div class="garage-kicker venue"></div>
+       <h2 id="sheet-title" tabindex="-1"></h2>
+       <div class="result"></div>
+       <div class="track-list">
+         ${circuits
+           .map(
+             (track, i) => `<button type="button" data-track="${track.id}">
+          <span><small>0${i + 1} &nbsp; / &nbsp; ${distance(track)}</small><strong>${track.name}</strong><em>${terrain[track.id]}</em></span>
+          ${routeIcon(track)}
+         </button>`,
+           )
+           .join("")}
+         ${button("select", "Back to garage", icon("back") + " My garage")}
+       </div>
+       <div class="tilt-sheet">
+         <div class="calibration">
+          ${tiltGauge}
+          <div>
+           <p>Lean left or right to steer.</p>
+           <p>Tip forward to accelerate and back to brake.</p>
+           <p>Swipe up for a higher gear or down for a lower one. Either side works.</p>
+          </div>
+         </div>
+         <p class="motion-status" role="status"></p>
+         <div class="tilt-actions">${button("accept", "Set neutral", "Set neutral", "race-start")}${button("buttons", "Use touch buttons", "Use buttons")}</div>
+       </div>
+       <div class="how">
+         <div>${help}</div>
+         <p>WASD also works. Hold brake at a stop to reverse. Shift assist changes gear for you. Use Q and E or the left and right Shift keys to override it. Press T for manual shifting.</p>
+         <p class="phone-help">Choose Tilt to steer by leaning. Tip forward for gas or back for brake. Tap Center to reset. Swipe up for a higher gear or down for a lower one. Either side works. With buttons, hold steering and a pedal together.</p>
+         <div class="preferences">${tiltSwitch()}<button class="shift-pref" data-action="assist">Shift assist <b></b></button></div>
+         <p class="pad-info" hidden><output></output> <button type="button" data-action="pedals">Swap pedals (F)</button></p>
+       </div>
+       <div class="choices">
+         ${button("resume", "Resume race", "Resume", "race-start")}
+         ${button("restart", "Restart race", "Race again")}
+         ${button("select", "Choose vehicle", "My garage")}
+         ${button("closeHelp", "Back to selection", "Got it", "race-start")}
+         ${button("exit", "Return to cabinet", "Exit")}
+       </div>
+     </div>
+   </div>
+   <div class="preparing" role="status"><div></div></div>
+ `;
+  const rotate = $(".show-controls span"),
+    legend = $(".legend");
+  const defaultHint = rotate.innerHTML,
+    defaultLegend = legend.innerHTML;
+  function controller(profile, swap) {
+    const drive = profile === "drive";
+    const padInfo = $(".pad-info");
+    padInfo.hidden = !profile;
+    if (!profile) {
+      rotate.innerHTML = defaultHint;
+      legend.innerHTML = defaultLegend;
+      return;
+    }
+    const throttle = swap ? "LT" : "RT",
+      brake = swap ? "RT" : "LT";
+    const start = drive ? "Start" : "A",
+      view = drive ? "Back" : "B",
+      lever = drive ? "B X" : "↑ ↓";
+    rotate.textContent = start + " to start · " + view + " to change event";
+    legend.innerHTML =
+      keys("L", "Steer") +
+      keys(throttle, "Gas") +
+      keys(brake, "Brake") +
+      keys(lever, "Shift − / +") +
+      keys(view, "View") +
+      keys(start, "Pause");
+    $(".pad-info output").textContent =
+      "Controller connected. " + throttle + " accelerates. " + brake + " brakes. Use " + lever + " to shift.";
+    $(".pad-info button").setAttribute("aria-pressed", String(swap));
+  }
+  const drawMap = courseMap($(".course-map canvas"));
+  function venue(track) {
+    $(".venue").innerHTML = track.name + " <i></i> " + distance(track);
+  }
+  function select(i, mode, auto, best, track) {
+    venue(track);
+    const v = fleet[i];
+    $(".preparing > div").innerHTML =
+      routeIcon(track) +
+      "<span>" +
+      track.name +
+      "</span><small>" +
+      v.make +
+      " " +
+      v.name +
+      " · " +
+      distance(track) +
+      "</small>";
+    for (const b of all("[data-track]")) b.setAttribute("aria-pressed", String(b.dataset.track === track.id));
+    $(".index").textContent = "0" + (i + 1) + " / 07";
+    $(".make").textContent = v.year + " " + v.make;
+    $(".model").textContent = v.name;
+    $(".build").textContent = v.detail;
+    $(".driver").classList.toggle("long-name", v.name.length > 7);
+    $(".circuit").setAttribute("aria-label", "Choose circuit, " + track.name);
+    $(".circuit").innerHTML =
+      routeIcon(track) +
+      "<span><strong>" +
+      track.name +
+      "</strong><small>" +
+      distance(track) +
+      " · " +
+      (mode === "race" ? "2 laps · " + (opponents(i, track).length + 1) + " drivers" : "1 lap · Solo") +
+      "</small></span>" +
+      icon("forward");
+    assist(auto);
+    $(".record").textContent = best ? "Personal best  " + stopwatch(best.time) : "";
+    for (const btn of all("[data-mode]")) btn.setAttribute("aria-pressed", String(mode === btn.dataset.mode));
+    for (const tab of all(".fleet button"))
+      tab.setAttribute("aria-pressed", String(i === Number(tab.dataset.index)));
+    const picked = $(".fleet [aria-pressed=true]");
+    const strip = $(".fleet");
+    strip.scrollLeft = picked.offsetLeft - (strip.clientWidth - picked.offsetWidth) / 2;
+  }
+  function assist(auto) {
+    for (const button of all(".shift-pref")) {
+      button.querySelector("b").textContent = auto ? "On" : "Off";
+      button.setAttribute("aria-pressed", String(auto));
+    }
+  }
+  function tilt(enabled) {
+    dialog.classList.toggle("tilting", enabled);
+    for (const b of all(".tilt-pref")) {
+      b.setAttribute("aria-pressed", String(enabled));
+      b.querySelector("b").textContent = enabled ? "On" : "Off";
+    }
+  }
+  function motionStatus(status, message) {
+    $(".motion-status").textContent =
+      message ||
+      (status === "ready"
+        ? "Hold your phone in a comfortable driving position, then set neutral."
+        : status === "rotate"
+          ? "Adjusting to the new screen orientation…"
+          : "Waiting for motion access…");
+    $('[data-action="accept"]').disabled = status !== "ready";
+    $(".calibration").hidden = status === "error";
+  }
+  const preview = $(".calibration .tilt-gauge"),
+    feedback = $(".calibrate .tilt-gauge");
+  function gauge({ steer, gas, brake }, setup = false) {
+    const gauge = setup ? preview : feedback;
+    const power = gas - brake;
+    gauge.style.setProperty("--steer", (steer * 50).toFixed(2) + "%");
+    gauge.style.setProperty("--pedal", (-power * 50).toFixed(2) + "%");
+    gauge.style.setProperty("--level", Math.abs(power * 50).toFixed(2) + "%");
+    const reading = Math.round(Math.abs(power) * 100);
+    const type = reading < 1 ? "idle" : power > 0 ? "gas" : "brake";
+    const label = type === "idle" ? "Neutral" : type + " " + reading + "%";
+    const out = gauge.lastElementChild;
+    if (gauge.dataset.pedal !== type) gauge.dataset.pedal = type;
+    if (out.textContent !== label) out.textContent = label;
+  }
+  function overlay(state, session, best, personalBest) {
+    $("#sheet-title").textContent =
+      state === "tilt"
+        ? "Tilt driving"
+        : state === "tracks"
+          ? "Choose circuit"
+          : state === "help"
+            ? "How to drive"
+            : state === "pause"
+              ? "Paused"
+              : session.mode === "trial"
+                ? "Lap complete"
+                : session.place === 1
+                  ? "First place"
+                  : "Finished " + ["", "1st", "2nd", "3rd", "4th"][session.place];
+    if (state === "finish") {
+      $(".result").textContent =
+        (personalBest ? "New best lap!  " : "") +
+        "Total " +
+        stopwatch(session.time) +
+        "   ·   Best " +
+        stopwatch(best.time);
+    }
+    if (state === "tracks") $(".venue").textContent = "Garage Seven";
+    $(".overlay").scrollTop = 0;
+    $("#sheet-title").focus({ preventScroll: true });
+  }
+  const dial = $(".rpm"),
+    clock = $(".clock output"),
+    speed = $(".speed"),
+    gear = $(".gear"),
+    rank = $(".rank strong"),
+    lap = $(".lap strong"),
+    guide = $(".warning"),
+    count = $(".count"),
+    mode = $(".drive-mode");
+  function meter(session, countdown, best) {
+    const p = session.player;
+    $(".rank").hidden = !session.rivals.length;
+    rank.textContent = session.place;
+    $(".rank span").textContent = " / " + (session.rivals.length + 1);
+    lap.textContent = Math.min(session.laps, session.splits.length + 1);
+    $(".lap span").textContent = " / " + session.laps;
+    clock.textContent = stopwatch(p.finished ? session.splits.at(-1) : session.time - session.lapStart);
+    $(".timed output").textContent = best ? stopwatch(best.time) : "–:––.–––";
+    speed.textContent = Math.round(Math.abs(p.speed) * 3.6);
+    const nextGear = p.speed < 0 ? "R" : String(p.gear);
+    if (gear.textContent !== nextGear) {
+      gear.textContent = nextGear;
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        gear.animate?.([{ transform: "scale(1.34)", background: "#fff" }, { transform: "scale(1)" }], {
+          duration: 220,
+        });
+    }
+    dialog.classList.toggle("grid", countdown > 0 || session.time < 2.25);
+    mode.textContent = session.auto && !p.override ? "Auto" : "Manual";
+    dial.style.strokeDasharray = 100 * Math.min(1, p.revs) + " 100";
+    dial.style.stroke = p.revs > 0.9 ? "#ff3823" : "#ff8a42";
+    count.textContent = countdown > 0 ? Math.min(3, Math.ceil(countdown)) : session.time < 0.73 ? "GO" : "";
+    guide.textContent =
+      p.impact > 0.64
+        ? "Contact"
+        : p.gravel
+          ? "Off track"
+          : p.warning
+            ? "Brake"
+            : p.revs > 0.94 && (!session.auto || p.override) && p.gear < p.spec.gears
+              ? "Shift up"
+              : "";
+    drawMap(session);
+  }
+  return {
+    canvas: $(".video"),
+    select,
+    assist,
+    tilt,
+    motionStatus,
+    gauge,
+    controller,
+    meter,
+    overlay,
+    flash(text) {
+      $(".flash").textContent = text;
+    },
+    sound(on) {
+      $('[data-action="sound"]').setAttribute("aria-pressed", String(on));
+    },
+    state(value) {
+      dialog.dataset.state = value;
+      for (const cls of ["select", "game-top", "race-hud"])
+        $("." + cls).inert = !["drive", "select"].includes(value);
+    },
+  };
+}

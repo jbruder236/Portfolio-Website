@@ -1,0 +1,314 @@
+// The tape follows the music in the room, never the ear's distance from
+// the speaker. Effects and the outside ambience stay out of its analyser.
+const edges = [40, 160, 400, 1000, 2500, 6000, 12000];
+const preference = "workbench.muted";
+export function setupSound(button) {
+  const AudioEngine = window.AudioContext || window.webkitAudioContext;
+  let ambience;
+  let muted = false,
+    paused = false,
+    context,
+    master,
+    filters,
+    analyser,
+    bins,
+    limits;
+  let room = "home",
+    bearing = 1,
+    sleeping,
+    clips,
+    requested,
+    pending = 0;
+  const music = {},
+    air = {},
+    ridge = {},
+    falls = {};
+  try {
+    muted = localStorage.getItem(preference) === "yes";
+  } catch {}
+  const active = () => !muted && !paused && !document.hidden;
+  const running = () => context?.state === "running" || !!(ambience && !ambience.paused);
+  function label() {
+    const on = active() && running();
+    button.setAttribute("aria-pressed", String(!!on));
+    button.toggleAttribute("data-muted", muted);
+    button.title = on ? "Mute sound" : "Enable sound";
+    button.setAttribute("aria-label", button.title);
+  }
+  label();
+  function automate(parameter, value, delay = 0.17) {
+    if (parameter && Math.abs(parameter.value - value) > 0.0001)
+      parameter.setTargetAtTime(value, context.currentTime, delay);
+  }
+  const traveling = () => room === "pass" || room === "rock" || room === "pines";
+  // A link straight to the mountains needs no garage soundtrack. The other
+  // loops keep their place at zero gain if we come back through the prints.
+  function layers() {
+    if (!context || !active()) return;
+    if (traveling()) {
+      loop(ridge, "./road/ridge.mp3", ridge.gain);
+      if (room === "pines") loop(falls, "./road/falls.mp3", falls.gain);
+    } else {
+      loop(air, "./evening.mp3", air.gain);
+      loop(music, "./workbench.mp3", analyser);
+    }
+  }
+  function orient(page, angle) {
+    const changed = room !== page;
+    room = page;
+    bearing = angle;
+    if (!context) {
+      if (changed && ambience && active()) sync();
+      return;
+    }
+    if (changed) layers();
+    const forest = page === "pines";
+    const road = traveling();
+    automate(ridge.gain.gain, forest ? 0.085 : road ? 0.199 : 0, 0.361);
+    automate(falls.gain.gain, forest ? 0.198 + 0.063 * Math.cos(angle) : 0, 0.298);
+    automate(falls.pan?.pan, forest ? -0.59 * Math.sin(angle) : 0);
+    if (road) {
+      automate(music.gain.gain, 0, 0.23);
+      automate(air.gain.gain, 0, 0.28);
+      return;
+    }
+    const outside = page === "driveway",
+      inCabin = page === "cabin";
+    const close = page === "lights",
+      garage = page === "home";
+    const facing = Math.cos(angle - 1.02);
+    automate(music.pan?.pan, garage ? 0.58 * Math.sin(1.02 - angle) : outside ? -0.41 * Math.sin(angle) : 0);
+    automate(air.pan?.pan, garage ? -0.42 * Math.sin(angle) : 0);
+    automate(
+      air.gain.gain,
+      outside ? 0.85 : inCabin ? 0.23 : close ? 0.13 : garage ? 0.45 + 0.236 * Math.cos(angle) : 0.28,
+    );
+    automate(
+      music.gain.gain,
+      outside
+        ? 0.034 - 0.018 * Math.cos(angle)
+        : inCabin
+          ? 0.009
+          : close
+            ? 0.5
+            : garage
+              ? 0.107 + 0.071 * facing
+              : page === "arcade"
+                ? 0.077
+                : 0.036,
+    );
+    automate(
+      filters.frequency,
+      outside
+        ? 650 - 150 * Math.cos(angle)
+        : inCabin
+          ? 290
+          : close
+            ? 16500
+            : garage
+              ? 2600 + 1750 * facing
+              : 1050,
+    );
+  }
+  async function buffer(file) {
+    const response = await fetch(new URL(file, import.meta.url));
+    if (!response.ok) throw new Error(`${file} is unavailable`);
+    return context.decodeAudioData(await response.arrayBuffer());
+  }
+  function source(data, output) {
+    const node = context.createBufferSource();
+    node.buffer = data;
+    node.connect(output);
+    return node;
+  }
+  function channel(bus) {
+    bus.gain = context.createGain();
+    bus.gain.gain.value = 0;
+    bus.pan = context.createStereoPanner?.();
+    if (bus.pan) bus.gain.connect(bus.pan).connect(master);
+    else bus.gain.connect(master);
+  }
+  async function loop(bus, file, target) {
+    if (bus.started) return;
+    bus.started = true;
+    try {
+      const node = source(await buffer(file), target);
+      node.loop = true;
+      node.start();
+      bus.playing = true;
+    } catch {
+      bus.started = false;
+    }
+  }
+  function click(index = 1) {
+    if (!active() || !context) return;
+    if (!clips) {
+      pending = index;
+      return;
+    }
+    const tap = context.createGain();
+    tap.gain.value = index === 0 ? 0.25 : 0.18;
+    tap.connect(master);
+    const node = source(clips, tap);
+    node.onended = () => tap.disconnect();
+    node.start(0, index * 0.64, 0.64);
+  }
+  // One continuous recording runs from the starter into the idle. Killing
+  // the ignition also cancels a pending decode if the visitor leaves early.
+  let idleBuffer,
+    engineOn = false,
+    idleSource,
+    ignition = 0;
+  async function engine(on) {
+    engineOn = on;
+    const ticket = ++ignition;
+    if (idleSource) {
+      idleSource.gain.gain.setTargetAtTime(0, context.currentTime, 0.052);
+      idleSource.clip.stop(context.currentTime + 0.36);
+      idleSource = null;
+    }
+    if (!on || !active() || !context) return;
+    try {
+      idleBuffer ??= buffer("./outside/idle.mp3");
+      const data = await idleBuffer;
+      if (ticket !== ignition) return;
+      const gain = context.createGain();
+      gain.gain.value = 0.29;
+      gain.connect(master);
+      const clip = source(data, gain);
+      clip.loop = true;
+      clip.loopStart = 4.9;
+      clip.loopEnd = Math.min(data.duration, 11.1);
+      clip.onended = () => gain.disconnect();
+      idleSource = { clip, gain };
+      clip.start();
+    } catch {
+      idleBuffer = null;
+    }
+  }
+  function prepare() {
+    context = new AudioEngine();
+    context.onstatechange = label;
+    master = context.createGain();
+    master.gain.value = 0;
+    master.connect(context.destination);
+    channel(ridge);
+    channel(falls);
+    channel(air);
+    channel(music);
+    filters = context.createBiquadFilter();
+    filters.type = "lowpass";
+    filters.Q.value = -1;
+    analyser = context.createAnalyser();
+    analyser.fftSize = 2048;
+    analyser.smoothingTimeConstant = 0.65;
+    analyser.maxDecibels = -12;
+    bins = new Uint8Array(analyser.frequencyBinCount);
+    limits = edges.map((hz) =>
+      Math.min(bins.length, Math.round((hz * analyser.fftSize) / context.sampleRate)),
+    );
+    analyser.connect(filters).connect(music.gain);
+    orient(room, bearing);
+  }
+  function sync() {
+    clearTimeout(sleeping);
+    // Some embedded browsers have a media player but no Web Audio API.
+    if (!AudioEngine) {
+      if (!ambience) {
+        ambience = new Audio();
+        ambience.loop = true;
+        ambience.addEventListener("playing", label);
+        ambience.addEventListener("error", () => {
+          button.hidden = true;
+        });
+      }
+      if (active()) {
+        const file =
+          room === "pines" ? "./road/falls.mp3" : traveling() ? "./road/ridge.mp3" : "./evening.mp3";
+        const href = new URL(file, import.meta.url).href;
+        if (ambience.src !== href) {
+          ambience.volume = traveling() ? 0.217 : 0.42;
+          ambience.src = href;
+        }
+        if (ambience.paused) ambience.play().then(label).catch(label);
+      } else ambience.pause();
+      label();
+      return;
+    }
+    if (!active()) {
+      label();
+      if (!master) return;
+      master.gain.setTargetAtTime(0, context.currentTime, 0.018);
+      sleeping = setTimeout(() => {
+        if (!active()) context.suspend().catch(() => {});
+      }, 140);
+      return;
+    }
+    try {
+      if (!context) prepare();
+      context.resume().then(label).catch(label);
+      master.gain.setTargetAtTime(1, context.currentTime, 0.04);
+      if (!requested) {
+        requested = buffer("./switches.mp3")
+          .then((data) => {
+            clips = data;
+            click(pending);
+          })
+          .catch(() => {
+            requested = null;
+          });
+      }
+      layers();
+      if (engineOn && !idleSource) engine(true);
+    } catch {
+      label();
+    }
+  }
+  // Use a real gesture even on desktop. Safari may unlock audio on touchend.
+  function unlock(event) {
+    if (!event.isTrusted || !active() || button.contains(event.target) || event.key === "Tab") return;
+    if (!running()) sync();
+  }
+  for (const event of ["pointerup", "touchend", "keydown"])
+    document.addEventListener(event, unlock, { capture: true, passive: true });
+  button.onclick = () => {
+    muted = active() && running();
+    try {
+      localStorage.setItem(preference, muted ? "yes" : "no");
+    } catch {}
+    sync();
+    if (!muted && clips) click(0);
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (context || ambience) sync();
+  });
+  // Listen after the marker handlers. Touch activates a marker on pointerup,
+  // then some browsers send a second, cancelled compatibility click.
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("#sound,#game")) return;
+    const el = e.target.closest("a,button");
+    if (!el || (e.defaultPrevented && el.matches(".pin"))) return;
+    const hash = el.hash;
+    click(hash === "#compression" ? 2 : hash === "#arcade" || el.id === "play" ? 3 : 1);
+  });
+  return {
+    engine,
+    orient,
+    pause(value) {
+      paused = value;
+      if (context || ambience) sync();
+    },
+    get muted() {
+      return muted;
+    },
+    bands() {
+      if (!active() || !music.playing || context.state !== "running") return null;
+      analyser.getByteFrequencyData(bins);
+      return limits.slice(0, -1).map((start, band) => {
+        let peak = 0;
+        for (let i = start; i < limits[band + 1]; i++) peak = Math.max(peak, bins[i]);
+        return (peak / 255) ** 2;
+      });
+    },
+  };
+}

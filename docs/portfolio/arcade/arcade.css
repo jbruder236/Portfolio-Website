@@ -1,0 +1,2181 @@
+/* Project 02. The exhibit stays in the original, shared WebGL stage. */
+body[data-page="arcade"] #garage {
+  touch-action: none;
+  cursor: grab;
+}
+body[data-page="arcade"] #garage:active {
+  cursor: grabbing;
+}
+body[data-page="arcade"].ready:not(.full) .shade {
+  background:
+    linear-gradient(90deg, #090910fc 2%, #090a0ff2 29%, #090a0fb0 40%, transparent 54%),
+    linear-gradient(180deg, #080914e0, transparent 19%, transparent 83%, #080913ad);
+}
+body[data-page="arcade"].full .shade {
+  background: none;
+}
+
+body[data-page="arcade"] .stage {
+  background-color: #10101b;
+}
+#arcade .arcade-static {
+  display: none;
+}
+body[data-page="arcade"].static:not(.ready) .stage {
+  background: #0b0b13;
+}
+body[data-page="arcade"].static:not(.ready) .stage::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 37%;
+  background: url("./fallback.webp") center / auto 100% no-repeat;
+}
+body.static:not(.ready) #arcade .arcade-static {
+  display: block;
+  font-size: 14px;
+  margin-top: 15px;
+  color: #ffab7b;
+}
+#arcade .actions {
+  gap: clamp(14px, 2vw, 32px);
+  margin-top: clamp(16px, 3vh, 34px);
+}
+#arcade .actions a {
+  font-size: 15px;
+}
+#arcade #play {
+  gap: 0.68em;
+  white-space: nowrap;
+  font-weight: 700;
+}
+#play svg {
+  width: 23px;
+  height: 23px;
+}
+#arcade .stack {
+  margin-bottom: 1.1em;
+}
+#part-story {
+  min-height: 4.6em;
+}
+.assembly {
+  display: flex;
+  gap: 1.55em;
+  margin-top: clamp(14px, 2.6vh, 32px);
+  font-size: clamp(14px, 1.02vw, 17px);
+  border-bottom: 1px solid #ffffff29;
+  width: fit-content;
+  max-width: 100%;
+}
+.assembly button {
+  height: 41px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: #c3c2ca;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.assembly button:hover {
+  color: white;
+}
+.assembly button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.arcade-next {
+  font-size: 14px;
+  gap: 7px;
+  margin-top: 1.1em;
+  color: #dedde4;
+  min-height: 36px;
+}
+.arcade-next svg {
+  width: 16px;
+}
+.caption {
+  position: fixed;
+  pointer-events: none;
+  z-index: 3;
+  font-size: 14px;
+  border: 1px solid #fff4;
+  border-radius: 8px;
+  background: #0d0d15ed;
+  padding: 8px 13px;
+  box-shadow: 0 4px 20px #09081650;
+}
+.inspect-bar {
+  position: fixed;
+  bottom: calc(var(--rail) * 0.5);
+  left: 68.5%;
+  transform: translate(-50%, 50%);
+  padding: 1px 5px;
+  gap: 2px;
+  display: none;
+  border: 1px solid #fff4;
+  border-radius: 26px;
+  background: #0e0e17ad;
+  backdrop-filter: blur(18px);
+  pointer-events: auto;
+  white-space: nowrap;
+}
+body[data-page="arcade"].ready .inspect-bar {
+  display: flex;
+  align-items: center;
+}
+body[data-page="arcade"].full .inspect-bar {
+  left: 50%;
+}
+.inspect-bar i {
+  height: 20px;
+  width: 1px;
+  background: #fff4;
+  margin: 0 3px;
+}
+.inspect-bar button {
+  min-width: 39px;
+}
+#center {
+  gap: 7px;
+}
+#center svg {
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+}
+#arcade h2 br {
+  display: block;
+}
+/* Cabinet-to-screen transition and the racing interface. */
+body.launching {
+  overflow: hidden;
+}
+.launching main,
+.launching header,
+.launching footer,
+.launching .shade {
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.36s;
+}
+#game {
+  --unit: max(clamp(14px, 3.5vw, 64px), env(safe-area-inset-left), env(safe-area-inset-right));
+  --race-white: #fffaf1;
+  --hint: #d0d1da;
+  inset: 0;
+  max-width: none;
+  max-height: none;
+  width: 100vw;
+  height: 100dvh;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: #0b0c12;
+  color: var(--race-white);
+  font-family: DM, Arial, sans-serif;
+  font-weight: 600;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: none;
+  user-select: none;
+}
+#game::backdrop {
+  background: #090910;
+}
+#game:focus {
+  outline: 0;
+}
+#game * {
+  box-sizing: border-box;
+}
+#game h2 {
+  color: inherit;
+  letter-spacing: -0.061em;
+  margin: 0;
+  line-height: 0.99;
+  max-width: none;
+}
+#game button {
+  font: inherit;
+  pointer-events: auto;
+  touch-action: none;
+}
+#game .video {
+  visibility: visible;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: default;
+}
+#game[data-state="select"] .video {
+  cursor: grab;
+}
+#game[data-state="select"] .video:active {
+  cursor: grabbing;
+}
+#game canvas {
+  pointer-events: auto;
+}
+#game .wash,
+#game .race-hud,
+#game .overlay,
+#game .select,
+#game .preparing {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#game .wash {
+  background:
+    linear-gradient(90deg, #090a10fc, #090a11d4 22%, transparent 54%),
+    linear-gradient(180deg, #07070da8, transparent 27%, transparent 58%, #0a0a10e8 89%, #0a0a10);
+}
+#game:not([data-state="select"]) .select,
+#game:not([data-state="drive"]) .race-hud,
+#game:not([data-state="load"]) .preparing,
+#game:not([data-state="select"], [data-state="drive"]) .game-top,
+#game:is([data-state="select"], [data-state="drive"], [data-state="load"]) .overlay,
+#game:not([data-state="pause"]) [data-action="resume"],
+#game:not([data-state="finish"]) .result,
+#game:is([data-state="tracks"], [data-state="tilt"]) :is(.choices, .how),
+#game:not([data-state="tracks"]) .track-list,
+#game:not([data-state="tilt"]) .tilt-sheet,
+#game:not([data-state="pause"]) .how .preferences,
+#game[data-state="finish"] .how,
+#game[data-state="help"] .choices button:not([data-action="closeHelp"]),
+#game:not([data-state="help"]) [data-action="closeHelp"],
+#game[data-state="select"] .pause,
+#game[data-state="drive"] :is(.leave, .race-logo, .help),
+#game [aria-pressed="true"] .off,
+#game [aria-pressed="false"] .on {
+  display: none;
+}
+#game .game-top {
+  position: absolute;
+  left: var(--unit);
+  right: var(--unit);
+  top: max(22px, env(safe-area-inset-top), 3.6vh);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 3;
+  pointer-events: none;
+}
+#game .game-tools {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+#game .game-tools button,
+#game .leave,
+#game .show-controls button {
+  height: 45px;
+  min-width: 45px;
+  padding-inline: 12px;
+  color: #fff;
+  background: #111119a3;
+  border: 1px solid #ffffff40;
+  border-radius: 99px;
+  font-size: 15px;
+  gap: 9px;
+  backdrop-filter: blur(17px);
+}
+#game .leave {
+  padding-inline: 18px 23px;
+}
+#game .game-tools .help {
+  padding-left: 16px;
+}
+#game :is(.game-tools, .show-controls) button:hover,
+#game .leave:hover {
+  background: #32313b;
+}
+#game kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font:
+    700 12px/1 DM,
+    sans-serif;
+  min-width: 22px;
+  height: 22px;
+  letter-spacing: 0.04em;
+  border: 1px solid #ffffff78;
+  border-radius: 5px;
+  padding: 0 4px;
+}
+.race-logo {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%) skewX(-13deg);
+  display: flex;
+  align-items: center;
+  font:
+    700 27px/0.75 Space,
+    Arial,
+    sans-serif;
+  letter-spacing: -0.077em;
+}
+.race-logo b {
+  font-size: 43px;
+  color: var(--accent);
+  letter-spacing: -0.1em;
+  padding-left: 4px;
+}
+.race-logo::before {
+  content: "";
+  width: 9px;
+  height: 21px;
+  margin-right: 4px;
+  border-left: 3px solid var(--accent);
+  border-right: 5px solid var(--accent);
+}
+#game .driver {
+  position: absolute;
+  left: calc(var(--unit) * 1.6);
+  top: 47%;
+  transform: translateY(-50%);
+  width: min(35vw, 540px);
+}
+#game .garage-kicker {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  color: var(--accent);
+  text-transform: uppercase;
+  font: 700 clamp(12px, 1.025vw, 16px)/1.3 monospace;
+  letter-spacing: 0.13em;
+}
+#game .garage-kicker output {
+  font: inherit;
+  letter-spacing: 0.065em;
+}
+#game .garage-kicker i {
+  width: 35px;
+  height: 1px;
+  background: currentColor;
+}
+#game .identity {
+  min-height: min(15vw, 24vh);
+  padding-top: min(2.3vw, 3.7vh);
+}
+#game .make {
+  font:
+    500 min(2.37vw, 4vh)/1.16 Space,
+    sans-serif;
+  letter-spacing: -0.045em;
+}
+#game .model {
+  font:
+    700 min(6.16vw, 9vh)/1 Space,
+    sans-serif;
+  margin: 5px 0 12px;
+  white-space: nowrap;
+}
+#game .long-name .model {
+  font-size: min(5.51vw, 8vh);
+}
+#game .build {
+  color: #dedee1;
+  font-size: clamp(14px, 1.12vw, 19px);
+  font-weight: 450;
+}
+#game .format {
+  width: fit-content;
+  display: flex;
+  gap: 22px;
+  border-bottom: 1px solid #fffa;
+  line-height: 1;
+}
+#game .format button {
+  min-height: 45px;
+  white-space: nowrap;
+  color: #dcdae3;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  font-size: clamp(15px, 1.17vw, 20px);
+}
+#game .format button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+#game .circuit,
+#game button.shift-pref,
+#game .record {
+  font-size: clamp(13px, 1.018vw, 18px);
+  color: #d3d1da;
+}
+#game button.circuit {
+  display: flex;
+  gap: 14px;
+  height: clamp(54px, 7.3vh, 84px);
+  text-align: left;
+  margin-top: 0.6em;
+  padding-inline: 0 12px;
+  color: var(--race-white);
+}
+#game .circuit :is(strong, small) {
+  display: block;
+}
+#game .circuit strong {
+  font-size: 1.18em;
+  letter-spacing: -0.025em;
+}
+#game .circuit small {
+  color: #c3c3cd;
+  font-size: 0.95em;
+}
+#game .route {
+  color: var(--race-white);
+  width: 3.4em;
+  height: 100%;
+  stroke-width: 19;
+  filter: drop-shadow(0 2px 3px #000a);
+}
+#game .route circle {
+  fill: var(--accent);
+  stroke: #1d1e25;
+  stroke-width: 6;
+}
+#game .circuit > svg:last-child {
+  margin-left: 1.05em;
+  width: 1.1em;
+  color: var(--accent);
+}
+#game .circuit:hover strong {
+  color: var(--accent);
+}
+#game .preferences {
+  display: flex;
+  gap: clamp(18px, 3vw, 38px);
+  align-items: center;
+}
+#game button.tilt-pref {
+  display: none;
+  color: #eeeaf3;
+  gap: 6px;
+  font-size: inherit;
+}
+#game .tilt-pref b {
+  color: #c1bfcc;
+}
+#game .tilt-pref[aria-pressed="true"] :is(b, svg) {
+  color: var(--accent);
+}
+#game .tilt-pref svg {
+  width: 19px;
+  height: 19px;
+}
+#game .how .preferences {
+  margin-top: 12px;
+}
+#game .record:empty {
+  display: none;
+}
+#game .preferences button {
+  white-space: nowrap;
+}
+
+#game button.shift-pref {
+  height: 39px;
+  gap: 10px;
+}
+#game .shift-pref b {
+  color: var(--accent);
+}
+#game .shift-pref b::before {
+  display: inline-block;
+  content: "";
+  width: 20px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 15px;
+  background: #fff9;
+  border: 1px solid #fff8;
+  box-shadow: inset 9px 0 0 #eee;
+}
+#game .shift-pref[aria-pressed="true"] b::before {
+  background: #ff7238;
+  box-shadow: inset -9px 0 0 white;
+}
+#game button.race-start {
+  color: #161016;
+  background: var(--accent);
+  min-height: 54px;
+  padding-inline: 24px;
+  font-weight: 760;
+  font-size: 17px;
+  border-radius: 35px;
+  gap: 14px;
+}
+#game .driver .race-start {
+  margin-top: min(1.5vh, 18px);
+}
+#game button.race-start:hover {
+  background: #ff955d;
+  transform: translateY(-2px);
+}
+#game .race-start kbd {
+  font-size: 10px;
+  border-color: #3510089c;
+}
+#game .record {
+  position: absolute;
+  bottom: -28px;
+  color: #bbb8c0;
+}
+#game .show-controls {
+  position: absolute;
+  top: 75%;
+  left: 65%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font-size: 14px;
+}
+#game .show-controls span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-shadow: 0 2px 6px #000;
+  white-space: nowrap;
+}
+#game .show-controls span svg {
+  color: var(--accent);
+  width: 27px;
+  height: 27px;
+}
+#game .fleet {
+  position: absolute;
+  bottom: max(3.6vh, env(safe-area-inset-bottom));
+  left: var(--unit);
+  right: var(--unit);
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  border-block: 1px solid #fff3;
+  background: #08091184;
+  overflow-x: auto;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+#game .fleet button {
+  position: relative;
+  text-align: left;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  border-top: 3px solid transparent;
+  height: clamp(77px, 10.5vh, 136px);
+  padding: 0 1.41vw;
+  gap: 4px;
+  white-space: nowrap;
+  touch-action: pan-x;
+}
+#game .fleet button:focus-visible {
+  outline-offset: -3px;
+}
+#game .fleet button::before {
+  position: absolute;
+  content: "";
+  width: 19px;
+  height: 6px;
+  transform: skew(-24deg);
+  right: 1.42vw;
+  top: 20%;
+  border: 1px solid #fff2;
+  background: var(--paint);
+}
+#game .fleet small {
+  font-weight: 550;
+  font-size: clamp(12px, 0.96vw, 17px);
+  color: #b6b5c2;
+}
+#game .fleet strong {
+  font:
+    650 clamp(15px, 1.33vw, 26px)/1.23 Space,
+    sans-serif;
+  letter-spacing: -0.04em;
+}
+#game .fleet button[aria-pressed="true"] {
+  background: linear-gradient(#ff743c37, #ff743c0a);
+  border-color: var(--accent);
+}
+#game .fleet button[aria-pressed="true"] small {
+  color: #ff965e;
+}
+
+#game .preparing,
+#game .overlay {
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  background: #05060bd6;
+  backdrop-filter: blur(12px);
+}
+#game .preparing {
+  background: radial-gradient(ellipse at bottom, #342536, #131524 52%, #06070e);
+  font:
+    700 clamp(28px, 5vw, 66px)/1.1 Space,
+    sans-serif;
+  letter-spacing: -0.05em;
+}
+#game .preparing > div {
+  display: grid;
+  justify-items: center;
+  gap: 0.45em;
+}
+#game .preparing .route {
+  stroke-width: 10;
+  width: auto;
+  height: min(31vh, 58vw);
+}
+#game .preparing small {
+  color: var(--accent);
+  font: 700 clamp(11px, 1.73vw, 17px) monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #game[data-state="load"] .route path {
+    stroke-dasharray: 2500;
+    animation: trace 1.35s ease-out;
+  }
+  @keyframes trace {
+    from {
+      stroke-dashoffset: 2500;
+    }
+  }
+  #game[data-state="drive"] .video {
+    animation: race-in 0.38s ease-out;
+  }
+  @keyframes race-in {
+    from {
+      opacity: 0.25;
+    }
+  }
+}
+#game .overlay {
+  padding: 6vh var(--unit);
+  overflow: auto;
+  touch-action: pan-y;
+}
+#game .sheet {
+  width: min(600px, 90vw);
+}
+#game #sheet-title {
+  font:
+    700 clamp(48px, 8vh, 95px)/1.04 Space,
+    sans-serif;
+  margin: 2vh 0 3vh;
+  outline: none;
+}
+#game .how > div:first-child {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+}
+#game .how span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+}
+#game .how kbd {
+  width: 45px;
+  height: 31px;
+  font-size: 15px;
+}
+#game .how p {
+  margin: 21px 0 0;
+  max-width: 100%;
+  font-size: 15px;
+  color: #cccbd0;
+}
+#game .choices {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px 24px;
+  margin-top: 4vh;
+}
+#game .choices button {
+  white-space: nowrap;
+  min-height: 44px;
+}
+#game .choices button[data-action="restart"] {
+  order: 0;
+}
+#game .choices [data-action="resume"] {
+  order: -1;
+}
+#game .choices [data-action="exit"] {
+  color: #e0dce5;
+}
+#game .result {
+  font:
+    650 clamp(16px, 2vw, 25px) Space,
+    sans-serif;
+}
+#game[data-state="finish"] [data-action="restart"] {
+  color: #171119;
+  background: var(--accent);
+  border-radius: 40px;
+  padding: 0 21px;
+}
+#game[data-state="drive"] .game-top {
+  justify-content: flex-end;
+}
+#game[data-state="drive"] .wash {
+  background: linear-gradient(180deg, #090a17ad, transparent 24%, transparent 64%, #0a0b15bf);
+}
+#game .race-hud {
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 7px #07091095;
+}
+#game .timing {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(20px, 3vw, 54px);
+  position: absolute;
+  top: max(3.7vh, 20px);
+  left: var(--unit);
+  font:
+    650 clamp(23px, 2.74vw, 54px)/1 Space,
+    sans-serif;
+  letter-spacing: -0.043em;
+}
+#game .timing small,
+#game .timed span,
+#game .speedometer small,
+#game .drive-mode {
+  display: block;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  font:
+    750 clamp(11px, 0.94vw, 16px)/1 DM,
+    sans-serif;
+  margin-bottom: 9px;
+}
+#game .timing span {
+  font-size: 0.64em;
+  color: #fff7ee;
+}
+#game .clock output {
+  font: inherit;
+}
+#game .timed {
+  position: absolute;
+  right: var(--unit);
+  top: calc(4vh + 64px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#game .timed span {
+  margin: 0;
+}
+#game .timed output {
+  font:
+    620 clamp(16px, 1.7vw, 28px) Space,
+    sans-serif;
+}
+#game .course-map,
+#game .speedometer {
+  position: absolute;
+  bottom: 4.1vh;
+  width: min(18vw, 26vh, 290px);
+  aspect-ratio: 1;
+}
+#game .course-map {
+  left: var(--unit);
+  bottom: 2.1vh;
+}
+#game .course-map canvas {
+  visibility: visible;
+  display: block;
+  position: static;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px #07090c88);
+}
+#game .speedometer {
+  right: var(--unit);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(closest-side, #08090fa1 31%, #15131b53 89%, transparent);
+}
+#game .rev {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke-width: 6;
+  stroke-linecap: butt;
+  transform: translateY(4px);
+}
+#game .rev .base {
+  stroke: #15131be0;
+  stroke-width: 11;
+}
+#game .redline {
+  stroke: #ed4b32;
+  stroke-dasharray: 11 100;
+  stroke-dashoffset: -89;
+  stroke-width: 9;
+}
+#game .gear-box {
+  margin-top: 8%;
+  display: flex;
+  gap: 0.35em;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-size: min(2.1vw, 3vh, 31px);
+}
+#game .gear-box span {
+  font:
+    800 0.42em DM,
+    sans-serif;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+#game .gear {
+  display: grid;
+  place-items: center;
+  min-width: 1.24em;
+  height: 1.15em;
+  background: var(--accent);
+  color: #121018;
+  border-radius: 5px;
+  font:
+    750 1em/1 Space,
+    sans-serif;
+  text-shadow: none;
+}
+#game .speed {
+  font:
+    700 min(5.15vw, 7.41vh, 83px)/1 Space,
+    sans-serif;
+  letter-spacing: -0.079em;
+  margin-top: 0.04em;
+}
+#game .speedometer small {
+  margin: 4px 0 0;
+  font-size: min(1.16vw, 1.51vh, 18px);
+}
+#game .drive-mode {
+  position: absolute;
+  bottom: 6%;
+  margin: 0;
+  font-size: min(1.05vw, 1.47vh, 16px);
+}
+#game .count,
+#game .warning,
+#game .flash {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fffefa;
+  font-weight: 800;
+  text-align: center;
+  white-space: nowrap;
+}
+#game .count {
+  top: 27%;
+  font:
+    italic 800 clamp(79px, 11vw, 171px)/1 Space,
+    sans-serif;
+  letter-spacing: -0.07em;
+}
+#game .warning:not(:empty) {
+  top: 22%;
+  background: #db4118eb;
+  padding: 7px 17px;
+  border-radius: 5px;
+  font:
+    800 16px DM,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+}
+#game .flash {
+  top: 14%;
+  font-size: 19px;
+}
+#game .legend {
+  position: absolute;
+  bottom: 5vh;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 1.59vw, 38px);
+  font-size: clamp(12px, 1vw, 16px);
+  white-space: nowrap;
+}
+#game .legend span {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+}
+#game .legend kbd {
+  height: 26px;
+  min-width: 24px;
+  background: #0a091492;
+  font-size: 14px;
+}
+#game .touch {
+  display: none;
+}
+
+#game .how kbd {
+  white-space: nowrap;
+}
+@media (max-width: 1050px) {
+  #game .legend {
+    gap: 11px;
+    font-size: 11px;
+  }
+  #game .legend span {
+    gap: 4px;
+  }
+  #game .legend kbd {
+    font-size: 12px;
+    min-width: 22px;
+    height: 22px;
+  }
+  #game .fleet button::before {
+    width: 12px;
+    top: 16%;
+  }
+}
+@media (max-height: 720px) {
+  #game .game-top {
+    top: max(12px, env(safe-area-inset-top));
+  }
+  #game .driver {
+    top: 46%;
+  }
+  #game .identity {
+    min-height: 0;
+    padding-top: 2vh;
+    padding-bottom: 1.3vh;
+  }
+  #game .model {
+    margin: 3px 0 6px;
+  }
+  #game .format button {
+    min-height: 37px;
+    font-size: 14px;
+  }
+  #game button.circuit {
+    height: 48px;
+    margin-top: 4px;
+  }
+  #game button.shift-pref {
+    height: 31px;
+  }
+  #game .driver .race-start {
+    margin-top: 1vh;
+    min-height: 42px;
+  }
+  #game .fleet button {
+    height: 66px;
+  }
+  #game .fleet {
+    bottom: 2.1vh;
+  }
+}
+@media (max-aspect-ratio: 1.05/1) {
+  #game .video {
+    object-fit: cover;
+  }
+  #game .wash {
+    background: linear-gradient(#090916b5, transparent 12%, transparent 32%, #090911df 50%, #0c0c14 77%);
+  }
+  #game .game-top {
+    top: max(13px, env(safe-area-inset-top));
+  }
+  #game .leave span,
+  #game .game-tools .help span,
+  #game .show-controls span,
+  #game .driver .race-start kbd {
+    display: none;
+  }
+  #game .game-tools {
+    gap: 6px;
+  }
+  #game .game-tools button,
+  #game .leave,
+  #game .show-controls button {
+    min-width: 39px;
+    height: 39px;
+    padding: 0;
+  }
+  #game .game-tools .help {
+    padding: 0;
+  }
+  #game .help kbd {
+    border: 0;
+    font-size: 18px;
+  }
+  #game .race-logo {
+    font-size: 20px;
+  }
+  #game .race-logo b {
+    font-size: 33px;
+  }
+  #game .race-logo::before {
+    height: 16px;
+  }
+  #game .show-controls {
+    left: 5vw;
+    right: 5vw;
+    top: 39%;
+    transform: translateY(-50%);
+    justify-content: space-between;
+  }
+  #game .driver {
+    top: 46%;
+    left: 6vw;
+    right: 6vw;
+    transform: none;
+    width: auto;
+  }
+  #game .garage-kicker {
+    font-size: 12px;
+  }
+  #game .select .garage-kicker {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+  #game .identity {
+    min-height: 0;
+    padding: 0 0 1vh;
+  }
+  #game .make {
+    font-size: min(4.5vw, 2.65vh);
+  }
+  #game .model,
+  #game .long-name .model {
+    font-size: min(12vw, 6.6vh);
+    margin: 4px 0 7px;
+  }
+  #game .build {
+    font-size: clamp(12px, 3.3vw, 16px);
+  }
+  #game .format button {
+    min-height: 4.7vh;
+    font-size: 15px;
+  }
+  #game button.circuit {
+    font-size: clamp(12px, min(3.65vw, 1.87vh), 19px);
+    margin-top: 0.44vh;
+    width: 100%;
+    height: clamp(43px, 7.02vh, 77px);
+    justify-content: flex-start;
+  }
+  #game .circuit > svg:last-child {
+    margin-left: auto;
+  }
+  #game .preferences {
+    font-size: clamp(12px, 3.45vw, 16px);
+    justify-content: space-between;
+  }
+  #game .driver .tilt-pref {
+    height: 4.4vh;
+    min-height: 34px;
+  }
+  #game .driver button.shift-pref {
+    font-size: inherit;
+    height: 4.36vh;
+  }
+  #game .driver button.race-start {
+    width: 100%;
+    min-height: clamp(41px, 5.96vh, 65px);
+    margin-top: 0.66vh;
+  }
+  #game .record {
+    position: static;
+    font-size: 12px;
+    text-align: center;
+    margin-top: 1vh;
+  }
+  #game .fleet {
+    left: 0;
+    right: 0;
+    bottom: max(1.35vh, env(safe-area-inset-bottom));
+    padding-inline: 4vw;
+  }
+  #game .fleet button {
+    width: max(29.8vw, 99px);
+    height: min(9vh, 94px);
+    padding: 0 14px;
+    gap: 2px;
+  }
+  #game .fleet button::before {
+    right: 13px;
+    top: 23%;
+  }
+  #game .how > div:first-child {
+    gap: 10px;
+  }
+  #game .how span {
+    gap: 6px;
+    font-size: 13px;
+  }
+  #game .how kbd {
+    min-width: 35px;
+    width: auto;
+    flex-shrink: 0;
+    font-size: 12px;
+  }
+  #game .choices {
+    gap: 7px 15px;
+    font-size: 14px;
+  }
+  #game .how p {
+    font-size: 14px;
+  }
+  #game .choices button {
+    font-size: 14px;
+  }
+  #game .choices .race-start {
+    min-height: 42px;
+    padding-inline: 16px;
+  }
+}
+@media (max-height: 680px) and (max-aspect-ratio: 1.05/1) {
+  #game .driver {
+    top: 44%;
+  }
+  #game .driver .garage-kicker {
+    font-size: 10px;
+    gap: 6px;
+  }
+  #game .driver .garage-kicker i {
+    width: 12px;
+  }
+  #game .record {
+    display: none;
+  }
+  #game .driver button.race-start {
+    min-height: 37px;
+    font-size: 15px;
+  }
+  #game .format button {
+    font-size: 13px;
+  }
+  #game .driver button.shift-pref {
+    font-size: 12px;
+  }
+  #game .build {
+    font-size: 11px;
+  }
+  #game .model,
+  #game .long-name .model {
+    font-size: 5.9vh;
+  }
+  #game .show-controls {
+    top: 36%;
+  }
+}
+@media (max-height: 580px) and (orientation: landscape) {
+  #game .select .garage-kicker,
+  #game .record,
+  #game .driver .race-start kbd,
+  #game .show-controls span,
+  #game .game-tools .help span {
+    display: none;
+  }
+  #game .driver {
+    width: max(38vw, 220px);
+    left: max(4%, env(safe-area-inset-left));
+    top: 48%;
+  }
+  #game .show-controls {
+    width: 49vw;
+    justify-content: space-between;
+  }
+  #game .show-controls button {
+    min-width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+  #game .race-logo {
+    font-size: 19px;
+  }
+  #game .race-logo b {
+    font-size: 29px;
+  }
+  #game .race-logo::before {
+    height: 15px;
+  }
+  #game .game-top {
+    top: 8px;
+  }
+  #game .leave,
+  #game .game-tools button,
+  #game .game-tools .help {
+    min-width: 34px;
+    height: 34px;
+    font-size: 12px;
+    padding: 0 9px;
+  }
+  #game .game-tools .help kbd {
+    min-width: 16px;
+    border: 0;
+  }
+  #game .make {
+    font-size: 15px;
+  }
+  #game .model,
+  #game .long-name .model {
+    font-size: min(8.5vh, 4.6vw);
+    margin: 0.55vh 0 1.18vh;
+  }
+  #game .build {
+    font-size: 12px;
+  }
+  #game .identity {
+    padding: 0 0 1.2vh;
+  }
+  #game .format {
+    gap: 14px;
+  }
+  #game .format button {
+    height: 6.64vh;
+    min-height: 25px;
+    font-size: 13px;
+  }
+  #game .circuit,
+  #game .driver button.shift-pref {
+    font-size: 11px;
+  }
+  #game button.circuit {
+    font-size: 11px;
+    margin-top: 0.65vh;
+    height: clamp(32px, 11vh, 51px);
+    gap: 9px;
+  }
+  #game .driver button.tilt-pref {
+    font-size: 11px;
+    min-height: 7vh;
+    gap: 4px;
+  }
+  #game .preferences {
+    gap: 15px;
+    font-size: 12px;
+  }
+  #game .driver button.shift-pref {
+    height: 8vh;
+    min-height: 29px;
+    gap: 4px;
+  }
+  #game .driver button.shift-pref b::before {
+    width: 16px;
+    height: 8px;
+  }
+
+  #game .driver .race-start {
+    min-height: 35px;
+    padding: 0 17px;
+    margin-top: 1.3vh;
+    font-size: 14px;
+    gap: 10px;
+  }
+  #game .fleet button {
+    height: 13.7vh;
+    gap: 0;
+    padding-left: 8px;
+  }
+  #game .fleet strong {
+    font-size: 1.73vw;
+  }
+  #game .fleet small {
+    font-size: 10px;
+  }
+  #game .fleet button::before {
+    width: 9px;
+    height: 4px;
+  }
+  #game .overlay {
+    padding: 4vh var(--unit);
+  }
+  #game #sheet-title {
+    font-size: 8.4vh;
+    margin-block: 1vh 2vh;
+  }
+  #game .how > div:first-child {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  #game .how span {
+    font-size: 12px;
+    gap: 6px;
+  }
+  #game .how kbd {
+    width: 35px;
+    min-width: 35px;
+    height: 25px;
+    font-size: 12px;
+  }
+  #game .how p {
+    font-size: 12px;
+    margin-top: 10px;
+  }
+  #game .choices {
+    margin-top: 2.8vh;
+    font-size: 14px;
+  }
+  #game .choices button,
+  #game .choices button.race-start {
+    min-height: 38px;
+    font-size: 14px;
+  }
+}
+
+@media (pointer: coarse), (max-width: 760px) {
+  #game .legend {
+    display: none;
+  }
+  #game .touch {
+    position: absolute;
+    bottom: max(14px, 3vh, env(safe-area-inset-bottom));
+    left: var(--unit);
+    right: var(--unit);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  #game .touch > div {
+    display: flex;
+    gap: 7px;
+  }
+  #game .touch button {
+    display: grid;
+    place-items: center;
+    width: clamp(48px, 9.76vw, 88px);
+    height: clamp(53px, 10.2vw, 86px);
+    border: 1px solid #fff7;
+    background: #0d1018a8;
+    border-radius: 19px;
+    font-weight: 750;
+    font-size: 15px;
+    text-shadow: 0 1px 4px #0709148a;
+    -webkit-touch-callout: none;
+  }
+  #game .touch [data-input="gas"] {
+    background: #ce4b15de;
+  }
+  #game .touch [data-action="down"],
+  #game .touch [data-action="up"] {
+    font-size: 25px;
+    width: clamp(41px, 7vw, 66px);
+    height: clamp(46px, 7vw, 64px);
+  }
+  #game .touch button:hover {
+    color: inherit;
+  }
+  #game .touch button:is(:active, .pressed) {
+    background: #ff7538;
+    color: #120e15;
+    text-shadow: none;
+  }
+  #game .touch button svg {
+    width: 31px;
+    height: 31px;
+  }
+
+  #game .course-map,
+  #game .speedometer {
+    bottom: calc(clamp(53px, 10.2vw, 86px) + 4vh);
+  }
+  #game .timed {
+    display: none;
+  }
+  #game .timing {
+    top: max(12px, env(safe-area-inset-top));
+    gap: 18px;
+  }
+  #game .timing small {
+    font-size: 10px;
+    margin-bottom: 6px;
+  }
+  #game .warning:not(:empty) {
+    font-size: 13px;
+    padding: 5px 12px;
+  }
+  #game .flash {
+    font-size: 15px;
+  }
+}
+@media (max-aspect-ratio: 1.05/1) {
+  #game .course-map,
+  #game .speedometer {
+    width: min(30vw, 21vh);
+  }
+  #game .speedometer .gear-box {
+    font-size: min(5.5vw, 3.1vh);
+  }
+  #game .speedometer .speed {
+    font-size: min(8.6vw, 6vh);
+  }
+  #game .speedometer small,
+  #game .speedometer .drive-mode {
+    font-size: min(2vw, 1.32vh);
+  }
+  #game .course-map {
+    bottom: calc(clamp(53px, 10.2vw, 86px) + 2vh);
+  }
+  #game .touch button {
+    width: 15vw;
+    height: clamp(55px, 16vw, 91px);
+    font-size: 14px;
+  }
+
+  #game .touch [data-action="down"],
+  #game .touch [data-action="up"] {
+    width: 12.5vw;
+    height: 13vw;
+  }
+  #game .timing {
+    font-size: min(5vw, 26px);
+    gap: 3.5vw;
+  }
+  #game .timing small {
+    font-size: 9px;
+    letter-spacing: 0.09em;
+  }
+}
+
+#game[data-state="select"] .cab-view {
+  display: none;
+}
+#game .game-tools button.cab-view[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+@media (max-width: 410px) {
+  #game[data-state="drive"] .game-tools {
+    gap: 4px;
+  }
+  #game[data-state="drive"] .game-tools button {
+    padding: 0;
+    min-width: 34px;
+    height: 34px;
+  }
+}
+#game .pad-info button {
+  color: var(--accent);
+  font-weight: 650;
+  min-height: 32px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#game .pad-info button:hover {
+  color: white;
+}
+
+/* Circuit selection. The thumbnails are frames from the playable courses. */
+#game .track-list {
+  display: grid;
+  gap: clamp(8px, 1.6vh, 16px);
+}
+#game [data-track="ridge"] {
+  --scene: url("./ridge.webp");
+}
+#game [data-track="hills"] {
+  --scene: url("./hills.webp");
+}
+#game [data-track="cape"] {
+  --scene: url("./cape.webp");
+}
+#game button[data-track] {
+  isolation: isolate;
+  overflow: hidden;
+  position: relative;
+  border-radius: 14px;
+  border: 1px solid #ffffff47;
+  padding: 0 clamp(13px, 3vw, 27px);
+  display: flex;
+  justify-content: space-between;
+  color: white;
+  text-align: left;
+  height: clamp(102px, 15.4vh, 157px);
+  background: #11121e;
+  text-shadow: 0 2px 8px #10101d;
+}
+#game button[data-track]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(94deg, #080812ef, #080812b3 30%, #0808122e 68%, #080812a0),
+    var(--scene) center 39% / cover;
+  z-index: -1;
+  transition: transform 0.3s ease;
+}
+#game button[data-track]:hover::before {
+  transform: scale(1.045);
+}
+#game button[data-track][aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+#game button[data-track][aria-pressed="true"] small {
+  color: #ff9861;
+}
+#game .track-list small {
+  font: 700 clamp(11px, 1.55vh, 15px) monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#game .track-list strong {
+  display: block;
+  margin: 0.16em 0 0.1em;
+  font:
+    700 clamp(21px, min(6.8vw, 4vh), 35px)/1.06 Space,
+    sans-serif;
+  letter-spacing: -0.05em;
+}
+#game .track-list em {
+  font:
+    550 clamp(12px, 1.8vh, 16px)/1.1 DM,
+    sans-serif;
+  color: #ecebef;
+}
+#game .track-list .route {
+  width: min(22vw, 130px);
+  height: 83%;
+  stroke-width: 13;
+  flex-shrink: 0;
+}
+#game .track-list [data-action="select"] {
+  height: 39px;
+  justify-self: start;
+}
+#game .track-list [data-action="select"] svg {
+  width: 15px;
+}
+#game[data-state="tracks"] #sheet-title {
+  font-size: clamp(32px, min(10vw, 7vh), 61px);
+}
+#game .sheet {
+  max-width: 100%;
+}
+#game .sheet .garage-kicker {
+  white-space: nowrap;
+}
+#game button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+#game .tilt-sheet .calibration {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 5vw, 45px);
+  margin: 30px 0;
+}
+#game .calibration p {
+  font-size: clamp(14px, 2vh, 18px);
+  margin-block: 10px;
+  line-height: 1.32;
+}
+#game .motion-status {
+  margin-block: 16px;
+  color: #dfdfe8;
+  font-size: 16px;
+  line-height: 1.45;
+}
+#game .tilt-actions {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  flex-wrap: wrap;
+}
+#game .tilt-actions button {
+  min-height: 44px;
+}
+#game .tilt-actions :not(.race-start) {
+  font-size: 15px;
+}
+#game .tilt-actions .race-start {
+  padding: 0 21px;
+}
+#game .motion-tools,
+#game .swipe-guide,
+#game .game-tools .camera-view {
+  display: none;
+}
+/* The centre of the cross is the player's neutral phone angle. Both the
+   preview and the driving HUD show the same signed, filtered inputs. */
+#game .tilt-gauge {
+  --active: #fffaf1;
+  --steer: 0%;
+  --pedal: 0%;
+  --level: 0%;
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  color: var(--active);
+  font:
+    750 12px/1 DM,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.065em;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+#game .tilt-gauge[data-pedal="gas"] {
+  --active: #6cfdbe;
+}
+#game .tilt-gauge[data-pedal="brake"] {
+  --active: #ff8456;
+}
+#game .axes {
+  width: clamp(109px, 23vw, 164px);
+  height: clamp(92px, 15vh, 150px);
+  position: relative;
+}
+#game .axes::before,
+#game .axes::after,
+#game .axes b,
+#game .axes i,
+#game .axes em {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 3px;
+}
+#game .axes::before {
+  height: 3px;
+  width: 100%;
+  background: repeating-linear-gradient(90deg, #ffffffaf 0px 3px, transparent 3px 6px);
+}
+#game .axes::after {
+  height: 100%;
+  width: 5px;
+  background: linear-gradient(#7ffbceaa, #ffffff80 48%, #fff9 52%, #ff835ccc);
+  box-shadow: 0 1px 4px #07081980;
+}
+#game .axes i {
+  width: 8px;
+  height: var(--level);
+  transform: translate(-50%, -100%);
+  background: var(--active);
+  box-shadow: 0 0 6px currentColor;
+}
+#game [data-pedal="brake"] .axes i {
+  transform: translateX(-50%);
+}
+#game .axes b {
+  border: 1px solid #ffffffab;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+}
+#game .axes em {
+  z-index: 1;
+  background: var(--active);
+  left: calc(50% + var(--steer));
+  top: calc(50% + var(--pedal));
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px #080a14b3,
+    0 0 12px currentColor;
+}
+#game .axes em::before {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  left: 6px;
+  width: 2px;
+  height: 3px;
+  background: currentColor;
+}
+#game[data-state="drive"] .wash {
+  background:
+    linear-gradient(180deg, #090a17ba, transparent 26%, transparent 63%, #080b17c7),
+    radial-gradient(ellipse farthest-corner, transparent 44%, #150c203d);
+}
+#game .speedometer {
+  background: radial-gradient(closest-side, #070716d9 32%, #13132390 84%, transparent 95%);
+}
+#game .speedometer .rev {
+  stroke-width: 8;
+}
+#game .speedometer .rev .base {
+  stroke: #080714da;
+  stroke-width: 12;
+}
+#game .speedometer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, #ffffffe8 0 1.35deg, transparent 1.35deg 6deg);
+  mask:
+    radial-gradient(closest-side, transparent 78%, black 79% 86%, transparent 87%) intersect,
+    conic-gradient(#000 0deg 124deg, transparent 124deg 236deg, #000 236deg 360deg);
+  transform: translateY(4px);
+}
+#game .speed,
+#game .gear,
+#game .drive-mode {
+  position: relative;
+}
+#game .speedometer .drive-mode {
+  position: absolute;
+}
+#game .speed {
+  font-style: italic;
+  padding-right: 0.08em;
+}
+#game .drive-mode {
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #ffe2cf;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  #game[data-state="drive"] .game-tools .camera-view {
+    display: inline-flex;
+  }
+  #game .touch .motion-tools {
+    position: absolute;
+    bottom: calc(6px + clamp(46px, 7vw, 64px));
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  #game .touch .motion-tools button {
+    background: #0b0d1acf;
+    border-radius: 32px;
+    width: auto;
+    min-width: 41px;
+    height: 40px;
+    padding: 0 10px;
+    font-size: 13px;
+    gap: 5px;
+  }
+  #game .touch button.quick-tilt {
+    display: flex;
+    min-width: 71px;
+  }
+  #game .touch button.quick-tilt svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  #game.tilting .touch > div:not(.motion-tools),
+  #game.tilting .touch button.quick-tilt,
+  #game:not(.tilting) .touch .motion-tools button.calibrate {
+    display: none;
+  }
+  #game.tilting .touch .motion-tools {
+    bottom: 0;
+    width: 105px;
+    justify-content: center;
+  }
+  #game .touch .motion-tools button.calibrate {
+    height: auto;
+    flex-direction: column;
+    border: 0;
+    border-radius: 13px;
+    padding: 9px 6px 4px;
+    min-width: 90px;
+    background: linear-gradient(#0c0f1f38, #0d0d1e99);
+    text-shadow: 0 2px 4px #06060d;
+    display: flex;
+    gap: 7px;
+  }
+  #game .calibrate .axes {
+    width: 68px;
+    height: 54px;
+  }
+  #game .calibrate .axes em {
+    width: 10px;
+    height: 10px;
+  }
+  #game .calibrate .axes em::before {
+    display: none;
+  }
+  #game .calibrate .axes b {
+    width: 15px;
+    height: 15px;
+  }
+  #game .calibrate .axes i {
+    width: 6px;
+  }
+  #game .calibrate .axes::after {
+    width: 3px;
+  }
+  #game .calibrate .tilt-gauge {
+    font-size: 11px;
+    gap: 10px;
+    min-width: 77px;
+  }
+  #game .calibrate > span {
+    color: #fff;
+    border: 1px solid #fff6;
+    border-radius: 40px;
+    padding: 4px 12px;
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  #game .swipe-guide {
+    display: flex;
+    pointer-events: none;
+    justify-content: space-between;
+    position: absolute;
+    top: 48%;
+    left: var(--unit);
+    right: var(--unit);
+    transform: translateY(-50%);
+    font:
+      bold 24px/0.82 Space,
+      sans-serif;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+  }
+  #game.tilting.grid .swipe-guide {
+    opacity: 1;
+  }
+  #game .swipe-guide div {
+    display: grid;
+    justify-items: center;
+    filter: drop-shadow(0 2px 3px #030414ce);
+  }
+  #game .swipe-guide i {
+    height: 30px;
+    width: 2px;
+    background: #fff9;
+    margin: 5px 0 0;
+  }
+  #game .swipe-guide b {
+    font-size: 22px;
+  }
+  #game.tilting .speedometer,
+  #game.tilting .course-map {
+    bottom: max(14px, 3vh, env(safe-area-inset-bottom));
+  }
+  #game button.tilt-pref {
+    display: inline-flex;
+  }
+  #game .speedometer .gear-box span {
+    font-size: 9px;
+  }
+  #game .speedometer .drive-mode {
+    bottom: 4%;
+  }
+  #game .speedometer .gear-box {
+    margin-top: 10%;
+  }
+  #game .touch > div:nth-child(2) {
+    gap: 4px;
+  }
+  #game .touch .motion-tools button:is(:active, .pressed) {
+    background: var(--accent);
+  }
+  #game .touch {
+    pointer-events: none;
+  }
+  #game .overlay {
+    padding: max(env(safe-area-inset-top), 4vh) var(--unit) max(4vh, env(safe-area-inset-bottom));
+  }
+  #game .how > div:first-child,
+  #game .how > p:not(.phone-help, .pad-info) {
+    display: none;
+  }
+  #game .how .phone-help {
+    font-size: clamp(14px, 2.08vh, 17px);
+    line-height: 1.44;
+  }
+  #game .how .preferences {
+    display: flex;
+  }
+  #game:not([data-state="pause"]) .how .preferences {
+    display: none;
+  }
+  #game[data-state="drive"] .game-top {
+    top: max(12px, env(safe-area-inset-top));
+  }
+  #game[data-state="drive"] .flash {
+    top: max(14%, calc(50px + env(safe-area-inset-top)));
+  }
+  #game .how .preferences button {
+    font-size: 14px;
+  }
+}
+@media (max-aspect-ratio: 1.05/1) {
+  #game .touch .motion-tools {
+    bottom: calc(6px + 13vw);
+  }
+
+  #game .course-map,
+  #game .speedometer {
+    bottom: calc(max(14px, 3vh, env(safe-area-inset-bottom)) + clamp(55px, 16vw, 91px) + 8px);
+  }
+  #game .course-map {
+    aspect-ratio: 456/400;
+  }
+  #game.tilting .course-map {
+    bottom: max(16px, 4vh, env(safe-area-inset-bottom));
+  }
+  #game .speedometer small {
+    margin-top: 2px;
+  }
+  #game .sheet .garage-kicker {
+    letter-spacing: 0.09em;
+  }
+  #game .tilt-sheet .calibration {
+    flex-direction: column;
+    margin-block: 16px;
+    gap: 14px;
+  }
+  #game .calibration p {
+    margin-block: 6px;
+    font-size: 15px;
+  }
+  #game .motion-status {
+    font-size: 14px;
+  }
+
+  #game .tilt-actions {
+    gap: 8px 19px;
+  }
+}
+@media (max-height: 580px) and (orientation: landscape) {
+  #game .tilt-sheet .calibration {
+    margin-block: 10px;
+    gap: 28px;
+  }
+  #game .calibration p {
+    font-size: 13px;
+    margin-block: 4px;
+  }
+  #game .motion-status {
+    font-size: 13px;
+    margin-block: 11px;
+  }
+  #game .tilt-gauge {
+    font-size: 10px;
+  }
+  #game .axes {
+    height: 64px;
+  }
+  #game[data-state="tracks"] .track-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  #game[data-state="tracks"] .sheet {
+    width: min(880px, 94vw);
+  }
+  #game button[data-track] {
+    height: clamp(142px, 49vh, 215px);
+    padding: 12px;
+    flex-direction: column-reverse;
+    justify-content: space-between;
+    align-items: start;
+  }
+  #game button[data-track]::before {
+    background:
+      linear-gradient(transparent, #080a17ef 86%),
+      var(--scene) center/cover;
+  }
+  #game .track-list strong {
+    font-size: clamp(16px, 2.53vw, 22px);
+  }
+  #game .track-list small,
+  #game .track-list em {
+    font-size: 10px;
+  }
+  #game button[data-track] .route {
+    width: 65px;
+    height: 45%;
+    align-self: end;
+  }
+  #game .track-list [data-action="select"] {
+    grid-column: 1/-1;
+    height: 30px;
+  }
+  #game .speedometer .gear-box {
+    font-size: min(5vh, 26px);
+  }
+  #game .speedometer .gear-box span {
+    font-size: 8px;
+  }
+  #game .speedometer small,
+  #game .speedometer .drive-mode {
+    font-size: max(8px, 1.61vh);
+  }
+  #game .speedometer small {
+    margin-top: 1px;
+  }
+  #game .speedometer .speed {
+    font-size: 7.05vh;
+  }
+  #game .speedometer,
+  #game .course-map {
+    width: 30vh;
+  }
+  #game .touch .motion-tools {
+    left: 31%;
+    bottom: 0;
+  }
+
+  #game .touch .motion-tools button {
+    height: 38px;
+  }
+  #game .touch button.quick-tilt {
+    min-width: 60px;
+  }
+
+  #game .timing small {
+    margin-bottom: 3px;
+  }
+  #game .count {
+    font-size: 18vh;
+  }
+  #game .warning:not(:empty) {
+    top: 25%;
+  }
+  #game .overlay .sheet {
+    padding-bottom: 4px;
+  }
+  #game .sheet .garage-kicker {
+    font-size: 11px;
+  }
+  #game .choices {
+    gap: 12px 22px;
+  }
+}
+@media (max-height: 365px) and (orientation: landscape) {
+  #game .driver {
+    top: 49%;
+  }
+  #game .driver button.circuit {
+    margin-top: 3px;
+  }
+  #game .model,
+  #game .long-name .model {
+    margin: 1px 0 3px;
+  }
+  #game .driver .make {
+    font-size: 12px;
+  }
+  #game .driver .build {
+    font-size: 10px;
+  }
+  #game .driver .race-start {
+    min-height: 31px;
+    margin-top: 3px;
+  }
+  #game .preferences button {
+    font-size: 11px;
+  }
+  #game .identity {
+    padding-bottom: 0;
+  }
+  #game .select .driver .circuit {
+    font-size: 10px;
+  }
+  #game .select .driver .circuit .route {
+    width: 2.85em;
+  }
+  #game .speedometer .gear-box span {
+    display: none;
+  }
+  #game .sheet .garage-kicker {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  #game .game-tools button.cab-view {
+    display: none;
+  }
+  #game .touch > div:not(.motion-tools) {
+    gap: 4px;
+  }
+  #game .tilt-sheet .calibration p {
+    font-size: 14px;
+  }
+}
+@media (min-aspect-ratio: 1.05/1) and (pointer: coarse), (min-aspect-ratio: 1.05/1) and (max-width: 760px) {
+  #game.tilting .touch .motion-tools {
+    left: auto;
+    right: calc(min(18vw, 26vh, 290px) + 8px);
+    transform: none;
+  }
+  #game:not(.tilting) .touch .motion-tools {
+    left: 31%;
+    bottom: 0;
+  }
+}
+@media (max-height: 580px) and (orientation: landscape) {
+  #game.tilting .touch .motion-tools {
+    right: calc(30vh + 4px);
+  }
+}
+@media (max-height: 420px) and (max-aspect-ratio: 1.72/1) and (orientation: landscape) {
+  #game.tilting .touch .motion-tools {
+    right: calc(26vh + 2px);
+  }
+  #game .speedometer,
+  #game .course-map {
+    width: 26vh;
+  }
+  #game .touch .motion-tools button.calibrate {
+    min-width: 70px;
+  }
+  #game .calibrate .axes {
+    width: 55px;
+    height: 46px;
+  }
+  #game .calibrate .tilt-gauge {
+    min-width: 66px;
+  }
+  #game .touch .motion-tools {
+    width: auto;
+  }
+}
+@media (max-width: 360px) {
+  #game .touch {
+    left: 9px;
+    right: 9px;
+  }
+  #game .touch button[data-input] {
+    width: 14vw;
+    font-size: 13px;
+  }
+  #game .sheet .garage-kicker {
+    gap: 7px;
+    font-size: 10px;
+  }
+  #game .sheet .garage-kicker i {
+    width: 16px;
+  }
+  #game .tilt-actions button,
+  #game .tilt-actions :not(.race-start) {
+    font-size: 13px;
+  }
+  #game .tilt-actions .race-start {
+    padding: 0 16px;
+  }
+}

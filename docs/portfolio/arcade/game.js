@@ -1,0 +1,576 @@
+import { drivingView } from "./driving-view.js";
+import { buildDisplay } from "./display.js";
+import { fleet, Session, step, changeGear, stopwatch } from "./simulation.js";
+import { engine } from "./engine.js";
+import { pollController } from "./controller.js";
+import { circuits, meridian, ridge } from "./circuit.js";
+import { motionControls, swipe } from "./tilt.js";
+
+const control = {
+  ArrowUp: "gas",
+  KeyW: "gas",
+  ArrowDown: "brake",
+  KeyS: "brake",
+  ArrowLeft: "left",
+  KeyA: "left",
+  ArrowRight: "right",
+  KeyD: "right",
+};
+const cameras = ["chase", "nose", "far", "cabinet"];
+const prefix = "garage-seven.v1.";
+function read(key) {
+  try {
+    return JSON.parse(localStorage.getItem(prefix + key));
+  } catch {
+    return null;
+  }
+}
+function save(key, value) {
+  try {
+    localStorage.setItem(prefix + key, JSON.stringify(value));
+  } catch {
+    // Private browsing and full storage still allow an in-memory session.
+  }
+}
+function personalBest(id) {
+  const value = read(id);
+  if (
+    !value ||
+    !Number.isFinite(value.time) ||
+    value.time <= 0 ||
+    !Array.isArray(value.samples) ||
+    !value.samples.every((a) => Array.isArray(a) && a.length === 4 && a.every(Number.isFinite))
+  )
+    return null;
+  return value;
+}
+
+export function createGame(dialog, exit, cabinet) {
+  const ui = buildDisplay(dialog),
+    motor = engine();
+  const display = drivingView(ui.canvas, cabinet);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  // Keep earlier Cape Meridian times. A flying race lap and a standing
+  // trial are separate records, as is each combination of car and course.
+  let course = circuits.find((c) => c.id === read("track")) ?? (read("vehicle") ? meridian : ridge);
+  const bestKey = (mode, v) =>
+    (course === meridian ? "" : course.id + ".") + (mode === "race" ? "race." : "") + v.id;
+  const records = new Map();
+  function bestsFor(mode) {
+    const key = course.id + "." + mode;
+    if (!records.has(key))
+      records.set(
+        key,
+        fleet.map((v) => personalBest(bestKey(mode, v))),
+      );
+    return records.get(key);
+  }
+  const held = new Map(),
+    strokes = new Map();
+  let tilt = false,
+    returnTo;
+  const motion = motionControls((status, message) => {
+    if (tilt && (status === "rotate" || status === "error")) {
+      if (status === "error") {
+        tilt = false;
+        ui.tilt(false);
+      }
+      if (dialog.open && ["drive", "select", "pause"].includes(state)) {
+        returnTo = state;
+        stateTo("tilt");
+      }
+    }
+    ui.motionStatus(status, message);
+    request();
+  });
+  function touchMode() {
+    motion.close();
+    tilt = false;
+    ui.tilt(false);
+  }
+  function setupTilt() {
+    if (!["pause", "select", "drive"].includes(state)) return;
+    returnTo = state;
+    stateTo("tilt");
+    if (!motion.ready) motion.connect();
+    else ui.motionStatus("ready");
+  }
+  function doneTilt(enabled) {
+    if (state !== "tilt") return;
+    if (enabled) {
+      if (!motion.center()) return;
+      tilt = true;
+      ui.tilt(true);
+    } else touchMode();
+    if (returnTo === "select") choose();
+    else if (returnTo === "pause" || contextLost || document.hidden) stateTo("pause");
+    else {
+      motor.enable();
+      stateTo("drive");
+      flash(enabled ? "Tilt on · Swipe ↑ ↓ to shift" : "Touch controls");
+    }
+  }
+  let index = Math.max(
+    0,
+    fleet.findIndex((s) => s.id === read("vehicle")),
+  );
+  let mode = read("mode") === "trial" ? "trial" : "race";
+  let bests = bestsFor(mode);
+  let automatic = read("assist") !== false;
+  let pad = null;
+  let swap = read("swapPedals") === true;
+  let state,
+    session,
+    countdown,
+    ghost,
+    camera = 0,
+    newRecord;
+  let stamp, accumulator, frame, lastDraw, toastUntil, previousCount;
+  let yaw = 0.96,
+    pitch = 0.223,
+    drag,
+    touched,
+    dirty,
+    contextLost = false;
+  let quality = 1,
+    lag = 0,
+    adjusted = 0,
+    ticket = 0;
+
+  function request() {
+    if (dialog.open && !document.hidden && !frame && !contextLost) frame = requestAnimationFrame(draw);
+  }
+  function cancel() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    stamp = lastDraw = 0;
+    drag = null;
+    held.clear();
+    strokes.clear();
+    motion.clear();
+    for (const el of dialog.querySelectorAll(".pressed")) el.classList.remove("pressed");
+  }
+  function stateTo(next) {
+    cancel();
+    state = next;
+    ui.state(next);
+    if (state !== "drive") motor.quiet();
+    if (["pause", "help", "finish", "tracks", "tilt"].includes(next))
+      ui.overlay(next, session, bests[index], newRecord);
+    dirty = true;
+    request();
+  }
+  function choose(next = index) {
+    index = (next + fleet.length) % fleet.length;
+    save("vehicle", fleet[index].id);
+    save("track", course.id);
+    stateTo("select");
+    display.choose(index);
+    yaw = 0.96;
+    pitch = 0.223;
+    touched = performance.now();
+    ui.select(index, mode, automatic, bests[index], course);
+  }
+  function eventMode(next) {
+    mode = next;
+    bests = bestsFor(mode);
+    save("mode", mode);
+    ui.select(index, mode, automatic, bests[index], course);
+  }
+  function flash(message) {
+    ui.flash(message);
+    toastUntil = session.time + 1.46;
+  }
+  function sound() {
+    motor.toggle(state === "drive");
+    ui.sound(motor.on);
+    save("mute", !motor.on);
+  }
+  function assist() {
+    automatic = !automatic;
+    save("assist", automatic);
+    ui.assist(automatic);
+    if (state === "drive" || state === "pause") {
+      session.auto = automatic;
+      session.player.override = 0;
+      flash(automatic ? "Shift assist on" : "Manual shifting");
+    } else ui.select(index, mode, automatic, bests[index], course);
+  }
+  function start() {
+    const seq = ++ticket;
+    stateTo("load");
+    session = new Session(index, mode, automatic, course);
+    motor.enable();
+    motor.update(session.player);
+    ui.sound(motor.on);
+    countdown = 3.22;
+    accumulator = 0;
+    lastDraw = adjusted = lag = 0;
+    previousCount = 4;
+    ghost = bests[index];
+    newRecord = false;
+    ui.flash("");
+    toastUntil = 0;
+    // Paint the loading state first, then upload the selected field.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (!dialog.open || seq !== ticket || state !== "load") return;
+        try {
+          display.stage(session, ghost);
+          stateTo("drive");
+          if (document.hidden) stateTo("pause");
+        } catch (err) {
+          console.warn("Unable to load the circuit", err);
+          choose();
+        }
+      }),
+    );
+  }
+  function tick() {
+    if (countdown > 0) {
+      countdown -= step;
+      if (Math.ceil(countdown) !== previousCount) {
+        previousCount = Math.ceil(countdown);
+        motor.click(countdown > 0 ? 722 : 1170, countdown > 0 ? 0.124 : 0.32);
+      }
+      return;
+    }
+    const input = tilt ? motion.read(step) : { ...pad?.input };
+    for (const val of held.values()) {
+      if (val === "gas") input.brake = 0;
+      if (val === "brake") input.gas = 0;
+      input[val] = true;
+    }
+    session.tick(input);
+    if (session.replay) {
+      const lap = session.replay;
+      session.replay = null;
+      if (!bests[index] || lap.time < bests[index].time) {
+        bests[index] = lap;
+        save(bestKey(mode, fleet[index]), lap);
+        newRecord = true;
+      }
+      flash("Lap " + session.splits.length + "   " + stopwatch(lap.time));
+    }
+    if (session.time > toastUntil) ui.flash("");
+    if (session.player.finished) stateTo("finish");
+  }
+  function draw(now) {
+    frame = 0;
+    if (!dialog.open || document.hidden || contextLost) return;
+    const lastPad = pad;
+    pad = pollController(lastPad, state, swap);
+    if (pad?.profile !== lastPad?.profile) ui.controller(pad?.profile, swap);
+    if (pad) {
+      // Button edges still work in a motionless showroom and pause menu.
+      request();
+      if (pad.action && document.hasFocus()) {
+        action(pad.action);
+        if (!dialog.open) return;
+      }
+    } else if (lastPad && state === "drive") stateTo("pause");
+    const elapsed = stamp ? Math.min((now - stamp) / 1000, 0.2) : 0;
+    stamp = now;
+    if (state === "tilt") {
+      ui.gauge(motion.read(elapsed), true);
+      if (motion.ready) request();
+      return;
+    }
+    if (state === "select") {
+      const still = reduce.matches || display.software;
+      const auto = !still && !drag && now - touched > 2500;
+      if (auto) yaw += elapsed * 0.143;
+      if ((dirty || auto) && display.ready()) {
+        display.showcase(yaw, pitch, still && !drag);
+        dirty = false;
+      }
+      if (!still || dirty) request();
+      return;
+    }
+    if (state === "drive") {
+      accumulator += elapsed;
+      while (accumulator >= step) {
+        accumulator -= step;
+        tick();
+        if (state !== "drive") break;
+      }
+      motor.update(session.player);
+      if (display.ready()) {
+        if (!display.software && lastDraw && countdown <= 0) {
+          lag = lag * 0.935 + 0.065 * (now - lastDraw);
+          // Change pixel budget in steps. Reallocating a drawing buffer
+          // on every slow frame makes a mobile GPU fall further behind.
+          if (now - adjusted > 1100) {
+            quality =
+              lag > 35 ? Math.max(0.5, quality - 0.125) : lag < 21 ? Math.min(1, quality + 0.125) : quality;
+            display.quality(quality);
+            adjusted = now;
+          }
+        }
+        lastDraw = now;
+        display.race(session, cameras[camera], countdown, ghost, reduce.matches);
+      }
+      ui.meter(session, countdown, bests[index]);
+      if (tilt) ui.gauge(countdown > 0 ? motion.read(elapsed) : session.player);
+      if (state === "drive") request();
+    }
+  }
+  function shift(by) {
+    if (state !== "drive" || countdown > 0) return;
+    if (changeGear(session.player, by)) motor.click(99, 0.061);
+    else if (by < 0 && session.player.gear > 1 && !session.player.shiftTime) flash("Slow down to shift");
+  }
+  function action(name) {
+    switch (name) {
+      case "tilt":
+        setupTilt();
+        break;
+      case "buttons":
+      case "accept":
+        doneTilt(name === "accept");
+        break;
+      case "center":
+        if (tilt && state === "drive" && motion.center()) flash("Tilt centered");
+        break;
+      case "tracks":
+        stateTo("tracks");
+        break;
+      case "exit":
+        exit();
+        break;
+      case "prev":
+        choose(index - 1);
+        break;
+      case "next":
+        choose(index + 1);
+        break;
+      case "closeHelp":
+      case "select":
+        choose();
+        break;
+      case "help":
+        stateTo("help");
+        break;
+      case "start":
+      case "restart":
+        start();
+        break;
+      case "pause":
+        if (state === "drive") stateTo("pause");
+        break;
+      case "resume":
+        if (!contextLost && state === "pause") {
+          motor.enable();
+          stateTo("drive");
+        }
+        break;
+      case "sound":
+        sound();
+        break;
+      case "event":
+        eventMode(mode === "trial" ? "race" : "trial");
+        break;
+      case "pedals":
+        swap = !swap;
+        save("swapPedals", swap);
+        ui.controller(pad?.profile, swap);
+        if (state === "drive") flash(swap ? "Left trigger accelerates" : "Right trigger accelerates");
+        break;
+      case "assist":
+        assist();
+        break;
+      case "cabinet":
+      case "camera":
+        if (state === "drive") {
+          camera = name === "cabinet" ? (camera === 3 ? 0 : 3) : (camera + 1) % cameras.length;
+          flash(["Chase view", "Nose view", "Far view", "Cabinet view"][camera]);
+          dialog.querySelector('[data-action="cabinet"]').setAttribute("aria-pressed", String(camera === 3));
+        }
+        break;
+      case "down":
+        shift(-1);
+        break;
+      case "up":
+        shift(1);
+        break;
+    }
+  }
+
+  dialog.addEventListener("click", (e) => {
+    const button = e.target.closest("button");
+    if (!button) return;
+    const { index: i, mode: gameMode, action: key } = button.dataset;
+    if (button.dataset.track) {
+      course = circuits.find((c) => c.id === button.dataset.track);
+      bests = bestsFor(mode);
+      choose();
+    } else if (i != null) choose(Number(i));
+    else if (gameMode) eventMode(gameMode);
+    else action(key);
+    // Keep the Space shortcut available after using the pointer to choose.
+    if (state === "select" && e.detail > 0) dialog.focus({ preventScroll: true });
+  });
+  function press(e) {
+    if (!dialog.open || e.metaKey || e.altKey || e.ctrlKey || e.isComposing) return;
+    const k = e.code;
+    const movement = control[k];
+    if (k === "Tab" || k === "F11") return;
+    if ((k === "Enter" || k === "Space") && e.target.matches("button:focus-visible")) return;
+    if (k === "F5") return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat) return;
+    if (k === "KeyF" && pad) {
+      action("pedals");
+      return;
+    }
+    if (k === "KeyM") {
+      sound();
+      return;
+    }
+    if (state === "select") {
+      if (movement === "left" || movement === "right") choose(index + (movement === "left" ? -1 : 1));
+      else if (/^Digit[1-7]$/.test(k)) choose(Number(k.at(-1)) - 1);
+      else if (k === "Enter" || k === "Space") start();
+      else if (k === "KeyT") assist();
+      else if (k === "KeyL") action("tracks");
+      else if (k === "Slash" || k === "KeyH") stateTo("help");
+      else if (k === "Escape") exit();
+    } else if (state === "drive") {
+      if (movement) held.set(k, movement);
+      else if (k === "KeyP" || k === "Escape") stateTo("pause");
+      else if (k === "KeyC") action("camera");
+      else if (k === "KeyV") action("cabinet");
+      else if (k === "KeyT") assist();
+      else if (k === "KeyQ" || k === "ShiftLeft") shift(-1);
+      else if (k === "KeyE" || k === "ShiftRight") shift(1);
+    } else if (state === "pause") {
+      if (["KeyP", "Escape", "Space", "Enter"].includes(k)) action("resume");
+      else if (k === "KeyR") start();
+      else if (k === "KeyQ") choose();
+    } else if (state === "finish") {
+      if (["Enter", "Space", "KeyR"].includes(k)) start();
+      else if (k === "Escape" || k === "KeyQ") choose();
+    } else if (state === "tilt" && k === "Escape") doneTilt(false);
+    else if (state === "tracks" && k === "Escape") choose();
+    else if (state === "help" && ["Escape", "Space", "Enter", "Slash"].includes(k)) choose();
+    else if (state === "load" && k === "Escape") exit();
+  }
+  window.addEventListener("gamepadconnected", request);
+  window.addEventListener("gamepaddisconnected", request);
+  window.addEventListener("keydown", press, true);
+  window.addEventListener("keyup", (e) => {
+    if (!dialog.open) return;
+    held.delete(e.code);
+  });
+  dialog.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    if (state === "drive") stateTo("pause");
+    else if (state === "select") exit();
+    else if (state === "tilt") doneTilt(false);
+    else choose();
+  });
+  dialog.addEventListener("pointerdown", (e) => {
+    const button = e.target.closest("[data-input]");
+    if (state === "drive" && button) {
+      button.setPointerCapture(e.pointerId);
+      held.set(e.pointerId, button.dataset.input);
+      button.classList.add("pressed");
+      e.preventDefault();
+    } else if (state === "drive" && e.pointerType === "touch" && !e.target.closest("button")) {
+      ui.canvas.setPointerCapture(e.pointerId);
+      strokes.set(e.pointerId, e);
+    } else if (state === "select" && e.target === ui.canvas && e.isPrimary) {
+      ui.canvas.setPointerCapture(e.pointerId);
+      drag = e;
+    }
+  });
+  function stroke(e) {
+    const first = strokes.get(e.pointerId);
+    if (!first) return;
+    const by = swipe(first, e, ui.canvas.clientHeight);
+    if (by) {
+      strokes.delete(e.pointerId);
+      shift(by);
+    }
+  }
+  function release(e) {
+    strokes.delete(e.pointerId);
+    held.delete(e.pointerId);
+    e.target.classList.remove("pressed");
+  }
+  dialog.addEventListener("pointercancel", release);
+  dialog.addEventListener("pointerup", (e) => {
+    stroke(e);
+    release(e);
+  });
+  dialog.addEventListener("pointermove", (e) => {
+    stroke(e);
+    if (drag?.pointerId !== e.pointerId) return;
+    yaw += (drag.clientX - e.clientX) * 0.008;
+    pitch = Math.max(0.025, Math.min(0.64, pitch + (e.clientY - drag.clientY) * 0.003));
+    touched = performance.now();
+    drag = e;
+    dirty = true;
+    request();
+  });
+  dialog.addEventListener("lostpointercapture", (e) => {
+    release(e);
+    if (drag?.pointerId === e.pointerId) {
+      drag = null;
+      dirty = true;
+      request();
+    }
+  });
+  function hide() {
+    if (!dialog.open) return;
+    if (state === "drive") stateTo("pause");
+    if (document.hidden) cancel();
+  }
+  window.addEventListener("blur", hide);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) hide();
+    else {
+      dirty = true;
+      request();
+    }
+  });
+  new ResizeObserver(() => {
+    dirty = true;
+    request();
+  }).observe(ui.canvas);
+  ui.canvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    contextLost = true;
+    hide();
+    cancel();
+  });
+  ui.canvas.addEventListener("webglcontextrestored", () => {
+    contextLost = false;
+    display.restore();
+    dirty = true;
+    request();
+  });
+  if (read("mute") === true) motor.toggle(false);
+  ui.sound(motor.on);
+  return {
+    open(muted = false) {
+      const audible = !muted && read("mute") !== true;
+      if (motor.on !== audible) motor.toggle(false);
+      ui.sound(motor.on);
+      dialog.showModal();
+      dialog.tabIndex = -1;
+      dialog.focus({ preventScroll: true });
+      choose();
+    },
+    close() {
+      ticket++;
+      pad = null;
+      touchMode();
+      ui.controller(null, swap);
+      motor.quiet();
+      cancel();
+      if (dialog.open) dialog.close();
+    },
+  };
+}

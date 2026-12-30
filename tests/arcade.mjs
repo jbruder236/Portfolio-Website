@@ -1,0 +1,310 @@
+import test from "node:test";
+import { sampleController } from "../docs/portfolio/arcade/controller.js";
+import assert from "node:assert/strict";
+import { circuits, meridian, RAIL, ridge } from "../docs/portfolio/arcade/circuit.js";
+import { deflection, orientation, swipe } from "../docs/portfolio/arcade/tilt.js";
+import { projectRoute } from "../docs/portfolio/arcade/routes.js";
+const { length } = meridian;
+import {
+  Session,
+  fleet,
+  step,
+  driver,
+  changeGear,
+  drive,
+  stopwatch,
+} from "../docs/portfolio/arcade/simulation.js";
+
+test("only the seven vehicles in the owner's garage are selectable", () => {
+  assert.deepEqual(
+    fleet.map((v) => [v.year, v.make, v.name]),
+    [
+      [1986, "Nissan", "300ZX"],
+      [1991, "Volvo", "240"],
+      [1999, "Ford", "Ranger XLT"],
+      [2001, "Ducati", "ST4"],
+      [1984, "Suzuki", "GS1150ES"],
+      [2008, "KTM", "250 XCF-W"],
+      [2009, "Kawasaki", "KLR650"],
+    ],
+  );
+  assert.match(fleet[0].detail, /Naturally aspirated · Manual/);
+  assert.match(fleet[1].detail, /B230F naturally aspirated · Automatic/);
+  assert.match(fleet[2].detail, /3.0-liter V6 · Automatic/);
+});
+
+for (const circuit of circuits)
+  test(circuit.name + " centreline, bank, verge, and braking profile meet at the seam", () => {
+    const { road, wrap, length, safeSpeed } = circuit;
+    const project = projectRoute(circuit);
+    for (let s = -length; s <= length; s += 0.75) {
+      const a = road(s),
+        b = road(s + length),
+        r = road(s, RAIL);
+      assert.ok(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 1e-7);
+      assert.ok(Math.abs(Math.hypot(a.x - r.x, a.z - r.z) - RAIL) < 1e-7);
+      assert.ok(Math.abs(a.bend) * RAIL < 0.7);
+      assert.ok(Math.abs(a.slope) < 0.19);
+      assert.ok(safeSpeed(s) > 13);
+      const [x, y] = project(r);
+      assert.ok(x > 0 && x < 456 && y > 0 && y < 400);
+    }
+    assert.ok(Math.abs(wrap(-4) - (length - 4)) < 1e-8);
+    assert.equal(wrap(length), 0);
+    assert.equal(stopwatch(59.9999), "1:00.000");
+  });
+
+test("gear limits, downshift protection, brake and reverse apply to every entry", () => {
+  for (const spec of fleet) {
+    const manual = driver(spec),
+      assisted = driver(spec);
+    for (let i = 0; i < 4 / step; i++) {
+      drive(manual, { gas: true }, false);
+      drive(assisted, { gas: true }, true);
+    }
+    assert.equal(manual.gear, 1);
+    assert.ok(assisted.gear > 1);
+    assert.ok(assisted.speed > manual.speed);
+    assert.ok(changeGear(manual, 1));
+    assert.equal(manual.gear, 2);
+    assert.equal(changeGear(manual, 1), false);
+    manual.speed = spec.top / 3.6;
+    manual.shiftTime = 0;
+    assert.equal(changeGear(manual, -1), false);
+    for (let i = 0; i < 8 / step; i++) drive(manual, { brake: true }, false);
+    assert.ok(manual.speed < 0 && manual.speed >= -8.5);
+    assert.equal(manual.gear, 1);
+    for (let i = 0; i < 2 / step; i++) drive(manual, { gas: true }, false);
+    assert.ok(manual.speed > 0);
+  }
+});
+
+test("steering, releasing the wheel and hitting a barrier affect the simulation", () => {
+  const p = driver(fleet[1]);
+  p.speed = 23;
+  for (let i = 0; i < 20; i++) drive(p, { right: true }, true);
+  assert.ok(p.offset > 0 && p.across > 0);
+  for (let i = 0; i < 40; i++) drive(p, {}, true);
+  assert.equal(p.steer, 0);
+  for (let i = 0; i < 40; i++) drive(p, { left: true }, true);
+  assert.ok(p.across < 0);
+  p.offset = -8.799;
+  p.across = -9;
+  const prior = p.speed;
+  drive(p, { left: true }, true);
+  assert.ok(Math.abs(p.offset) < RAIL && p.impact > 0 && p.speed < prior * 0.75);
+});
+
+function lapInput(p, { road, safeSpeed }) {
+  const speed = safeSpeed(p.s + Math.max(6, p.speed * 0.42), p.spec.grip) * 0.94;
+  const turn = road(p.s + p.speed * 0.42).bend;
+  const correction = ((turn * p.speed * p.speed * 0.55) / 4.85 - p.offset * 1.8 - p.across * 0.65) / 10;
+  return {
+    gas: p.speed < speed,
+    brake: p.speed > speed + 1.15,
+    left: correction < -0.15,
+    right: correction > 0.15,
+  };
+}
+
+for (const circuit of circuits)
+  for (const mode of ["trial", "race"])
+    test("all seven can finish " + circuit.name + " " + mode + " using only driver inputs", () => {
+      const { length } = circuit;
+      for (const [index, spec] of fleet.entries()) {
+        const s = new Session(index, mode, true, circuit),
+          p = s.player;
+        const carsOnly = circuit !== meridian && spec.kind !== "bike";
+        assert.equal(s.rivals.length, mode === "race" ? (carsOnly ? 2 : 3) : 0);
+        if (carsOnly) assert.ok(s.rivals.every((p) => !p.bike));
+        assert.equal(s.laps, mode === "race" ? 2 : 1);
+        assert.ok(!s.rivals.some((r) => r.spec === spec));
+        let t = 0;
+        while (!p.finished && t < step * 18000) {
+          s.tick(lapInput(p, circuit));
+          t += step;
+          assert.ok(Number.isFinite(p.speed));
+          assert.ok(Math.abs(p.offset) < RAIL);
+          if (s.replay) {
+            const { time, samples } = s.replay;
+            assert.ok(Math.abs(samples.length - 10 * time) < 1.1);
+            assert.ok(samples[0][0] < 3);
+            assert.ok(samples.at(-1)[0] > length - 9);
+            assert.ok(samples.every((values) => values.every(Number.isFinite)));
+            s.replay = null;
+          }
+        }
+        assert.ok(p.finished > 0, spec.id);
+        assert.ok(p.s >= length * s.laps);
+        assert.equal(s.splits.length, s.laps);
+        assert.equal(s.place, 1, spec.id + " should be able to win with a clean lap");
+        s.tick({ gas: true });
+        assert.equal(s.time, p.finished);
+      }
+    });
+
+test("rivals reward real turns, and keep moving past the flag", () => {
+  for (const [index, spec] of fleet.entries()) {
+    const s = new Session(index);
+    while (!s.player.finished && s.time < 460) s.tick({ gas: true });
+    assert.ok(s.player.finished > 0 && s.place > 1, spec.id);
+    assert.ok(s.rivals.some((r) => r.finished && r.s > 2 * length + 1));
+  }
+});
+
+test("a rear impact slows the following car without invalidating lap progress", () => {
+  const session = new Session(1);
+  const p = session.player;
+  const lead = session.rivals[0];
+  p.offset = lead.offset;
+  p.speed = 20;
+  lead.s = 4.3;
+  lead.speed = 4;
+  session.tick({ gas: true });
+  assert.ok(p.speed < lead.speed && p.s < lead.s);
+  assert.ok(session.place > 1);
+  assert.deepEqual(session.splits, []);
+});
+
+test("the car stops at the reverse limit and can drive forward again", () => {
+  const p = driver(fleet[1]);
+  for (let i = 0; i < 12 / step; i++) drive(p, { brake: true }, true);
+  assert.equal(p.s, -65);
+  assert.equal(p.speed, 0);
+  for (let i = 0; i < 2 / step; i++) drive(p, { gas: true }, true);
+  assert.ok(p.s > -65 && p.speed > 0);
+});
+function controller(axis = 0, buttons = {}) {
+  return {
+    mapping: "standard",
+    index: 0,
+    connected: true,
+    axes: [axis, 0],
+    buttons: Array.from({ length: 16 }, (_, i) => ({
+      pressed: buttons[i] > 0.5,
+      value: buttons[i] || 0,
+    })),
+  };
+}
+
+test("both arcade firmware mappings use one edge per button press", () => {
+  for (const [profile, start, view, down, up] of [
+    ["menu", 0, 1, 12, 13],
+    ["drive", 9, 8, 1, 2],
+  ]) {
+    const pad = (button) => controller(0, { [button]: 1 });
+    const initial = sampleController(pad(start), null, "select");
+    assert.equal(initial.action, "start");
+    assert.equal(initial.profile, profile);
+    const held = sampleController(pad(start), initial, "drive");
+    assert.equal(held.action, undefined);
+    const ready = sampleController(controller(), held, "drive");
+    for (const [button, action] of [
+      [view, "camera"],
+      [down, "down"],
+      [up, "up"],
+      [start, "pause"],
+    ]) {
+      const event = sampleController(pad(button), ready, "drive");
+      assert.equal(event.action, action);
+      assert.equal(sampleController(pad(button), event, "drive").action, undefined);
+    }
+    assert.equal(sampleController(pad(view), ready, "pause").action, "select");
+    assert.equal(sampleController(pad(start), ready, "pause").action, "resume");
+    assert.equal(sampleController(pad(view), ready, "select").action, "event");
+  }
+  assert.equal(sampleController(null, null, "drive"), null);
+  assert.equal(sampleController({ ...controller(), mapping: "" }, null, "drive"), null);
+});
+
+test("analog wheel has a neutral zone and the pedals can swap", () => {
+  const atRest = sampleController(controller(0.175, { 7: 0.02 }), null, "select");
+  assert.equal(atRest.input.steer, 0);
+  assert.equal(atRest.input.gas, 0);
+  const max = sampleController(controller(1, { 7: 1 }), atRest, "select");
+  assert.equal(max.action, "next");
+  assert.equal(max.input.gas, 1);
+  assert.equal(sampleController(controller(0.85), max, "select").action, undefined);
+  const input = sampleController(controller(0.6, { 6: 0.48 }), max, "drive", true).input;
+  assert.equal(input.brake, 0);
+  assert.ok(input.steer > 0.49 && input.steer < 0.51);
+  assert.ok(input.gas > 0.4 && input.gas < 0.5);
+  const half = driver(fleet[0]),
+    full = driver(fleet[0]);
+  for (let i = 0; i < 30; i++) {
+    drive(half, input, true);
+    drive(full, { gas: true, right: true }, true);
+  }
+  assert.ok(half.speed > 0 && half.speed < full.speed);
+  assert.ok(half.steer > 0 && half.steer < full.steer);
+});
+
+test("the three routes have unique lengths and the ridge has a steep left-right descent", () => {
+  assert.deepEqual(
+    circuits.map((c) => [c.id, Math.round(c.length)]),
+    [
+      ["ridge", 3602],
+      ["hills", 4026],
+      ["cape", 2655],
+    ],
+  );
+  assert.ok(ridge.road(2436).bend < -0.023);
+  assert.ok(ridge.road(2494).bend > 0.023);
+  assert.ok(ridge.road(2494).slope < -0.15);
+  assert.ok(ridge.road(2420).y - ridge.road(2557).y > 17);
+  const a = new Session(0, "trial", true, ridge);
+  const b = new Session(0, "trial", true, meridian);
+  for (let i = 0; i < 300; i++) {
+    a.tick({ gas: 1 });
+    b.tick({ gas: 1 });
+  }
+  assert.ok(a.player.s < b.player.s);
+});
+test("screen-relative tilt axes work in portrait, inverted and both landscape directions", () => {
+  const cases = [
+    [0, [33, 0], [18, 0], [48, 0], [33, 13]],
+    [90, [0, -33], [0, -18], [0, -48], [13, -33]],
+    [180, [-33, 0], [-18, 0], [-48, 0], [-33, -13]],
+    [270, [0, 33], [0, 18], [0, 48], [-13, 33]],
+    [-90, [0, 33], [0, 18], [0, 48], [-13, 33]],
+  ];
+  for (const [angle, base, gas, brake, right] of cases) {
+    const zero = orientation(...base, angle);
+    const input = (v) => deflection(orientation(...v, angle), zero);
+    assert.equal(input(base).pedal, 0);
+    assert.ok(input(gas).pedal > 0.88);
+    assert.ok(input(brake).pedal < -0.88);
+    assert.ok(input(right).steer > 0.25);
+    assert.ok(!input(right).pedal);
+    assert.ok(!input(gas).steer);
+    assert.ok(!input(brake).steer);
+  }
+  assert.equal(orientation(null, 0, 90), null);
+  assert.equal(orientation(23, NaN, 0), null);
+  assert.equal(orientation(12, 91, 0), null);
+});
+test("tilt dead band, calibration, sign and saturation", () => {
+  const center = { pitch: 31, roll: 3 };
+  const input = (roll, pitch) => deflection({ pitch, roll }, center);
+  assert.ok(!input(1, 33).steer && !input(1, 33).pedal);
+  assert.ok(input(-7, 29).steer < 0 && input(-7, 29).steer > -0.5);
+  assert.ok(input(6, 20).pedal > 0.55 && input(6, 20).pedal < 0.7);
+  assert.equal(input(-50, 0).steer, -1);
+  assert.equal(input(4, -20).pedal, 1);
+  assert.equal(input(4, 74).pedal, -1);
+  assert.ok(!deflection({ pitch: -179, roll: 0 }, { pitch: 179, roll: 0 }).pedal);
+});
+test("gear swipes ignore taps, horizontal drags and long touches on either side", () => {
+  for (const x of [42, 340]) {
+    const from = { clientX: x, clientY: 376, timeStamp: 200 };
+    const drag = (dx, dy, dt = 137, height = 844) =>
+      swipe(from, { clientX: x + dx, clientY: 376 + dy, timeStamp: 200 + dt }, height);
+    assert.equal(drag(-3, -98), 1);
+    assert.equal(drag(12, 85), -1);
+    assert.equal(drag(1, -29), 0);
+    assert.equal(drag(54, -70), 0);
+    assert.equal(drag(0, 121, 930), 0);
+    assert.equal(drag(0, 0), 0);
+    assert.equal(drag(0, 36, 121, 360), -1);
+  }
+});

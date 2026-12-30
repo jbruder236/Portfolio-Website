@@ -1,0 +1,219 @@
+# Arcade Conversion
+
+[Open the local cabinet](http://127.0.0.1:8080/#arcade) after starting the
+[portfolio preview](../README.md#preview-the-portfolio). You can also select
+**Arcade Conversion** from the Projects menu, tap the small CRT at the workbench,
+or look left and select the upright in the aisle.
+
+## Inspect the conversion
+
+Drag to orbit or pinch to zoom. Shift-drag, right-drag or slide two fingers to pan.
+The bottom controls turn, recenter, zoom and expand the view. With the canvas
+focused, use the arrows, + and −, or Home. Hold Shift with the arrows to pan.
+Esc leaves the expanded view.
+
+| Select | What to try |
+| --- | --- |
+| Cabinet | Turn it around to compare the two side prints. Select the artwork, marquee, or coin door. |
+| Controls | Hold ← or → to turn the wheel and Q or E to move the lever. Select the shifter to inspect its gate. |
+| Pedals | Hold ↑ for the accelerator or ↓ for the brake. Each pedal moves independently. |
+| PC bay | Select the tower or controller shelf for a [closer look at the fan, board and wiring](images/arcade-rear.webp). |
+| Wheel | Select once to frame the controls, then again to open the garage. The screen, yellow Start button and **Play Garage Seven** also open it. |
+
+![The moving wheel, shift gate and original dash layout](images/arcade-controls.webp)
+
+## Drive Garage Seven
+
+Select **Play Garage Seven**. Drag the vehicle to rotate it. Tap a name in the
+strip, scroll sideways to the bikes, or use ← and → or the number keys 1–7.
+Tap the circuit name or press L to see the routes. Choose **Circuit race** for
+two laps or **Time trial** for a standing lap against your best ghost. Select
+**Start race** or press Space.
+
+![All seven vehicles are available in the selection screen](images/garage-seven.webp)
+
+### Drive on a phone
+
+1. Open the portfolio over HTTPS. From the vehicle picker, tap **Tilt** and
+   allow motion access if prompted. The browser may require a
+   [secure page and a tap to request motion access](https://developer.mozilla.org/en-US/docs/Web/API/DeviceOrientationEvent/requestPermission_static).
+2. Hold the phone comfortably in portrait or landscape. Tap **Set neutral**.
+   Start the race. Lean left or right to steer. Tip the top edge away from
+   you to accelerate. Pull it toward you to brake. Hold the brake at a stop
+   for reverse.
+3. Swipe up to shift up or down to shift down. Use either side of the road
+   view. Each swipe shifts once. Turn **Shift assist** off for manual control.
+   With assist on, a swipe takes over for 2.4 seconds. The tachometer shows
+   the current gear, including R for reverse.
+4. Watch the dot for steering and pedal travel. Green shows throttle and
+   orange shows brake pressure, with a percentage below. Tap **Center** to
+   set a new resting position. Rotating the screen during a drive pauses
+   the action until you set neutral again or choose **Use buttons**.
+
+![Choosing a course, checking tilt and racing with the Ranger](images/arcade-mobile.webp)
+
+You can also enable tilt during a race. To switch back, use **Pause → Tilt →
+Use buttons**. Hold steering and a pedal together, then swipe over the road
+or tap − and + to change gears. These controls also work without motion
+access. The camera icon cycles views, including the cabinet monitor.
+
+### Pick a course
+
+| Course | Distance | Driving line |
+| --- | ---: | --- |
+| Monterey Ridge | 3.60 km | Brake before the hairpin, climb through the golden hills and turn in for a blind left-right drop inspired by [Laguna Seca](https://weathertechraceway.com/pages/track-information). |
+| Orchard Hills | 4.03 km | Link the uphill esses, follow the blossoms around the double apex and brake for the chicane after the lakeside straight. |
+| Cape Meridian | 2.66 km | Carry speed over the two suspension bridges and through the coastal bends at sunset. |
+
+On the two hill circuits the 300ZX, 240 and Ranger race one another. Choosing
+a bike puts all four motorcycles on the grid. Cape Meridian retains its
+four-vehicle mixed field. Every entry can run a time trial on every course.
+
+### Keyboard controls
+
+| Control | Action |
+| --- | --- |
+| ↑ / W | Accelerate |
+| ↓ / S | Brake, then hold at a stop for reverse |
+| ← → / A D | Steer |
+| Q / left Shift | Shift down |
+| E / right Shift | Shift up |
+| T | Toggle shift assist. With assist on, a manual shift temporarily overrides it. |
+| C | Cycle through chase, nose, far and cabinet views |
+| V | Toggle the live monitor and moving cabinet controls |
+| M | Mute or restore engine and road sounds |
+| P / Esc | Pause or resume |
+| R / Q in the pause or finish menu | Restart or return to vehicle selection |
+| Esc in vehicle selection | Return to the cabinet |
+
+![A race in progress on the 3D cabinet's monitor](images/arcade-monitor.webp)
+
+## Cabinet and gamepad input
+
+The browser also accepts an XInput device exposed as a standard gamepad.
+Use a browser that permits gamepad input on localhost or HTTPS. Open the game
+first and press a button. The [controller adapter](../docs/portfolio/arcade/controller.js)
+follows the [conversion sketch](https://github.com/jbruder236/arcade/blob/HEAD/arcade.ino).
+Its menu override sends different button numbers from the driving profiles.
+Use the physical Start button in vehicle selection to establish the layout.
+
+| Physical action | Menu override | Driving profiles |
+| --- | --- | --- |
+| Steering | Left stick X | Left stick X |
+| Accelerator / brake | RT / LT | RT / LT |
+| Lever down / up | D-pad up / down | B / X |
+| Start, pause or resume | A | Start |
+| View change | B | Back |
+
+Turn the wheel through center or use the lever to browse vehicles. View change
+switches events in selection, cycles cameras on track and returns to the
+garage from pause. Press F or select **Swap pedals** in the controls or pause
+menu if your triggers are reversed. A disconnected controller pauses the race.
+The browser reads inputs only while the game is open. The controller tests
+simulate both layouts. No firmware change or force-feedback command is sent.
+
+## The seven vehicles
+
+| Key | Vehicle | Build details |
+| --- | --- | --- |
+| 1 | 1986 Nissan 300ZX | Naturally aspirated, manual |
+| 2 | 1991 Volvo 240 | Sedan, B230F naturally aspirated, automatic |
+| 3 | 1999 Ford Ranger XLT | 3.0-liter V6, automatic |
+| 4 | 2001 Ducati ST4 | Sport touring motorcycle |
+| 5 | 1984 Suzuki GS1150ES | Sport motorcycle |
+| 6 | 2008 KTM 250 XCF-W | Enduro motorcycle |
+| 7 | 2009 Kawasaki KLR650 | Dual sport motorcycle |
+
+Garage Seven is an original browser game. The circuits, vehicle paint, gear
+ratios, handling, opponents and synthesized motor sounds are creative choices
+for play. The vehicle list reflects the owner's garage. No commercial game
+software, music or game assets are required.
+
+## What runs in the browser
+
+- [Cabinet](../docs/portfolio/arcade/cabinet.js) defines the model in millimetres.
+  The photo-based dimensions are approximate. The side profile, control
+  panel, pedals, open service bay, wiring and PC are built from mesh geometry.
+  The [print layout](../docs/portfolio/arcade/graphics.js) maps three cropped
+  details from the owner's photos to the marquee, instruction strip and right
+  panel. The left print, dashboard and front graphics use canvas drawing.
+- [Inspection](../docs/portfolio/arcade/inspect.js) uses ray intersections, a
+  shared camera and the existing garage renderer. The close-up loads a
+  separate visibility atlas for contact shadows. Dynamic lighting and
+  reflections also work without this atlas. Reduced motion stops the
+  ambient animation. Software rendering limits background drawing.
+- [Game](../docs/portfolio/arcade/game.js) loads on demand. The garage stops
+  rendering during a drive. [Cabinet view](../docs/portfolio/arcade/play-cabinet.js)
+  renders the race into a texture on the monitor and applies steering
+  and shifts to the same control geometry.
+- Each [circuit](../docs/portfolio/arcade/circuit.js) supplies one continuous road
+  to the 3D mesh, cameras, minimap, opponents and replay. The
+  [simulation](../docs/portfolio/arcade/simulation.js) runs in 1/60-second steps.
+  The game pauses when focus is lost.
+- [Tilt driving](../docs/portfolio/arcade/tilt.js) uses the
+  [device axes](https://developer.mozilla.org/en-US/docs/Web/API/Device_orientation_events/Orientation_and_motion_data_explained)
+  and [screen angle](https://www.w3.org/TR/screen-orientation/) to keep steering
+  and pedal direction consistent. Samples stay in memory. Returning to the
+  cabinet or choosing touch buttons removes the sensor listeners.
+- The page saves the last vehicle, circuit, mode, pedal, sound and shifting
+  preferences, best laps and replay samples under `garage-seven.v1.`.
+  Each course, vehicle and event has a separate record. Cape Meridian keeps
+  its earlier storage keys. With storage disabled, best laps last for the
+  session. Nothing is uploaded.
+- The page uses WebGL 2. With it disabled, visitors can view a still of
+  the cabinet and read about the conversion. All assets are local to the
+  static export.
+
+## Optional standalone 3D model
+
+The website builds the machine directly in Three.js. To create a GLB for
+another viewer, use the [Playwright environment](../README.md#browser-tests)
+and install the matching Three.js package in a temporary folder.
+
+```sh
+npm install --prefix test-results/export --no-save --ignore-scripts --no-audit --no-fund three@0.180.0
+python tools/export_arcade.py test-results/export/node_modules/three
+```
+
+Open `dist/rally-upright.glb` with a glTF 2.0 viewer. The export includes
+the textured assemblies, baked ambient occlusion and a six-second **Control
+check** animation. The viewer supplies its lighting. The marquee uses a
+fixed warm tint. The live screen, shaders and driving controls run on the site.
+
+## Rebuild the contact shadows
+
+The two generated assets are already included. Only rebuild them after changing
+the cabinet geometry or mesh ordering. The optional bake needs ImageMagick,
+Chromium and the Python packages below. Run from the repository root.
+
+```sh
+uv venv --python 3.12 test-results/lighting
+uv pip install --python test-results/lighting/bin/python numpy==2.6.0 scipy==1.18.1 xatlas==0.0.11 embreex==4.4.0.post1 playwright==1.66.0
+test-results/lighting/bin/python -m playwright install chromium
+test-results/lighting/bin/python tools/bake_arcade.py
+```
+
+The [baker](../tools/bake_arcade.py) extracts the assembled triangles in
+Chromium, packs UV charts and traces 128 hemisphere rays per covered texel.
+`visibility.webp` holds the grayscale result. `corners.bin` holds
+gzip-compressed UV coordinates and mesh counts. Serve the binary as a
+regular binary asset so the browser can decompress its contents once.
+
+## Validation
+
+```sh
+node tests/arcade.mjs
+python tests/browser_arcade.py --full-lap
+```
+
+The Node tests run both events with every vehicle on all three courses and
+check orientation math and swipe thresholds. The browser check serves an
+isolated build on loopback. It exercises 3D clicks, steering, gears, cameras,
+pause, restart, touch, controller input and responsive layouts. It also checks
+for external requests. Chromium sensor emulation and scripted events cover
+calibration, permission denial, missing samples, screen rotation, swipes with
+either thumb and fallback controls. These tests simulate phone input.
+
+The optional `--full-lap` checks a real-time finish, reload, saved replay and
+record separation across events and courses. Screenshots go to the ignored
+`test-results/` directory.

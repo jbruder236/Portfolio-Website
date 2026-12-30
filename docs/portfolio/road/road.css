@@ -1,0 +1,195 @@
+body[data-page="road"] main #road:not(#home) {
+  position: fixed;
+  inset: auto max(var(--edge), env(safe-area-inset-right))
+    max(5.7vh, calc(16px + env(safe-area-inset-bottom))) max(var(--edge), env(safe-area-inset-left));
+  width: auto;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  pointer-events: none;
+  overflow: visible;
+  padding: 0;
+  margin: 0;
+  text-shadow: 0 2px 18px #100c2099;
+}
+#road a,
+#road button {
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.print-title .return {
+  color: #fff4e1;
+  gap: 4px;
+  font-size: 15px;
+  margin-left: -7px;
+  min-height: 44px;
+}
+.print-title h2 {
+  font:
+    660 clamp(35px, 5.4vw, 90px)/1.05 Space,
+    sans-serif;
+  letter-spacing: -0.072em;
+  margin: 1px 0 0 -0.033em;
+}
+.print-controls {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2vw, 34px);
+  padding: 0 0 0.33vw;
+}
+#next-print {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 17px;
+  row-gap: 3px;
+  min-height: 48px;
+  align-content: center;
+}
+#next-print span {
+  font:
+    620 clamp(18px, 1.4vw, 27px) Space,
+    sans-serif;
+  letter-spacing: -0.046em;
+}
+#next-print svg {
+  grid-column: 2;
+  grid-row: 1/3;
+  width: 28px;
+  height: 28px;
+  stroke-width: 1.7;
+  color: var(--accent);
+}
+#next-print small {
+  color: #ffcca1;
+  font:
+    680 12px/1.1 DM,
+    monospace;
+  letter-spacing: 0.13em;
+}
+#night {
+  height: 46px;
+  width: 46px;
+  border-radius: 50%;
+  border: 1px solid #ffffff77;
+  background: #15111b80;
+}
+body:not(.outdoors) #night,
+.yard-error #night,
+#night[aria-pressed="true"] svg:first-child,
+#night[aria-pressed="false"] svg + svg {
+  display: none;
+}
+#night:hover {
+  background: #171320bd;
+}
+body[data-page="road"] #garage + .shade {
+  background:
+    linear-gradient(#0c0a2275, transparent 22%, transparent 63%, #0c0a1dbd 100%),
+    radial-gradient(ellipse 54% 39% at 0% 105%, #0c0b1da8, transparent);
+}
+body[data-page="road"] #garage {
+  cursor: grab;
+}
+body[data-page="road"].dragging #garage {
+  cursor: grabbing;
+}
+#road-pins {
+  display: none;
+}
+.outdoors.ready[data-page="road"]:not(.yard-error) #road-pins {
+  display: block;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#road-pins .pin:is(:hover, :focus-visible) span {
+  opacity: 1;
+  transform: translateX(var(--shift, 0px));
+}
+#road-pins .pin:hover::after {
+  background-color: #ef6025;
+}
+body[data-page="road"] {
+  --landscape: url("./pass.webp");
+  --portrait: url("./pass-tall.webp");
+}
+body[data-page="road"]:has(#road[data-view="rock"]) {
+  --landscape: url("./rock.webp");
+  --portrait: url("./rock-tall.webp");
+}
+body[data-page="road"]:has(#road[data-view="pines"]) {
+  --landscape: url("./pines.webp");
+  --portrait: url("./pines-tall.webp");
+}
+body[data-page="road"]:is(:not(.outdoors), .yard-error) .stage {
+  background:
+    var(--landscape) 55% 50% / cover no-repeat,
+    linear-gradient(#313a69, #ffb78e 43%, #363e55 54%, #101324);
+}
+@media (max-aspect-ratio: 83/100) {
+  body[data-page="road"]:is(:not(.outdoors), .yard-error) .stage {
+    background-image: var(--portrait);
+    background-position: center;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .navigated[data-page="road"] main section#road {
+    animation: none;
+  }
+}
+body[data-page="road"]:not(.outdoors) #garage,
+body[data-page="road"].yard-error #garage {
+  visibility: hidden;
+}
+@media (max-width: 700px) {
+  body[data-page="road"] main #road:not(#home) {
+    left: max(5.7vw, env(safe-area-inset-left));
+    right: max(5.7vw, env(safe-area-inset-right));
+    bottom: max(4.3svh, calc(12px + env(safe-area-inset-bottom)));
+  }
+  .print-title h2 {
+    font-size: clamp(30px, 8.3vw, 45px);
+  }
+  .print-title .return {
+    margin-bottom: 0;
+    font-size: 14px;
+  }
+  .print-controls {
+    gap: 3vw;
+  }
+  #next-print {
+    column-gap: 6px;
+  }
+  #next-print small {
+    font-size: 10px;
+  }
+  #next-print span {
+    font-size: 16px;
+  }
+  #next-print svg {
+    width: 20px;
+    height: 20px;
+  }
+  #night {
+    height: 44px;
+    width: 44px;
+  }
+}
+@media (max-width: 425px) and (orientation: portrait) {
+  #night {
+    position: absolute;
+    right: 0;
+    bottom: 70px;
+  }
+}
+@media (max-height: 450px) {
+  .print-title h2 {
+    font-size: 30px;
+  }
+  .print-title .return {
+    min-height: 35px;
+  }
+  .print-controls {
+    padding-bottom: 0;
+  }
+}
