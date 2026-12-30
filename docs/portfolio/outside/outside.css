@@ -1,0 +1,286 @@
+/* The same title area doubles as a short field note. Keep the rest of the
+   glass available to the orbit camera, even on a phone in landscape. */
+body[data-page="driveway"] main #driveway:not(#home) {
+  position: fixed;
+  bottom: max(5.4vh, env(safe-area-inset-bottom));
+  left: max(var(--edge), env(safe-area-inset-left));
+  align-self: auto;
+  z-index: 1;
+  width: min(31vw, 440px);
+  max-height: calc(100dvh - var(--rail) - 36px);
+  margin: 0;
+  padding: 0 8px 6px;
+  pointer-events: none;
+  overflow: visible;
+}
+#driveway a,
+#driveway button {
+  pointer-events: auto;
+}
+#driveway h2 {
+  font:
+    650 clamp(34px, 4vw, 78px)/1.04 Space,
+    sans-serif;
+  margin: 4px 0 10px -0.035em;
+  letter-spacing: -0.06em;
+}
+#driveway .return {
+  min-height: 40px;
+  color: #ffe3cf;
+  gap: 4px;
+  margin-left: -6px;
+  font-size: 15px;
+}
+#driveway p {
+  font:
+    480 clamp(16px, 1.24vw, 20px)/1.43 DM,
+    sans-serif;
+  color: #f0eae7;
+  margin: 0;
+}
+.yard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px clamp(16px, 1.8vw, 34px);
+  margin-top: 16px;
+  font-size: 15px;
+}
+.yard-actions button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 40px;
+  gap: 8px;
+  background: #fff6ec;
+  color: #201610;
+  font-weight: 660;
+}
+.yard-actions button:hover {
+  background: #ffd7ba;
+}
+.yard-actions button i {
+  border-radius: 50%;
+  width: 10px;
+  height: 10px;
+  border: 2px solid;
+}
+.yard-actions button[aria-pressed="true"] i {
+  background: #ed6220;
+  border-color: #ed6220;
+}
+.yard-actions a {
+  min-height: 44px;
+  font-weight: 620;
+  gap: 6px;
+}
+.yard-actions svg {
+  color: var(--accent);
+}
+body[data-page="driveway"] #garage + .shade {
+  background:
+    linear-gradient(180deg, #0608127d, transparent 18%, transparent 69%, #04051160),
+    radial-gradient(ellipse 61% 90% at -3% 98%, #070918 14%, #070816e9 51%, transparent 86%);
+}
+body[data-page="driveway"]:not(.outdoors) .stage,
+body[data-page="driveway"].yard-error .stage {
+  background: #0b0d15 url("./evening.webp") center / cover no-repeat;
+}
+body[data-page="driveway"]:not(.outdoors) #garage,
+body.yard-error[data-page="driveway"] #garage {
+  visibility: hidden;
+}
+body:not(.outdoors) .yard-actions button,
+body.yard-error .yard-actions button {
+  display: none;
+}
+#yard-pins {
+  display: none;
+}
+.ready.outdoors:not(.yard-error)[data-page="driveway"] #yard-pins {
+  display: block;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#yard-pins .pin:hover span,
+#yard-pins .pin:focus-visible span,
+#yard-pins .pin.read span {
+  opacity: 1;
+  transform: translateX(var(--shift));
+}
+#yard-pins .pin:hover::after {
+  background-color: #ef6025;
+}
+body[data-page="driveway"] #garage {
+  cursor: grab;
+}
+body.dragging[data-page="driveway"] #garage {
+  cursor: grabbing;
+}
+@media (max-aspect-ratio: 1/1) {
+  body[data-page="driveway"] main #driveway:not(#home) {
+    left: max(5vw, env(safe-area-inset-left));
+    bottom: max(3.6svh, env(safe-area-inset-bottom));
+    width: 90vw;
+    padding: 0 1vw 5px;
+  }
+  #driveway h2 {
+    font-size: clamp(31px, 9vw, 55px);
+  }
+  #driveway p {
+    font-size: clamp(15px, 3.88vw, 20px);
+  }
+  .yard-actions {
+    margin-top: 12px;
+    gap: 5vw;
+  }
+  body[data-page="driveway"] #garage + .shade {
+    background: linear-gradient(
+      #06081496,
+      transparent 19%,
+      transparent 46%,
+      #080a1338 56%,
+      #060812e6 72%,
+      #060810 98%
+    );
+  }
+}
+@media (max-width: 380px), (max-height: 740px) and (orientation: portrait) {
+  #driveway h2 {
+    margin: 0 0 5px;
+    font-size: 29px;
+  }
+  #driveway .return {
+    font-size: 14px;
+    min-height: 36px;
+  }
+  #driveway p {
+    font-size: 14px;
+    line-height: 1.36;
+  }
+  .yard-actions {
+    font-size: 13px;
+    gap: 4vw;
+    margin-top: 8px;
+  }
+  .yard-actions button {
+    padding: 0 12px;
+  }
+}
+@media (min-aspect-ratio: 1/1) and (max-width: 1120px) {
+  body[data-page="driveway"] main #driveway:not(#home) {
+    width: 38vw;
+    bottom: 4vh;
+    left: max(3vw, env(safe-area-inset-left));
+  }
+  .yard-actions {
+    font-size: 14px;
+    gap: 13px;
+  }
+  .yard-actions button {
+    padding: 0 11px;
+  }
+  #driveway p {
+    font-size: 15px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  body[data-page="driveway"] main #driveway:not(#home) {
+    bottom: max(1.6vh, env(safe-area-inset-bottom));
+    width: max(36vw, 258px);
+  }
+  #driveway h2 {
+    font-size: clamp(20px, 7vh, 30px);
+    margin: 0 0 4px;
+  }
+  #driveway .return {
+    font-size: 13px;
+    min-height: 34px;
+  }
+  #driveway p {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .yard-actions {
+    margin-top: 6px;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .yard-actions button {
+    min-height: 38px;
+    padding: 0 9px;
+    gap: 6px;
+  }
+}
+@media (min-aspect-ratio: 1/1) {
+  body[data-page="driveway"] #garage + .shade {
+    background:
+      linear-gradient(#06091275, transparent 24%, transparent 71%, #05091473),
+      radial-gradient(ellipse 59% 87% at -3% 99%, #070816fa 24%, #070816e0 57%, transparent 91%);
+  }
+  #driveway {
+    text-shadow: 0 2px 12px #04050a99;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  body[data-page="driveway"] #garage + .shade {
+    background:
+      linear-gradient(90deg, #080a14fa 1%, #080914dc 28%, #090c1388 42%, transparent 58%),
+      linear-gradient(#090c1375, transparent 31%, transparent 70%, #05061155);
+  }
+}
+@media (max-height: 310px), (max-width: 320px) and (max-height: 520px) {
+  body[data-page="driveway"] main #driveway:not(#home) {
+    overflow-y: auto;
+    pointer-events: auto;
+  }
+}
+
+/* The extra destination needs one line on a wide monitor and a shallow
+   two-column menu when the phone is on its side. */
+#index {
+  padding-inline: max(6vw, env(safe-area-inset-left)) max(6vw, env(safe-area-inset-right));
+}
+@media (min-width: 630px) {
+  #index {
+    padding-inline: max(36px, env(safe-area-inset-left)) max(36px, env(safe-area-inset-right));
+  }
+}
+#index nav a {
+  font-size: clamp(30px, min(6.15vh, 10vw), 51px);
+}
+@media (max-height: 550px) {
+  #index {
+    padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom));
+  }
+  #index nav {
+    padding-block: 7px;
+  }
+  #index nav a {
+    padding-block: 5px;
+    min-height: 44px;
+    font-size: 28px;
+  }
+}
+@media (orientation: landscape) and (max-height: 400px) {
+  #index {
+    width: min(100%, 530px);
+  }
+  #index nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 15px;
+  }
+  #index nav a {
+    font-size: clamp(19px, 4.55vw, 27px);
+  }
+}
+/* The two anchors carry the same labels as these fallback links. */
+.outdoors:not(.yard-error) #driveway[data-stop="driveway"] .yard-actions {
+  display: none;
+}
+@media (hover: none) {
+  #yard-pins .pin:hover:not(.read) span {
+    opacity: 0;
+  }
+}

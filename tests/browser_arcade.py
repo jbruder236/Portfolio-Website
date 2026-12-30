@@ -1,0 +1,620 @@
+"""Exercise the real cabinet, both race modes, linked cameras and mobile inputs."""
+
+from argparse import ArgumentParser
+from functools import partial
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+
+from browser_portfolio import RESULTS, PreviewServer, Static, build
+from playwright.sync_api import expect, sync_playwright
+
+
+def capture(browser, url, mobile):
+    page = browser.new_page(
+        viewport={"width": 390, "height": 844}
+        if mobile
+        else {"width": 1440, "height": 900},
+        has_touch=mobile,
+        reduced_motion="reduce",
+    )
+    page.set_default_timeout(20000)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
+    page.on(
+        "request", lambda r: errors.append(r.url) if not r.url.startswith(url) else None
+    )
+    page.on(
+        "console",
+        lambda m: (
+            errors.append(m.text)
+            if m.type == "error"
+            or m.text.startswith(
+                (
+                    "Cabinet ambient lighting",
+                    "Could not start",
+                    "Unable to load",
+                    "Static bench",
+                )
+            )
+            else None
+        ),
+    )
+    page.goto(url if not mobile else url + "#arcade")
+    expect(page.locator("body.ready")).to_be_visible(timeout=25000)
+    return page, errors
+
+
+def state(page, name):
+    expect(page.locator("#game")).to_have_attribute("data-state", name, timeout=25000)
+
+
+def click(page, action):
+    page.locator(f'[data-action="{action}"]:visible').first.click()
+
+
+def shot(page, name):
+    page.screenshot(path=RESULTS / f"arcade-{name}.png")
+
+
+def desktop(browser, url):
+    page, errors = capture(browser, url, False)
+    garage = page.locator("#garage")
+    # Turn the room to face the driveway. Aim just above the HTML marker.
+    page.mouse.move(740, 450)
+    page.mouse.down()
+    page.mouse.move(980, 450, steps=6)
+    page.mouse.up()
+    page.wait_for_timeout(1100)
+    shot(page, "aisle")
+    pin = page.locator('[data-project="arcade"]').bounding_box()
+    page.mouse.click(pin["x"] + 25, pin["y"] - 50)
+    expect(page.locator("#arcade")).to_be_visible()
+    page.wait_for_timeout(1500)
+    shot(page, "cabinet")
+    # Check camera drag, mouse zoom, expansion and keyboard orbit.
+    before = page.screenshot()
+    page.mouse.move(1133, 452)
+    page.mouse.down()
+    page.mouse.move(513, 492, steps=5)
+    page.mouse.up()
+    page.mouse.wheel(0, -91)
+    page.wait_for_timeout(560)
+    assert before != page.screenshot()
+    page.locator("#inspect-full").click()
+    expect(page.locator("main")).to_be_hidden()
+    garage.press("ArrowRight")
+    garage.press("Home")
+    page.keyboard.press("Escape")
+    expect(page.locator("#arcade")).to_be_visible()
+    for part in ("pedals", "rear", "shell"):
+        button = page.locator(f'[data-part="{part}"]')
+        button.click()
+        expect(button).to_have_attribute("aria-pressed", "true")
+        page.wait_for_timeout(600)
+        shot(page, part)
+    # Aim at the subassemblies on the actual service shelf.
+    for x, y, tooltip, story in (
+        (855, 553, "PC & cooling", "compact PC"),
+        (1073, 575, "Controller board", "small board"),
+    ):
+        page.locator('[data-part="rear"]').click()
+        page.wait_for_timeout(460)
+        page.mouse.move(x, y)
+        expect(page.locator("#piece")).to_have_text(tooltip)
+        page.mouse.click(x, y)
+        expect(page.locator("#part-story")).to_contain_text(story)
+    page.locator('[data-part="shell"]').click()
+    page.wait_for_timeout(500)
+    # No HTML overlay is used for these clicks.
+    page.mouse.move(927, 457)
+    expect(page.locator("#piece")).to_have_text("Steering & shifter")
+    page.mouse.click(927, 457)
+    expect(page.locator('[data-part="controls"]')).to_have_attribute(
+        "aria-pressed", "true"
+    )
+    page.mouse.move(1280, 710)
+    page.wait_for_timeout(750)
+    shot(page, "controls")
+    page.mouse.move(1200, 465)
+    expect(page.locator("#piece")).to_have_text("Gear selector")
+    page.mouse.click(1200, 465)
+    expect(page.locator("#part-story")).to_contain_text("lever")
+    page.wait_for_timeout(450)
+    shot(page, "shifter")
+    page.locator('[data-part="controls"]').click()
+    page.wait_for_timeout(700)
+    before = page.screenshot()
+    page.keyboard.down("ArrowLeft")
+    page.keyboard.down("e")
+    page.wait_for_timeout(450)
+    shot(page, "steering")
+    assert before != page.screenshot()
+    page.keyboard.up("ArrowLeft")
+    page.keyboard.up("e")
+    page.mouse.click(939, 430)
+    state(page, "select")
+    expect(page.locator(".fleet button")).to_have_count(7)
+    page.wait_for_timeout(700)
+    shot(page, "garage")
+    for name in (
+        "240",
+        "Ranger XLT",
+        "ST4",
+        "GS1150ES",
+        "250 XCF-W",
+        "KLR650",
+        "300ZX",
+    ):
+        page.keyboard.press("ArrowRight")
+        expect(page.locator(".model")).to_have_text(name)
+    page.keyboard.press("Shift+Digit7")
+    expect(page.locator(".model")).to_have_text("KLR650")
+    page.keyboard.press("1")
+    click(page, "help")
+    state(page, "help")
+    page.keyboard.press("Escape")
+    state(page, "select")
+    page.keyboard.press("m")
+    expect(page.locator('[data-action="sound"]')).to_have_attribute(
+        "aria-pressed", "false"
+    )
+    page.keyboard.press("t")
+    expect(page.locator(".driver .shift-pref")).to_have_attribute(
+        "aria-pressed", "false"
+    )
+    click(page, "start")
+    state(page, "drive")
+    # Keyboard users can reach the real HUD controls while driving.
+    page.locator('[data-action="sound"]').focus()
+    page.keyboard.press("Enter")
+    expect(page.locator('[data-action="sound"]')).to_have_attribute(
+        "aria-pressed", "true"
+    )
+    page.keyboard.press("Enter")
+    expect(page.locator('[data-action="sound"]')).to_have_attribute(
+        "aria-pressed", "false"
+    )
+    page.keyboard.down("ArrowUp")
+    page.wait_for_function('Number(document.querySelector(".speed").textContent) > 20')
+    page.keyboard.press("e")
+    expect(page.locator(".gear")).to_have_text("2")
+    page.keyboard.up("ArrowUp")
+    page.keyboard.down("ArrowRight")
+    page.keyboard.press("v")
+    expect(page.locator('[data-action="cabinet"]')).to_have_attribute(
+        "aria-pressed", "true"
+    )
+    page.wait_for_timeout(600)
+    shot(page, "live-cabinet")
+    page.keyboard.up("ArrowRight")
+    page.keyboard.press("c")
+    expect(page.locator('[data-action="cabinet"]')).to_have_attribute(
+        "aria-pressed", "false"
+    )
+    page.keyboard.press("m")
+    page.keyboard.press("t")
+    page.keyboard.down("w")
+    page.wait_for_timeout(850)
+    shot(page, "race")
+    page.locator('[data-action="sound"]').focus()
+    page.keyboard.press("Tab")
+    expect(page.locator('[data-action="cabinet"]')).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(page.locator('[data-action="pause"]')).to_be_focused()
+    page.keyboard.press("Enter")
+    state(page, "pause")
+    page.keyboard.up("w")
+    before = page.locator(".clock output").text_content()
+    page.wait_for_timeout(300)
+    assert page.locator(".clock output").text_content() == before
+    click(page, "resume")
+    state(page, "drive")
+    page.evaluate("window.dispatchEvent(new Event('blur'))")
+    state(page, "pause")
+    page.keyboard.press("r")
+    state(page, "drive")
+    expect(page.locator(".speed")).to_have_text("0")
+    page.keyboard.press("Escape")
+    page.keyboard.press("q")
+    state(page, "select")
+    controller(page)
+    click(page, "exit")
+    expect(page.locator("#game")).not_to_be_visible()
+    expect(page.locator("#arcade")).to_be_visible()
+    assert page.evaluate(
+        'Array.from(document.querySelectorAll("#garage, .video")).every(el => el.getContext("webgl2").getError() === 0)'
+    )
+    assert not errors, errors
+    page.close()
+
+
+def controller(page):
+    """Replay the button numbers used by the Arduino's forced menu profile."""
+    page.evaluate("""() => {
+      window.testPad = {
+        connected:true, index:0, mapping:"standard", axes:[0,0],
+        buttons:Array.from({length:16},()=>({value:0,pressed:false}))
+      };
+      Object.defineProperty(navigator,"getGamepads",{value:()=>[testPad]});
+      dispatchEvent(new Event("gamepadconnected"));
+    }""")
+
+    def tap_button(number):
+        page.evaluate(
+            """n=>new Promise(resolve=>{
+          const b=testPad.buttons[n]; b.pressed=true;b.value=1;
+          requestAnimationFrame(()=>requestAnimationFrame(()=>{
+            b.pressed=false;b.value=0;requestAnimationFrame(()=>resolve());
+          }));
+        })""",
+            number,
+        )
+
+    expect(page.locator(".show-controls span")).to_contain_text("A to start")
+    tap_button(13)
+    expect(page.locator(".model")).to_have_text("240")
+    tap_button(1)
+    expect(page.locator('[data-mode="trial"]')).to_have_attribute(
+        "aria-pressed", "true"
+    )
+    tap_button(0)
+    state(page, "drive")
+    page.evaluate("testPad.buttons[7].value=.82")
+    page.wait_for_function('Number(document.querySelector(".speed").textContent)>12')
+    tap_button(13)
+    expect(page.locator(".gear")).to_have_text("2")
+    page.keyboard.press("f")
+    expect(page.locator(".legend")).to_contain_text("LT Gas")
+    tap_button(0)
+    state(page, "pause")
+    expect(page.locator(".pad-info")).to_be_visible()
+    shot(page, "controller")
+    click(page, "pedals")
+    tap_button(0)
+    state(page, "drive")
+    page.evaluate(
+        "testPad.connected=false;dispatchEvent(new Event('gamepaddisconnected'))"
+    )
+    state(page, "pause")
+    expect(page.locator(".pad-info")).to_be_hidden()
+    click(page, "select")
+    state(page, "select")
+
+
+def mobile(browser, url):
+    page, errors = capture(browser, url, True)
+    page.locator("#play").tap()
+    state(page, "select")
+    page.locator('.fleet [data-index="3"]').last.tap()
+    expect(page.locator(".model")).to_have_text("ST4")
+    page.locator('[data-mode="trial"]').tap()
+    page.wait_for_timeout(430)
+    shot(page, "phone-picker")
+    click(page, "start")
+    state(page, "drive")
+    expect(page.locator(".rank")).to_be_hidden()
+    page.wait_for_function('document.querySelector(".count").textContent === "GO"')
+    client = page.context.new_cdp_session(page)
+    touches = []
+    for i, key in enumerate(["gas", "right"]):
+        button = page.locator(f'[data-input="{key}"]')
+        box = button.bounding_box()
+        touches.append(
+            {
+                "x": box["x"] + box["width"] / 2,
+                "y": box["y"] + box["height"] / 2,
+                "id": i,
+            }
+        )
+        client.send(
+            "Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": touches}
+        )
+        expect(button).to_have_class("pressed")
+    page.wait_for_function('Number(document.querySelector(".speed").textContent) > 12')
+    shot(page, "phone-race")
+    client.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    expect(page.locator(".touch .pressed")).to_have_count(0)
+    click(page, "pause")
+    state(page, "pause")
+    click(page, "select")
+    for width, height in [(320, 568), (844, 390), (768, 1024), (1440, 900)]:
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_timeout(300)
+        assert page.evaluate(
+            "game.scrollWidth<=innerWidth && game.scrollHeight<=innerHeight"
+        )
+        expect(page.locator(".driver .race-start")).to_be_in_viewport()
+        shot(page, f"picker-{width}")
+    click(page, "exit")
+    expect(page.locator("#game")).to_be_hidden()
+    assert not errors, errors
+    page.close()
+
+
+def motion(browser, url):
+    """Replay phone sensor samples, permission outcomes and real touch swipes."""
+    page, errors = capture(browser, url, True)
+    client = page.context.new_cdp_session(page)
+    # Isolate this scripted stream from Chromium's "no physical device"
+    # event. The browser_sensor check below uses the native pipeline.
+    page.evaluate("""()=>{
+      window.addEventListener("deviceorientation", e=>{
+        if (e.isTrusted) e.stopImmediatePropagation();
+      }, true);
+      Object.defineProperty(screen.orientation, "angle", {get:()=>window.degrees || 0});
+      window.sample=(beta,gamma)=>dispatchEvent(new DeviceOrientationEvent("deviceorientation",{beta,gamma}));
+      window.consent="denied";
+      window.prompts=0;
+      DeviceOrientationEvent.requestPermission=async()=>{
+        prompts++;
+        if(!navigator.userActivation.isActive)throw Error("No user gesture");
+        return consent;
+      };
+    }""")
+    page.locator("#play").tap()
+    state(page, "select")
+    assert page.evaluate("prompts") == 0
+    expect(page.locator(".circuit")).to_contain_text("Monterey Ridge")
+    for i, title in enumerate(["300ZX", "240", "Ranger XLT"]):
+        page.locator(f"[data-index='{i}']").tap()
+        expect(page.locator(".model")).to_have_text(title)
+    page.locator('[data-index="1"]').tap()
+    page.locator('[data-mode="trial"]').tap()
+    click(page, "tracks")
+    state(page, "tracks")
+    expect(page.locator("[data-track]")).to_have_count(3)
+    shot(page, "tracks")
+    page.locator('[data-track="hills"]').tap()
+    expect(page.locator(".circuit")).to_contain_text("Orchard Hills")
+    click(page, "tilt")
+    state(page, "tilt")
+    expect(page.locator(".motion-status")).to_contain_text("Motion access is off")
+    expect(page.locator("[data-action=accept]")).to_be_disabled()
+    click(page, "buttons")
+    state(page, "select")
+    page.evaluate("consent='granted'")
+    click(page, "tilt")
+    page.evaluate("sample(null,null)")
+    expect(page.locator("[data-action=accept]")).to_be_disabled()
+    expect(page.locator(".motion-status")).to_contain_text(
+        "No motion data", timeout=6000
+    )
+    click(page, "buttons")
+    page.locator(".driver .tilt-pref").tap()
+    page.evaluate("sample(34,0)")
+    expect(page.locator("[data-action=accept]")).to_be_enabled()
+    page.evaluate("sample(25,7)")
+    expect(page.locator(".calibration .power")).to_contain_text("gas")
+    shot(page, "tilt-setup")
+    page.evaluate("sample(34,0)")
+    click(page, "accept")
+    state(page, "select")
+    expect(page.locator(".driver .tilt-pref")).to_have_attribute("aria-pressed", "true")
+    click(page, "assist")
+    click(page, "start")
+    state(page, "drive")
+    expect(page.locator(".touch [data-input=gas]")).to_be_hidden()
+    expect(page.locator(".gear")).to_be_visible()
+    expect(page.locator(".calibrate .power")).to_have_text("Neutral")
+    page.evaluate("sample(18,0)")
+    page.wait_for_function("Number(document.querySelector('.speed').textContent)>15")
+    expect(page.locator(".calibrate .power")).to_have_text("gas 100%")
+    page.evaluate("sample(null,null)")
+    expect(page.locator(".calibrate .power")).to_have_text("Neutral")
+    page.evaluate("sample(18,0)")
+    expect(page.locator(".calibrate .power")).to_have_text("gas 100%")
+    click(page, "center")
+    expect(page.locator(".calibrate .power")).to_have_text("Neutral")
+    page.evaluate("sample(18,17)")
+    page.wait_for_function(
+        "parseFloat(document.querySelector('.calibrate .tilt-gauge').style.getPropertyValue('--steer'))>12"
+    )
+    page.evaluate("sample(18,-16)")
+    page.wait_for_function(
+        "parseFloat(document.querySelector('.calibrate .tilt-gauge').style.getPropertyValue('--steer'))< -12"
+    )
+    page.evaluate("sample(18,0)")
+
+    def swipe(x, dy):
+        def touch(action, y):
+            client.send(
+                "Input.dispatchTouchEvent",
+                {
+                    "type": action,
+                    "touchPoints": [] if action == "touchEnd" else [{"x": x, "y": y}],
+                },
+            )
+
+        touch("touchStart", 361)
+        touch("touchMove", 361 + dy)
+        touch("touchMove", 361 + dy * 1.3)
+        touch("touchEnd", 0)
+        page.wait_for_timeout(340)
+
+    swipe(53, -97)
+    expect(page.locator(".gear")).to_have_text("2")
+    swipe(332, -106)
+    expect(page.locator(".gear")).to_have_text("3")
+    swipe(60, 120)
+    expect(page.locator(".gear")).to_have_text("2")
+    swipe(331, 90)
+    expect(page.locator(".gear")).to_have_text("1")
+    page.evaluate("sample(8,5)")
+    expect(page.locator(".calibrate .power")).to_contain_text("gas")
+    shot(page, "tilt-phone")
+    page.evaluate("sample(35,0)")
+    expect(page.locator(".calibrate .power")).to_contain_text("brake")
+    expect(page.locator(".gear")).to_have_text("R", timeout=6500)
+    page.set_viewport_size({"width": 844, "height": 390})
+    page.evaluate(
+        "degrees=90;screen.orientation.dispatchEvent(new Event('change'));sample(0,-32)"
+    )
+    state(page, "tilt")
+    expect(page.locator("[data-action=accept]")).to_be_enabled()
+    click(page, "accept")
+    state(page, "drive")
+    page.evaluate("sample(0,-16)")
+    page.wait_for_function("Number(document.querySelector('.speed').textContent)>36")
+    expect(page.locator(".gear")).to_have_text("1")
+    shot(page, "tilt-landscape")
+    page.evaluate("sample(null,null)")
+    state(page, "tilt")
+    expect(page.locator(".motion-status")).to_contain_text("Motion data stopped")
+    click(page, "buttons")
+    state(page, "drive")
+    click(page, "pause")
+    state(page, "pause")
+    click(page, "tilt")
+    page.evaluate("sample(0,-32)")
+    expect(page.locator("[data-action=accept]")).to_be_enabled()
+    click(page, "buttons")
+    state(page, "pause")
+    click(page, "resume")
+    state(page, "drive")
+    expect(page.locator(".calibrate")).to_be_hidden()
+    expect(page.locator(".touch [data-input=gas]")).to_be_visible()
+    page.evaluate(
+        "degrees=0;screen.orientation.dispatchEvent(new Event('change'));sample(55,0)"
+    )
+    state(page, "drive")
+    click(page, "pause")
+    click(page, "select")
+    click(page, "tracks")
+    page.locator('[data-track="ridge"]').tap()
+    click(page, "start")
+    state(page, "drive")
+    click(page, "pause")
+    click(page, "select")
+    click(page, "tracks")
+    page.locator('[data-track="cape"]').tap()
+    click(page, "start")
+    state(page, "drive")
+    click(page, "pause")
+    click(page, "select")
+    click(page, "exit")
+    assert page.evaluate("prompts") == 4
+    assert not errors, errors
+    page.close()
+
+
+def browser_sensor(browser, url):
+    """Exercise Chromium's own sensor pipeline without a JS event shim."""
+    page, errors = capture(browser, url, True)
+    client = page.context.new_cdp_session(page)
+    page.context.grant_permissions(["accelerometer", "gyroscope"], origin=url)
+
+    def sample(beta, gamma):
+        client.send(
+            "DeviceOrientation.setDeviceOrientationOverride",
+            {"alpha": 0, "beta": beta, "gamma": gamma},
+        )
+
+    page.locator("#play").tap()
+    state(page, "select")
+    page.locator('[data-index="2"]').tap()
+    sample(37, 0)
+    page.locator(".driver .tilt-pref").tap()
+    expect(page.locator('[data-action="accept"]')).to_be_enabled()
+    click(page, "accept")
+    click(page, "start")
+    state(page, "drive")
+    expect(page.locator(".rank span")).to_contain_text("3")
+    sample(17, 0)
+    expect(page.locator(".calibrate .power")).to_have_text("gas 100%", timeout=10000)
+    page.wait_for_function("Number(document.querySelector('.speed').textContent)>35")
+    shot(page, "sensor-gas")
+    sample(49, 11)
+    expect(page.locator(".calibrate .power")).to_contain_text("brake")
+    shot(page, "sensor-brake")
+    click(page, "center")
+    expect(page.locator(".calibrate .power")).to_have_text("Neutral")
+    click(page, "pause")
+    click(page, "select")
+    click(page, "exit")
+    assert not errors, errors
+    page.close()
+
+
+def timed_lap(browser, url):
+    """Drive all the way round, then reopen the site on the same origin."""
+    page, errors = capture(browser, url, True)
+    page.set_viewport_size({"width": 960, "height": 600})
+    page.locator("#play").click()
+    click(page, "tracks")
+    page.locator("[data-track=cape]").click()
+    page.locator("[data-mode=trial]").click()
+    page.locator('.fleet [data-index="5"]').click()
+    click(page, "start")
+    state(page, "drive")
+    page.keyboard.down("ArrowUp")
+    expect(page.locator("#game")).to_have_attribute(
+        "data-state", "finish", timeout=260000
+    )
+    page.keyboard.up("ArrowUp")
+    expect(page.locator(".result")).to_contain_text("New best lap!")
+    shot(page, "finish")
+    record = page.evaluate("JSON.parse(localStorage['garage-seven.v1.ktm'])")
+    assert abs(record["time"] * 10 - len(record["samples"])) < 1.1
+    assert record["samples"][-1][0] > 2645
+    page.reload()
+    page.locator("body.ready #play").click()
+    state(page, "select")
+    expect(page.locator(".model")).to_have_text("250 XCF-W")
+    expect(page.locator(".record")).to_contain_text("Personal best")
+    expect(page.locator(".circuit")).to_contain_text("Cape Meridian")
+    click(page, "tracks")
+    page.locator("[data-track=hills]").click()
+    expect(page.locator(".record")).to_be_empty()
+    click(page, "tracks")
+    page.locator("[data-track=cape]").click()
+    expect(page.locator(".record")).to_contain_text("Personal best")
+    page.locator("[data-mode=race]").click()
+    expect(page.locator(".record")).to_be_empty()
+    page.locator("[data-mode=trial]").click()
+    click(page, "start")
+    state(page, "drive")
+    page.wait_for_function(
+        'document.querySelector(".clock output").textContent.startsWith("0:01.")'
+    )
+    shot(page, "replay")
+    expect(page.locator(".speed")).to_have_text("0")
+    assert not errors, errors
+    page.close()
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--full-lap",
+        action="store_true",
+        help="Include a real-time lap, storage and replay check.",
+    )
+    args = parser.parse_args()
+    RESULTS.mkdir(exist_ok=True)
+    with TemporaryDirectory() as directory, sync_playwright() as pw:
+        build(Path(directory) / "portfolio")
+        with PreviewServer(
+            ("127.0.0.1", 0), partial(Static, directory=directory)
+        ) as server:
+            url = f"http://127.0.0.1:{server.server_port}/portfolio/"
+            Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                browser = pw.chromium.launch(args=["--enable-unsafe-swiftshader"])
+                checks = [desktop, mobile, motion, browser_sensor]
+                if args.full_lap:
+                    checks.append(timed_lap)
+                for check in checks:
+                    check(browser, url)
+                    print("PASS", check.__name__, flush=True)
+                browser.close()
+            finally:
+                server.shutdown()
+    print(
+        "PASS: arcade cabinet, keyboard, driving, views, pause, restart, touch, tilt, swipes, circuits and responsive garage"
+    )
+
+
+if __name__ == "__main__":
+    main()

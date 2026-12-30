@@ -1,1 +1,11 @@
-node_modules
+node_modules/
+dist/
+test-results/
+.venv/
+.venv-web/
+__pycache__/
+*.pyc
+.env
+.env.*
+.DS_Store
+Thumbs.db

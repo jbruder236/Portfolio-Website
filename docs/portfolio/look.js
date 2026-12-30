@@ -1,0 +1,179 @@
+import { MathUtils } from "../web/vendor/three.module.min.js";
+
+const { clamp } = MathUtils;
+export const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+// All sight lines share one point on the open floor. This makes a complete
+// turn possible without pulling the camera through the bikes or the walls.
+export const eye = [-0.05, 1.52, 1.78];
+export function field(aspect) {
+  const radians = 2 * Math.atan(Math.tan((Math.PI * 23) / 180) / aspect);
+  return clamp(MathUtils.radToDeg(radians), 53, 99);
+}
+
+export function lookAround({ canvas, pins, enabled, pick, hover, changed, reduced }) {
+  const fingers = new Map();
+  let yaw,
+    pitch,
+    zoom,
+    drag,
+    touch,
+    vx = 0,
+    last,
+    frame;
+  const body = document.body;
+  function reset() {
+    stop();
+    yaw = canvas.clientWidth > canvas.clientHeight ? 0.735 : 0.961;
+    pitch = -0.122;
+    zoom = 1;
+    body.classList.remove("explored");
+  }
+  function stop() {
+    cancelAnimationFrame(frame);
+    fingers.clear();
+    vx = 0;
+    drag = false;
+    body.classList.remove("dragging");
+    hover(null);
+  }
+  reset();
+  const travel = () => {
+    const [a, b] = fingers.values();
+    return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  };
+  function adjust(dx, dy, scale = 1) {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    // One broad swipe is about a quarter turn, independent of screen density.
+    const sensitivity = clamp(1.64 / w, 0.0019, 0.0055) / zoom;
+    yaw = wrap(yaw + dx * sensitivity);
+    pitch = clamp(pitch + dy * sensitivity * 0.82, -0.81, 0.58);
+    zoom = clamp(zoom * scale, 0.82, 2.7);
+    body.classList.add("explored");
+    changed();
+  }
+  function glide(time) {
+    const dt = clamp(time - last, 1, 42);
+    last = time;
+    vx *= Math.exp(-dt / 104);
+    if (Math.abs(vx) < 0.018 || reduced.matches || !enabled()) return;
+    adjust(vx * dt, 0);
+    frame = requestAnimationFrame(glide);
+  }
+  function down(e) {
+    if (!enabled() || e.button !== 0 || fingers.size >= 2) return;
+    cancelAnimationFrame(frame);
+    vx = 0;
+    last = e.timeStamp;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId, e);
+    touch = e.pointerType === "touch";
+    drag = fingers.size > 1;
+    if (drag) body.classList.add("dragging");
+  }
+  function move(e) {
+    if (!enabled()) return;
+    const prior = fingers.get(e.pointerId);
+    if (!prior) {
+      if (e.pointerType !== "touch" && !fingers.size)
+        hover(e.currentTarget === canvas ? pick(e) : e.currentTarget);
+      return;
+    }
+    const dx = prior.clientX - e.clientX,
+      dy = e.clientY - prior.clientY;
+    if (!drag && Math.hypot(dx, dy) < 6) return;
+    drag = true;
+    hover(null);
+    body.classList.add("dragging");
+    const pinch = fingers.size === 2;
+    const before = pinch ? travel() : 0;
+    fingers.set(e.pointerId, e);
+    vx = pinch ? 0 : clamp(dx / Math.max(8, e.timeStamp - last), -0.95, 0.95);
+    last = e.timeStamp;
+    if (pinch) adjust(dx * 0.5, dy * 0.5, before > 8 ? travel() / before : 1);
+    else adjust(dx, dy);
+  }
+  function up(e) {
+    if (!fingers.delete(e.pointerId)) return;
+    if (e.type !== "pointerup") drag = true;
+    if (fingers.size) return;
+    body.classList.remove("dragging");
+    if (e.type !== "pointerup" || !enabled()) return;
+    if (!drag) {
+      if (e.currentTarget === canvas) pick(e)?.click();
+      // The target itself is moving during an orbit. Mobile browsers can
+      // skip the compatibility click just after a pinch or a fast swipe.
+      else if (e.pointerType === "touch") e.currentTarget.click();
+    } else if (!reduced.matches && e.timeStamp - last < 65) {
+      last = performance.now();
+      frame = requestAnimationFrame(glide);
+    }
+  }
+  for (const surface of [canvas, ...pins]) {
+    surface.addEventListener("pointerdown", down);
+    surface.addEventListener("pointermove", move);
+    surface.addEventListener("pointerup", up);
+    surface.addEventListener("pointercancel", up);
+    surface.addEventListener("lostpointercapture", up);
+    surface.addEventListener("pointerleave", () => {
+      if (enabled()) hover(null);
+    });
+    if (surface !== canvas) {
+      surface.draggable = false;
+      surface.addEventListener("click", (e) => {
+        // Older mobile browsers deliver a MouseEvent without pointerType.
+        if (e.detail && (drag || touch || e.pointerType === "touch")) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      });
+    }
+    surface.addEventListener(
+      "wheel",
+      (e) => {
+        if (!enabled() || e.ctrlKey || e.metaKey) return;
+        e.preventDefault();
+        const factor = e.deltaMode ? 14 : 1;
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) adjust(e.deltaX * factor, 0);
+        else adjust(0, 0, Math.exp(clamp(-e.deltaY * factor, -100, 100) * 0.002));
+      },
+      { passive: false },
+    );
+  }
+  canvas.addEventListener("keydown", (e) => {
+    if (!enabled() || e.ctrlKey || e.metaKey || e.altKey) return;
+    const delta = {
+      ArrowLeft: [-72, 0],
+      ArrowRight: [72, 0],
+      ArrowUp: [0, 42],
+      ArrowDown: [0, -42],
+      "+": [0, 0, 1.14],
+      "=": [0, 0, 1.14],
+      "-": [0, 0, 1 / 1.14],
+    };
+    if (e.key === "Home") {
+      reset();
+      changed();
+    } else if (Object.hasOwn(delta, e.key)) adjust(...delta[e.key]);
+    else return;
+    e.preventDefault();
+  });
+  window.addEventListener("blur", stop);
+  new ResizeObserver(() => {
+    if (!body.classList.contains("explored") && !fingers.size) reset();
+  }).observe(canvas);
+  return {
+    stop,
+    reset,
+    get yaw() {
+      return yaw;
+    },
+    get pitch() {
+      return pitch;
+    },
+    get zoom() {
+      return zoom;
+    },
+  };
+}

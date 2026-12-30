@@ -1,0 +1,227 @@
+import { PI, TAU, paint, randomSequence } from "../web/model.js";
+import { notebook } from "./bench.js";
+
+// Small screen prints from the road. One more row in this scene's atlas
+// keeps all four designs, including the brass mail slot, in the room draw.
+export function prints(atlas) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 2048;
+  const g = canvas.getContext("2d");
+  g.drawImage(atlas.image, 0, 0);
+  atlas.image = canvas;
+  const rng = randomSequence(9284);
+  const paper = "#faedcd";
+  const fill = (color, ...a) => {
+    g.fillStyle = color;
+    g.fillRect(...a);
+  };
+  const path = (color, coords) => {
+    g.fillStyle = color;
+    g.beginPath();
+    for (const [x, y] of coords) g.lineTo(x, y);
+    g.closePath();
+    g.fill();
+  };
+  const inks = [
+    ["#68a6b5", "#ef6042", "#879dae", "#415371", "#253754", "#162940"],
+    ["#ffb059", "#ffe8b0", "#df6642", "#913538", "#59213a", "#281c39"],
+    ["#438584", "#fc944d", "#67b1a4", "#347174", "#255561", "#182e3c"],
+  ];
+  for (let i = 0; i < 3; i++) {
+    g.save();
+    g.translate(i * 512, 1536);
+    const [sky, sun, ...colors] = inks[i];
+    fill(sky, 0, 0, 512, 512);
+    g.fillStyle = sun;
+    g.beginPath();
+    g.arc(i === 1 ? 145 : 343, 148, 80, 0, TAU);
+    g.fill();
+    for (let j = 0; j < 12; j++) fill("#ffeac680", rng() * 500, rng() * 185, 40 + rng() * 135, 2 + rng() * 3);
+    for (let j = 0; j < 4; j++) {
+      const range = [[0, 512]];
+      let y = 260 + j * 47;
+      for (let x = 0; x <= 520; x += 8) {
+        const high = 204 + j * 59 + Math.cos(x * 0.021 + j * 6.98) * 37 + Math.sin(0.047 * x + 2.4 * j) * 12;
+        y = high + rng() * 10;
+        range.push([x, y]);
+        if (!i && j === 1 && y < 247)
+          path(paper, [
+            [x - 9, y + 8],
+            [x + 2, y - 7],
+            [x + 6, y],
+            [x + 29, y + 36],
+          ]);
+        if (i !== 1 && j === 3) {
+          const r = 8 + rng() * 63;
+          path(colors[j], [
+            [x - 10, y + 4],
+            [x, y - r],
+            [x + 9, y + 7],
+          ]);
+        }
+      }
+      path(colors[j], [...range, [520, 512]]);
+    }
+    if (i === 1) {
+      g.lineWidth = 51;
+      g.strokeStyle = colors[2];
+      g.beginPath();
+      g.moveTo(230, 393);
+      g.bezierCurveTo(287, 205, 260, 86, 372, 104);
+      g.bezierCurveTo(467, 139, 402, 252, 447, 385);
+      g.stroke();
+      path(colors[3], [
+        [195, 400],
+        [282, 215],
+        [247, 372],
+        [309, 369],
+        [418, 265],
+        [500, 409],
+      ]);
+      path(colors[1], [
+        [219, 320],
+        [254, 127],
+        [287, 103],
+        [270, 220],
+      ]);
+    }
+    for (let j = 0; j < 9000; j++)
+      fill(rng() > 0.5 ? "#ffefd820" : "#00000020", rng() * 512, rng() * 512, 1.4, 1.6);
+    fill(colors[3], 0, 386, 512, 126);
+    g.font = "bold 49px sans-serif";
+    g.textAlign = "center";
+    g.fillStyle = paper;
+    g.fillText(["HIGH PASS", "RED ROCK", "PINE RIDGE"][i], 256, 457);
+    g.strokeStyle = paper;
+    g.lineWidth = 34;
+    g.strokeRect(0, 0, 512, 512);
+    g.restore();
+  }
+  g.save();
+  g.translate(1536, 1536);
+  fill("#262124", 0, 0, 512, 512);
+  g.strokeStyle = "#e8bb65";
+  g.lineWidth = 10;
+  g.strokeRect(15, 15, 482, 482);
+  g.scale(1, 2.5);
+  g.font = "bold 126px monospace";
+  g.textAlign = "center";
+  g.fillStyle = paper;
+  g.fillText("M A I L", 256, 149, 404);
+  g.restore();
+  atlas.needsUpdate = true;
+}
+
+export function fitOut(m) {
+  const { box, rod, ring, pipe, group, oval, panel, surface } = m;
+  const { timber, metal, light, plain, leather, paper } = paint;
+  const oak = 0x98603f,
+    black = 0x1c2026,
+    brass = 0xc59045,
+    white = 0xffe2b3;
+  group([1.75, 0, 3.19], [0, -PI / 2, 0], () => {
+    box(0, 0.887, 0, 1.16, 0.061, 0.696, 0xc48e57, timber, [], 0.012);
+    box(0, 0.779, -0.02, 1.065, 0.168, 0.566, oak, timber, [], 0.008);
+    for (const s of [-1, 1]) {
+      for (const z of [-0.237, 0.237]) box(0.497 * s, 0.38, z, 0.063, 0.76, 0.065, black, metal);
+      box(0.497 * s, 0.172, 0, 0.061, 0.041, 0.53, black, metal);
+      box(0.257 * s, 0.776, 0.269, 0.503, 0.139, 0.027, 0xad754b, timber, [], 0.007);
+      box(0.257 * s, 0.78, 0.294, 0.139, 0.027, 0.027, brass, metal, [], 0.007);
+    }
+    box(0, 0.185, -0.255, 1.07, 0.053, 0.047, black, metal);
+    box(0, 0.92, 0, 0.523, 0.006, 0.389, 0x1d554e);
+    for (let i = 0; i <= 20; i++) box(0.024 * i - 0.24, 0.9232, 0, 0.0008, 0.0003, 0.354, 0xa2966f);
+    for (let i = 0; i <= 14; i++) box(0, 0.9232, 0.024 * i - 0.168, 0.485, 0.0003, 0.0008, 0xa2966f);
+    group([0, 0.929, 0], [0, -0.076, 0], () => {
+      box(0, 0, 0, 0.299, 0.01, 0.212, 0x7b3d28, leather, [], 0.004);
+      box(0, 0.007, 0, 0.282, 0.011, 0.201, 0xe6d9ae, paper);
+      notebook(m);
+    });
+    // Spring-balanced lamp, shade lip, pivot screws and power cord.
+    const base = [0.426, 0.96, -0.182],
+      hinge = [0.267, 1.277, -0.25],
+      head = [0.153, 1.592, 0.006];
+    rod([0.426, 0.919, -0.182], base, 0.112, 0x2b3838, metal, 24);
+    for (const z of [-0.012, 0.012]) {
+      const off = (p) => [p[0], p[1], p[2] + z];
+      rod(off(base), off(hinge), 0.009, black, metal);
+      rod(off(hinge), off(head), 0.009, black, metal);
+    }
+    for (const p of [base, hinge, head])
+      rod([p[0], p[1], p[2] - 0.035], [p[0], p[1], p[2] + 0.035], 0.023, brass, metal);
+    pipe(
+      [
+        [0.433, 0.946, -0.21],
+        [0.52, 0.93, -0.265],
+        [0.585, 0.86, -0.331],
+        [0.513, 0.53, -0.37],
+        [0.24, 0.015, -0.35],
+      ],
+      0.005,
+      black,
+    );
+    group(head, [0.16, 0, -0.48], () => {
+      surface(
+        28,
+        8,
+        (u, v) => {
+          const r = 0.055 + 0.091 * v ** 1.32;
+          return [r * Math.cos(TAU * u), -0.164 * v, r * Math.sin(TAU * u)];
+        },
+        0x176456,
+        paint.lacquer,
+      );
+      rod([0, -0.164, 0], [0, -0.161, 0], 0.142, 0xffce79, light, 32);
+      ring(0, -0.165, 0, 0.144, 0.006, brass, metal, [PI / 2, 0, 0]);
+      oval(0, -0.156, 0, 0.062, 0.058, 0.062, white, light);
+      rod([0, 0, 0], [0, 0.055, 0], 0.044, black, metal);
+    });
+    const books = [0xc29b48, 0xab3521, 0x45656e, 0x203d5e];
+    for (const [i, c] of books.entries())
+      group([-0.397, 0.939 + i * 0.047, -0.09], [0, 0.07 * Math.sin(2 * i), 0], () => {
+        box(0, 0, 0, 0.211, 0.045, 0.285, c, leather, [], 0.005);
+        box(0.009, 0, -0.007, 0.206, 0.033, 0.281, 0xd8cea5, paper);
+        for (const x of [-0.068, 0.068]) box(x, 0, 0.143, 0.008, 0.042, 0.002, brass, metal);
+      });
+    const rng = randomSequence(165);
+    rod([-0.412, 0.919, 0.172], [-0.412, 1.042, 0.172], 0.057, 0x253843, metal, 22);
+    for (let i = 0; i < 11; i++) {
+      const x = -0.412 + 0.035 * Math.cos(i * 2.4),
+        z = 0.172 + 0.034 * Math.sin(i * 2.4);
+      rod(
+        [x, 1.03, z],
+        [x + (rng() - 0.5) * 0.04, 1.066 + rng() * 0.122, z + (rng() - 0.5) * 0.035],
+        0.005,
+        books[i % 4],
+        plain,
+        6,
+      );
+    }
+    box(0, 1.544, -0.361, 1.018, 0.766, 0.047, 0x684334, timber);
+    box(0, 1.544, -0.33, 0.973, 0.721, 0.027, 0xb7825c, plain);
+    for (const [i, tile] of [paint.pass, paint.arch, paint.ridge].entries()) {
+      const x = (i - 1) * 0.302;
+      panel(x, 1.647, -0.31, 0.255, 0.327, tile, [0, 0, Math.sin(i + 2) * 0.085]);
+      rod([x, 1.793, -0.316], [x, 1.793, -0.291], 0.011, 0x922522, metal);
+    }
+    for (let i = 0; i < 3; i++)
+      panel(-0.234 + 0.212 * i, 1.362, -0.31, 0.19, 0.144, paint.note, [0, 0, (i - 1) * 0.076]);
+  });
+  group([0.734, 1.35, 4.129], [0, PI, 0], () => {
+    box(0, 0, 0, 0.391, 0.157, 0.061, brass, metal, [], 0.011);
+    panel(0, 0, 0.034, 0.35, 0.123, paint.post);
+    box(0, -0.122, 0, 0.37, 0.064, 0.098, brass, metal, [], 0.012);
+    box(0, -0.124, 0.05, 0.326, 0.029, 0.003, black);
+    box(0, 0.838, 0.08, 0.48, 0.052, 0.22, black, metal, [], 0.016);
+    rod([0, 0.801, 0.08], [0, 0.809, 0.08], 0.085, white, light);
+  });
+  group([-1.988, 1.339, 2.933], [0, PI / 2, 0], () => {
+    box(0, 0.663, 0.063, 1.213, 0.043, 0.063, black, metal);
+    box(0, 0.64, 0.063, 1.188, 0.012, 0.04, 0xaccdff, light);
+    for (const [i, tile] of [paint.ridge, paint.pass, paint.arch].entries()) {
+      const x = (i - 1) * 0.439;
+      box(x, 0, 0.008, 0.418, 0.65, 0.035, black);
+      panel(x, 0, 0.029, 0.394, 0.619, tile);
+    }
+  });
+}

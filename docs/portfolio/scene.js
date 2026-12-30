@@ -1,0 +1,422 @@
+import { createGarage, garageDevice, setOrbit, views } from "../web/garage.js";
+import { Box3, Vector3, Raycaster, MathUtils } from "../web/vendor/three.module.min.js";
+import { buildWorkshop } from "../web/workshop.js";
+import { details } from "../web/details.js";
+import { paintWord, paintArcade } from "./bench.js";
+import { camper } from "./outside/threshold.js";
+import { fitOut, prints } from "./drafting.js";
+import { inspectCabinet } from "./arcade/inspect.js";
+import { signal } from "./examples.js";
+import { lookAround, eye, field } from "./look.js";
+
+const { clamp, lerp } = MathUtils;
+const presets = {
+  about: { ...views.bikes, focus: [-1.17, 0.72, 0.61], fov: 52 },
+  contact: { focus: [0.65, 1.32, 4.13], yaw: Math.PI - 0.29, pitch: 0.05, radius: 1.79, fov: 52 },
+  lights: { focus: [1.95, 1.48, 0.53], yaw: -1.39, pitch: 0.05, radius: 1.02, fov: 54 },
+  compression: { focus: [1.747, 0.935, 3.19], yaw: -1.58, pitch: 1.19, radius: 0.51, fov: 47 },
+};
+const points = {
+  road: [-1.934, 1.36, 2.935],
+  driveway: [0.15, 1.21, -7.96],
+  lights: [1.93, 1.482, 0.54],
+  arcade: [1.015, 1.26, -2.43],
+  compression: [1.747, 0.936, 3.19],
+  about: [-1.22, 0.76, 0.78],
+  contact: [0.734, 1.35, 4.12],
+};
+const targets = {
+  road: [
+    [-2.01, 1.014, 2.276],
+    [-1.9, 1.667, 3.586],
+  ],
+  driveway: [
+    [-1.05, 0.3, -9.85],
+    [1.42, 1.6, -7.96],
+  ],
+  lights: [
+    [1.9, 1.16, 0.34],
+    [2.02, 1.79, 0.74],
+  ],
+  compression: [
+    [1.6, 0.9, 2.99],
+    [1.91, 0.97, 3.37],
+  ],
+  about: [
+    [-1.53, 0.31, -0.09],
+    [-0.92, 0.95, 1.65],
+  ],
+  contact: [
+    [0.24, 0.01, 4.04],
+    [1.23, 2.12, 4.25],
+  ],
+};
+// Small copies of the three prints are pinned above the notebook.
+const postcards = new Box3(new Vector3(2.02, 1.483, 2.739), new Vector3(2.08, 1.805, 3.641));
+// Retain the little CRT as a second way to find the cabinet on the far side.
+const crt = new Box3(new Vector3(1.51, 0.94, -0.65), new Vector3(1.82, 1.22, -0.3));
+const body = document.body;
+const pins = [...document.querySelectorAll(".pins .pin")].map((link) => {
+  const name = link.dataset.project,
+    bounds = targets[name];
+  return {
+    link,
+    anchor: new Vector3(...points[name]),
+    box: bounds && new Box3(...bounds.map((v) => new Vector3(...v))),
+  };
+});
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+const compact = matchMedia("(max-aspect-ratio: 1/1)");
+const canvas = document.querySelector("#garage");
+const gl = canvas.getContext("webgl2", { alpha: false, antialias: false });
+
+export function startScene({ sound, initial, word, play, fallback }) {
+  if (!gl) return null;
+  let current = initial,
+    palette = "warm",
+    invalidate = request,
+    lens,
+    raf,
+    timer,
+    lost = false,
+    paused = false;
+  let previous, transition, lastPose;
+  const raycaster = new Raycaster(),
+    projection = new Vector3();
+  const device = garageDevice(canvas, gl);
+  let texture, room;
+  const inspector = inspectCabinet({
+    canvas,
+    active: () => current === "arcade",
+    reset: () => invalidate(),
+    reduced: reduce,
+    compact,
+    play,
+  });
+  const look = lookAround({
+    canvas,
+    pins: pins.map((p) => p.link),
+    enabled: () => current === "home" && !paused && !lost,
+    pick,
+    hover,
+    reduced: reduce,
+    changed: () => {
+      transition = null;
+      invalidate();
+    },
+  });
+
+  let fresh = false;
+  function request() {
+    fresh = true;
+    schedule();
+  }
+  function schedule() {
+    if (!raf && !document.hidden && !lost && !paused) raf = requestAnimationFrame(draw);
+  }
+  function pose(aspect) {
+    const view = presets[current];
+    if (view) {
+      const frame = compact.matches ? (current === "compression" ? 0.82 : 1.04) : 1.54;
+      return {
+        eye: setOrbit(new Vector3(), view, view.yaw, view.pitch),
+        focus: new Vector3(...view.focus),
+        fov: view.fov,
+        zoom: Math.min(1, aspect / frame),
+        x: compact.matches ? 0 : -0.197,
+        y: compact.matches ? 0.225 : 0,
+      };
+    }
+    const { yaw, pitch, zoom } = look;
+    const origin = new Vector3(...eye);
+    const direction = new Vector3(
+      Math.sin(yaw) * Math.cos(pitch),
+      Math.sin(pitch),
+      -Math.cos(yaw) * Math.cos(pitch),
+    );
+    return {
+      eye: origin,
+      focus: origin.clone().addScaledVector(direction, 2.35),
+      zoom,
+      fov: field(aspect),
+      x: 0,
+      y: 0,
+    };
+  }
+
+  function bindCamera(canvas, camera, reset) {
+    invalidate = reset;
+    lens = camera;
+    return (aspect) => {
+      sound.orient(current, look.yaw);
+      if (current === "arcade") {
+        inspector.frame(camera, aspect, body.classList.contains("full"));
+        return;
+      }
+      const next = pose(aspect);
+      if (transition) {
+        const t = clamp((performance.now() - transition) / 670, 0, 1);
+        const smooth = t * t * (3 - 2 * t);
+        next.eye.lerp(previous.eye, 1 - smooth);
+        next.focus.lerp(previous.focus, 1 - smooth);
+        for (const key of ["x", "y", "fov", "zoom"]) next[key] = lerp(previous[key], next[key], smooth);
+        if (t >= 1) transition = null;
+      }
+      lastPose = next;
+      camera.near = 0.08;
+      camera.position.copy(next.eye);
+      camera.fov = next.fov;
+      camera.zoom = next.zoom;
+      camera.lookAt(next.focus);
+      const w = canvas.clientWidth,
+        h = canvas.clientHeight;
+      camera.setViewOffset(w, h, next.x * w, next.y * h, w, h);
+      camera.updateMatrixWorld();
+      if (current === "home" && !transition) positionPins(camera, w, h);
+    };
+  }
+
+  function positionPins(camera, w, h) {
+    let aim = null,
+      distance = 0.17;
+    const explored = body.classList.contains("explored");
+    for (const { link, anchor } of pins) {
+      projection.copy(anchor).project(camera);
+      const x = (w * (1 + projection.x)) / 2,
+        y = (h * (1 - projection.y)) / 2;
+      const visible =
+        projection.z < 1 &&
+        projection.z > 0 &&
+        x >= 24 &&
+        x <= w - 24 &&
+        y > 74 &&
+        y < h - 32 &&
+        !(y > h - (explored ? 100 : 164) && x < Math.min(w, explored ? 270 : 600));
+      link.hidden = !visible;
+      if (!visible) continue;
+      link.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
+      link.style.setProperty("--shift", clamp(0, 94 - x, w - x - 94) + "px");
+      const d = Math.hypot(x / w - 0.5, 0.48 * (y / h - 0.48));
+      if (explored && d < distance && y > 124) {
+        aim = link;
+        distance = d;
+      }
+    }
+    for (const { link } of pins) link.classList.toggle("aim", link === aim);
+  }
+  function pick(e) {
+    if (transition || !lens) return;
+    const box = canvas.getBoundingClientRect();
+    raycaster.setFromCamera(
+      { x: (2 * (e.clientX - box.left)) / box.width - 1, y: 1 - (2 * (e.clientY - box.top)) / box.height },
+      lens,
+    );
+    const pin = pins.find((p) => p.box && raycaster.ray.intersectsBox(p.box));
+    // One marker leaves room to see all three prints. Each frame can
+    // also be picked directly, even as the camera looks across the wall.
+    if (pin?.link.dataset.project === "road") {
+      const hit = raycaster.ray.intersectBox(pin.box, projection);
+      if (hit.z > 3.1545) return document.querySelector("#print-pines");
+      if (hit.z < 2.7155) return document.querySelector("#print-rock");
+    }
+    if (pin) return pin.link;
+    const note = raycaster.ray.intersectBox(postcards, projection);
+    if (note) {
+      if (note.z < 3.039) return document.querySelector('[data-project="road"]');
+      return document.querySelector(note.z < 3.341 ? "#print-rock" : "#print-pines");
+    }
+    if (raycaster.ray.intersectsBox(crt) || inspector.pick(e, lens))
+      return document.querySelector('[data-project="arcade"]');
+  }
+  function hover(active) {
+    if (active?.id?.startsWith("print-")) active = document.querySelector('[data-project="road"]');
+    canvas.style.cursor = active ? "pointer" : "";
+    for (const { link } of pins) link.classList.toggle("pointed", active === link);
+  }
+
+  // Each excursion owns its scene graph, with one shared WebGL device.
+  const sites = new Map([
+    ["driveway", { load: () => import("./outside/yard.js") }],
+    ["road", { load: () => import("./road/trip.js") }],
+  ]);
+  function enterRoom() {
+    texture = details();
+    prints(texture);
+    paintArcade(texture, 0);
+    paintWord(texture, word.rows, word.result);
+    room = createGarage(canvas, gl, request, {
+      device,
+      bindCamera,
+      exhibit: inspector.setup,
+      atlas: () => texture,
+      stereo: false,
+      model: (draft) =>
+        buildWorkshop(draft, null, (m) => {
+          fitOut(m);
+          camper(m);
+        }),
+    });
+  }
+  function visit() {
+    for (const [name, site] of sites) if (name !== current) site.world?.leave();
+    const site = sites.get(current);
+    if (!site) {
+      if (!room) enterRoom();
+      inspector.select(current);
+      return;
+    }
+    if (room) inspector.select(current);
+    if (site.world) {
+      site.world.enter();
+      return;
+    }
+    if (site.opening) return;
+    const name = current;
+    site.opening = site
+      .load()
+      .then(async ({ outdoors }) => {
+        const world = outdoors({
+          ...device,
+          canvas,
+          request,
+          reduce,
+          sound,
+          active: () => !!site.world && current === name && !lost && !paused,
+        });
+        await world.ready;
+        site.world = world;
+        if (current === name) {
+          world.enter();
+          request();
+        }
+      })
+      .catch((error) => {
+        console.warn("Could not open " + name, error);
+        if (current === name) body.classList.add("yard-error");
+        site.opening = null;
+      });
+  }
+  visit();
+  function draw(time) {
+    raf = 0;
+    if (lost || document.hidden || paused) return;
+    try {
+      const site = sites.get(current);
+      if (site) {
+        clearTimeout(timer);
+        if (site.world) {
+          // WebKit may discard a frame presented while the canvas is
+          // hidden. Reveal first, then confirm once the layer is composited.
+          const reveal = !body.matches(".ready.outdoors:not(.yard-error)");
+          body.classList.remove("static", "yard-error");
+          body.classList.add("ready", "outdoors");
+          const changed = fresh;
+          fresh = false;
+          const settled = site.world.draw(time);
+          // On WebKit the compositor can display the preceding drawing
+          // buffer after a single-frame update. Confirm each new still once.
+          if (reveal || (changed && settled)) schedule();
+        }
+        return;
+      }
+      body.classList.remove("outdoors");
+      if (transition) invalidate();
+      const still = reduce.matches || (current === "arcade" && inspector.software);
+      const seconds = still ? 0 : time / 1000;
+      inspector.update(seconds);
+      const bands = still ? null : sound.bands();
+      const { colors, levels } = signal(seconds, palette, bands);
+      room.draw(colors, levels, 255);
+      body.classList.remove("static");
+      body.classList.add("ready");
+      clearTimeout(timer);
+      if (!still) timer = setTimeout(request, bands ? 36 : 86);
+    } catch (error) {
+      if (sites.has(current)) {
+        body.classList.add("yard-error");
+        console.warn("Outdoor preview", error);
+        return;
+      }
+      console.warn("Static bench", error);
+      lost = true;
+      fallback();
+    }
+  }
+
+  function select(name, recenter = false) {
+    look.stop();
+    if (recenter) look.reset();
+    for (const { link } of pins) link.hidden = true;
+    // Only dolly to the object we were already looking at. A distant jump
+    // through the furniture is more disorienting than a clean camera cut.
+    const project = current === "home" ? name : current;
+    const line = points[project] && new Vector3(...points[project]).sub(new Vector3(...eye)).normalize();
+    const toward = new Vector3(Math.sin(look.yaw), 0, -Math.cos(look.yaw));
+    previous = lastPose;
+    const nearby =
+      (current === "home" || name === "home") &&
+      ["lights", "compression"].includes(project) &&
+      line.dot(toward) > 0.49;
+    transition = previous && nearby && !reduce.matches ? performance.now() : null;
+    if (sites.has(name) && !sites.has(current)) room?.park();
+    current = name;
+    visit();
+    if (sites.has(name)) request();
+    else invalidate();
+  }
+  canvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    lost = true;
+    look.stop();
+    for (const site of sites.values()) site.world?.release();
+    room?.release();
+    fallback();
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    room?.restore();
+    for (const site of sites.values()) site.world?.restore();
+    lost = false;
+    invalidate();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      clearTimeout(timer);
+      cancelAnimationFrame(raf);
+      raf = 0;
+      look.stop();
+    } else request();
+  });
+  reduce.addEventListener("change", request);
+  new ResizeObserver(() => {
+    if (!lost) invalidate();
+  }).observe(canvas);
+  request();
+  return {
+    select,
+    get cabinet() {
+      return inspector.model;
+    },
+    reframe() {
+      invalidate();
+    },
+    zoomIn() {
+      inspector.show("start");
+    },
+    suspend(value) {
+      paused = value;
+      if (!value && current === "arcade") inspector.show("controls", false);
+      invalidate();
+    },
+    write(rows, result) {
+      word = { rows, result };
+      if (texture) {
+        paintWord(texture, rows, result);
+        invalidate();
+      }
+    },
+    light(name) {
+      palette = name;
+      request();
+    },
+  };
+}

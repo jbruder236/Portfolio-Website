@@ -1,0 +1,99 @@
+# Outside the garage
+
+The `explore/driveway` branch adds a scene to the [immersive garage](portfolio.md).
+Use the [preview commands](../README.md#preview-the-portfolio), turn toward
+the open door and tap **Step outside**. The menu offers the same shortcut.
+[Start at the cars](http://127.0.0.1:8080/#driveway) after starting the server.
+
+## Look around
+
+Drag to orbit, including over a **+**. Pinch to zoom or drag with two fingers to
+pan. Double-tap an empty part of the view to reset it. A mouse wheel zooms,
+Shift-drag or right-drag pans. With the scene focused, the arrow keys turn the
+camera, Shift and the arrows pan, + and − zoom and Home resets the view.
+Tab to a marker and press Enter to open it.
+
+Tap the object, use its marker or follow the text link below the description.
+The back link and Escape move up one level and restore the preceding overview.
+Browser Back retraces your visits. Turn all the way around in the driveway
+and aim for the open garage, or tap **JB** to face the bench.
+
+## Volvo 240
+
+![The open engine bay and the three inspection points](images/driveway-volvo.webp)
+
+Open the [engine bay](http://127.0.0.1:8080/#driveway/volvo) and try **Start engine**.
+The starter runs into an idle, and the pulley train and fan turn until you stop
+the engine or leave the Volvo. The engine is a sound effect generated with Sound.
+It is independent of the music analyser and respects the garage mute setting.
+Reduced motion keeps the moving parts still.
+
+| Part | Fragment |
+| --- | --- |
+| Four plug leads and distributor | `#driveway/volvo/spark` |
+| Intake pipe, plenum and runners | `#driveway/volvo/intake` |
+| Hoses, pulleys, radiator and fan | `#driveway/volvo/cooling` |
+
+The body shares the arcade sedan geometry, with an optional hinged hood and
+a new engine bay modeled in Three.js. References included [Volvo's 1992
+model-year press kit](https://www.volvoclub.org.uk/press/pdf/presskits/1992MY-PressKit.pdf#page=31)
+and the [engine photographs of a 1991 244 GL](https://www.biddershighway.com/en/auctions/1991-volvo-244-887-gl-240-gxn345).
+The result is a visual interpretation of the longitudinal B230F.
+
+## Coachmen Freedom
+
+[Open the RV](http://127.0.0.1:8080/#driveway/rv). The three markers lead to the
+cab-over, house and electrical bay. **Show skin** and **Show frame** let you
+compare the exterior with the woodwork from the same angle.
+
+![Exposed framing over the cab](images/driveway-frame.webp)
+
+| View | Fragment |
+| --- | --- |
+| Cab-over frame and outer skin | `#driveway/rv/frame` |
+| Side cutaway | `#driveway/rv/house` |
+| Interior from the cab | `#driveway/rv/aisle` |
+| Double sink and green tile | `#driveway/rv/galley` |
+| Wiring under the seats and behind the cabinets | `#driveway/rv/power` |
+| House battery and shunt | `#driveway/rv/battery` |
+| Phoenix inverter | `#driveway/rv/inverter` |
+| Open breaker enclosure | `#driveway/rv/breakers` |
+| Tank monitor and board | `#driveway/rv/monitor` |
+
+![The electrical cutaway, with four selectable assemblies](images/driveway-power.webp)
+
+Turn on the interior lights and follow the wiring to the four assemblies.
+Select one to examine it on the cutting mat. On the tank monitor, tap a
+printed button or cycle through the five examples with **Test panel**.
+
+The frame, finishes and component choices draw on personal restoration photos.
+The site uses original geometry and procedural textures. It includes no private
+photos or album URLs. Locations, routes and readings are illustrative. This is
+a portfolio model, with no live telemetry or installation specifications.
+
+## Development
+
+The [outside modules](../docs/portfolio/outside/) load on first visit, apart from
+the menu text, styling and small silhouette in the garage. The two scenes share
+one renderer. Direct links defer room construction until you go inside. The
+exterior returns screen-sized buffers when you leave. The engine, framing and
+interior assemblies are built on demand.
+
+The [static exporter](../tools/build_portfolio.py) includes the outdoor modules
+and preview images. On devices without WebGL 2, the preview image, descriptions and navigation still work. The controls that depend on the
+renderer stay hidden.
+
+Run these after [setting up the browser tests](../README.md#browser-tests).
+The optional WebKit check needs the Playwright WebKit browser as well.
+
+```sh
+node --test tests/driveway.mjs tests/portfolio.mjs tests/garage.mjs tests/arcade.mjs
+python tests/browser_driveway.py
+python tests/browser_driveway.py --webkit
+python tests/browser_portfolio.py
+python tests/browser_arcade.py
+```
+
+The driveway check covers a full touch tour, drags starting on markers, sample
+readings, camera restoration, keyboard and history, context loss, static links
+and a comparison of rendered frames at eight stops.
