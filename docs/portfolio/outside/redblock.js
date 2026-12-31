@@ -1,3 +1,4 @@
+import { traceLight } from "./tracer.js";
 import {
   batch,
   box,
@@ -5,6 +6,8 @@ import {
   disc,
   drawing,
   finish,
+  extrude,
+  mesh,
   group,
   half,
   hose,
@@ -13,7 +16,13 @@ import {
   rod,
   turn,
 } from "../arcade/parts.js";
-import { CatmullRomCurve3, Vector3 } from "../../web/vendor/three.module.min.js";
+import {
+  BufferGeometry,
+  CylinderGeometry,
+  Float32BufferAttribute,
+  CatmullRomCurve3,
+  Vector3,
+} from "../../web/vendor/three.module.min.js";
 
 // The bay is an illustration of a longitudinal 240 redblock. Its four intake
 // runners, plug wires and exhaust ports all share the same cylinder spacing.
@@ -141,13 +150,14 @@ function induction(root, m) {
   const { alloy, wire, steel, black, cast } = m;
   const a = group(root);
   const injector = finish(0x2b646b, 0.39, 0.19);
-  // The four polished runners curl back into a common plenum.
+  const runner = m.trace(cast, "intake", "branch");
+  // The four curved runners meet a common plenum.
   for (let i = 0; i < 4; i++) {
     const z = axes[i],
       t = z - 0.018 * i;
     hose(
       a,
-      cast,
+      runner,
       [
         [0.008, 0.718, z],
         [0.059, 0.752, z],
@@ -243,12 +253,13 @@ function induction(root, m) {
   // Corrugated intake pipe with a hose clamp at each end.
   const path = [
     [0.175, 0.644, 1.618],
-    [0.193, 0.649, 1.688],
-    [0.259, 0.662, 1.731],
-    [0.306, 0.635, 1.82],
+    [0.196, 0.64, 1.667],
+    [0.28, 0.634, 1.687],
+    [0.319, 0.623, 1.759],
+    [0.311, 0.62, 1.83],
     [0.312, 0.585, 1.934],
   ];
-  hose(a, wire, path, 0.043, false, 35, 15);
+  hose(a, m.trace(wire, "intake", "boot"), path, 0.043, false, 35, 15);
   const curve = new CatmullRomCurve3(path.map((p) => new Vector3(...p)));
   for (let i = 0; i < 29; i++) {
     const t = (i + 0.5) / 29,
@@ -287,7 +298,7 @@ function distributor(root, m) {
     const end = [-0.21, 0.751, z + 0.029];
     hose(
       a,
-      lead,
+      m.trace(lead, "spark", i),
       [
         [x, 0.747, f],
         [x - 0.005, 0.798 + 0.002 * i, f],
@@ -310,32 +321,156 @@ function distributor(root, m) {
     a,
     wire,
     [
-      [0.083, 0.72, 1.705],
-      [0.1, 0.771, 1.652],
-      [0.038, 0.872, 1.594],
-      [-0.007, 0.902, 1.538],
-      [-0.067, 0.918, 1.484],
+      [0.098, 0.724, 1.676],
+      [0.117, 0.759, 1.654],
+      [0.066, 0.837, 1.574],
+      [0.033, 0.856, 1.543],
+      [0.061, 0.84, 1.533],
     ],
     0.0036,
   );
   cylinder(a, orange, 0.066, 0.717, 1.661, 0.015, 0.051);
   hose(
     a,
-    lead,
+    m.trace(lead, "spark", "coil"),
     [
       [0.066, 0.741, 1.661],
       [0.131, 0.786, 1.705],
       [0.256, 0.812, 1.64],
       [0.286, 0.724, 1.311],
-      [0.141, 0.781, 1.11],
-      [0.067, 0.747, 1.092],
+      [0.142, 0.784, 1.178],
+      [0.067, 0.763, 1.206],
+      [0.049, 0.737, 1.178],
     ],
     0.006,
   );
   disc(a, steel, 0.049, 0.737, 1.083, 0.036, 0.117);
   disc(a, m.black, 0.049, 0.737, 1.146, 0.028, 0.018);
+  disc(a, wire, 0.049, 0.737, 1.165, 0.012, 0.031, 12);
+  cylinder(a, wire, 0.066, 0.743, 1.661, 0.011, 0.024, 12);
   return batch(a, "spark");
 }
+// Centers are in a plane normal to the crankshaft. Adjacent pulleys share
+// an exterior tangent. Two-point paths wrap once around each of two wheels.
+export const pulleys = [
+  [-0.029, 0.489, 0.074], // crank
+  [-0.039, 0.631, 0.058], // fan and water pump
+  [-0.231, 0.512, 0.036], // alternator
+  [0.173, 0.529, 0.065], // compressor
+  [0.205, 0.686, 0.056], // power steering
+];
+const drives = [
+  [1.745, [0, 1, 2]],
+  [1.762, [0, 1, 2]],
+  [1.782, [0, 3]],
+  [1.801, [3, 4]],
+];
+export function beltPath(wheels) {
+  const tangent = wheels.map(([x, y, r], i) => {
+    const [u, v, s] = wheels[(i + 1) % wheels.length];
+    return Math.atan2(v - y, u - x) - Math.acos((r - s) / Math.hypot(u - x, v - y));
+  });
+  const path = [];
+  wheels.forEach(([x, y, r], i) => {
+    const start = tangent.at(i - 1);
+    const arc = (tangent[i] - start + turn) % turn;
+    const n = Math.max(3, Math.ceil(arc * 12));
+    for (let j = 0; j <= n; j++) {
+      const angle = start + (j * arc) / n,
+        nx = Math.cos(angle),
+        ny = Math.sin(angle);
+      path.push([x + r * nx, y + r * ny, nx, ny]);
+    }
+  });
+  return path;
+}
+function sweepBelt(parent, material, z, indices) {
+  const path = beltPath(indices.map((i) => pulleys[i]));
+  // Trapezoidal V-belt, with a flat back and recessed faces.
+  const shape = [
+    [0.0038, -0.0053],
+    [0.0038, 0.0053],
+    [-0.004, 0.003],
+    [-0.004, -0.003],
+  ];
+  const points = [],
+    triangles = [],
+    uv = [];
+  for (let i = 0; i < shape.length; i++) {
+    const base = points.length / 3;
+    path.forEach(([x, y, nx, ny], k) => {
+      const a = base + k * 2,
+        b = base + ((k + 1) % path.length) * 2;
+      for (const [radius, height] of [shape[i], shape[(i + 1) % shape.length]]) {
+        points.push(x + nx * radius, y + ny * radius, z + height);
+        uv.push(k / path.length, height);
+      }
+      triangles.push(a, b, a + 1, a + 1, b, b + 1);
+    });
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute("position", new Float32BufferAttribute(points, 3));
+  geo.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  geo.setIndex(triangles);
+  geo.computeVertexNormals();
+  mesh(parent, material, geo);
+}
+
+function pulleyTrain(root, belt, m) {
+  const { steel, alloy, black, wire } = m;
+  const rotors = pulleys.map(([x, y, r], index) => {
+    const planes = drives.filter(([, items]) => items.includes(index)).map(([z]) => z);
+    const z = planes[0],
+      extent = planes.at(-1) - z;
+    const rot = group(root, x, y, z);
+    const reach = index === 4 ? 0.076 : 0.041;
+    disc(rot, steel, 0, 0, -reach / 2, 0.019, reach + 0.007, 16);
+    disc(rot, black, 0, 0, extent / 2, r - 0.004, extent + 0.012, 40);
+    for (const plane of planes)
+      for (const side of [-1, 1]) {
+        disc(rot, steel, 0, 0, plane - z + side * 0.0069, r + 0.0016, 0.0038, 40);
+      }
+    disc(rot, black, 0, 0, extent + 0.007, r * 0.91, 0.007, 36);
+    disc(rot, steel, 0, 0, extent + 0.011, r * 0.7, 0.005, 28);
+    for (let j = 0; j < 6; j++) {
+      const a = (turn * j) / 6;
+      disc(rot, wire, r * 0.516 * Math.cos(a), r * 0.516 * Math.sin(a), extent + 0.013, r * 0.125, 0.004, 10);
+    }
+    disc(rot, alloy, 0, 0, extent + 0.017, 0.014, 0.013, 6);
+    return batch(rot, "cooling");
+  });
+  for (const [z, indices] of drives) sweepBelt(belt, wire, z, indices);
+  // Brake-formed cradle, reservoir and return lines behind the upper pulley.
+  disc(belt, black, 0.205, 0.686, 1.749, 0.054, 0.076, 26);
+  disc(belt, steel, 0.205, 0.686, 1.777, 0.057, 0.009, 26);
+  box(belt, wire, 0.207, 0.75, 1.734, 0.129, 0.095, 0.097, 0.018);
+  box(belt, black, 0.207, 0.793, 1.734, 0.131, 0.018, 0.102, 0.008);
+  cylinder(belt, wire, 0.207, 0.81, 1.739, 0.033, 0.025, 24);
+  for (let j = 0; j < 12; j++) {
+    const t = (turn * j) / 12;
+    cylinder(belt, black, 0.207 + 0.033 * Math.cos(t), 0.813, 1.739 + 0.033 * Math.sin(t), 0.0031, 0.018, 6);
+  }
+  box(belt, steel, 0.206, 0.661, 1.715, 0.143, 0.063, 0.025, 0.005);
+  for (const s of [-1, 1]) {
+    const x = 0.205 + s * 0.05;
+    rod(belt, steel, [x, 0.672, 1.716], [x - 0.06, 0.547, 1.692], 0.011);
+    disc(belt, alloy, x, 0.673, 1.733, 0.009, 0.009, 6);
+  }
+  hose(
+    belt,
+    wire,
+    [
+      [0.247, 0.665, 1.737],
+      [0.274, 0.641, 1.689],
+      [0.264, 0.567, 1.662],
+      [0.285, 0.425, 1.499],
+    ],
+    0.009,
+  );
+  return (angle) =>
+    rotors.forEach((rotor, i) => (rotor.rotation.z = (-angle * pulleys[0][2]) / pulleys[i][2]));
+}
+
 function cooling(root, m) {
   const parent = group(root),
     { alloy, steel, wire, black } = m;
@@ -350,26 +485,32 @@ function cooling(root, m) {
     rod(parent, black, [s * 0.231, 0.449, 1.95], [s * 0.272, 0.79, 2.002], 0.021, 9);
   }
   cylinder(parent, steel, -0.169, 0.824, 2.044, 0.034, 0.019, 16);
-  ring(parent, wire, -0.035, 0.615, 1.934, 0.197, 0.022, 44);
+  ring(parent, wire, -0.039, 0.631, 1.934, 0.194, 0.014, 52);
+  for (const z of [1.868, 1.921]) ring(parent, black, -0.039, 0.631, z, 0.193, 0.005, 54);
+  // The open shroud clears the tips of the fan blades.
+  mesh(parent, wire, new CylinderGeometry(0.193, 0.193, 0.067, 48, 1, true), -0.039, 0.631, 1.9).rotation.x =
+    half;
   const water = [
-    [0.008, 0.754, 1.651],
-    [0.052, 0.746, 1.717],
-    [0.096, 0.727, 1.84],
-    [0.202, 0.745, 1.893],
-    [0.259, 0.764, 1.969],
+    [0.011, 0.777, 1.624],
+    [0.023, 0.79, 1.702],
+    [0.067, 0.828, 1.83],
+    [0.183, 0.828, 1.902],
+    [0.263, 0.772, 1.968],
+    [0.263, 0.768, 2.008],
   ];
-  hose(parent, wire, water, 0.024, false, 28, 12);
-  for (const [a, b] of [
-    [water[0], [0.031, 0.749, 1.68]],
-    [
-      [0.235, 0.756, 1.922],
-      [0.247, 0.759, 1.943],
-    ],
-  ])
-    rod(parent, alloy, a, b, 0.026);
+  disc(parent, alloy, 0.011, 0.774, 1.63, 0.033, 0.048, 20);
+  hose(parent, m.trace(m.coolant, "cooling", "upper"), water, 0.0225, false, 36, 16);
+  const neck = new CatmullRomCurve3(water.map((point) => new Vector3(...point)));
+  for (const t of [0.094, 0.885]) {
+    const p = neck.getPointAt(t),
+      dir = neck.getTangentAt(t).multiplyScalar(0.007);
+    rod(parent, alloy, p.clone().sub(dir).toArray(), p.clone().add(dir).toArray(), 0.024, 22);
+    box(parent, steel, p.x, p.y + 0.022, p.z, 0.023, 0.009, 0.014, 0.003);
+    rod(parent, alloy, [p.x - 0.013, p.y + 0.024, p.z], [p.x + 0.016, p.y + 0.024, p.z], 0.0038, 6);
+  }
   hose(
     parent,
-    black,
+    m.trace(black, "cooling", "lower"),
     [
       [-0.281, 0.506, 1.968],
       [-0.316, 0.519, 1.822],
@@ -379,75 +520,51 @@ function cooling(root, m) {
     0.026,
   );
   batch(parent, "cooling");
-  const fan = group(root, -0.035, 0.612, 1.888);
+  const fan = group(root, -0.039, 0.631, 1.891);
   for (let i = 0; i < 7; i++) {
     const blade = group(fan);
     blade.rotation.z = (turn * i) / 7;
-    const fin = box(blade, m.cap, 0.011, 0.111, 0, 0.058, 0.125, 0.008, 0.004);
-    fin.rotation.y = 0.52;
-    fin.rotation.z = -0.16;
+    const fin = extrude(
+      blade,
+      m.cap,
+      [
+        [-0.023, 0.044],
+        [-0.029, 0.086],
+        [-0.023, 0.141],
+        [-0.009, 0.172],
+        [0.025, 0.17],
+        [0.055, 0.16],
+        [0.058, 0.151],
+        [0.032, 0.122],
+        [0.021, 0.086],
+        [0.019, 0.044],
+      ],
+      0.004,
+      0.0014,
+    );
+    fin.rotation.y = 0.49;
+    disc(blade, steel, 0, 0.05, 0.021, 0.004, 0.01, 6);
   }
   disc(fan, alloy, 0, 0, 0, 0.065, 0.041, 24);
   disc(fan, steel, 0, 0, 0.023, 0.036, 0.02, 12);
+  for (let i = 0; i < 18; i++) {
+    const a = (turn * i) / 18;
+    box(fan, steel, 0.042 * Math.cos(a), 0.042 * Math.sin(a), -0.022, 0.034, 0.003, 0.012).rotation.z = a;
+  }
   batch(fan, "cooling");
-  const pulleys = [];
-  for (const [x, y, r] of [
-    [-0.029, 0.489, 0.077],
-    [-0.039, 0.617, 0.063],
-    [-0.216, 0.512, 0.038],
-    [0.139, 0.548, 0.051],
-  ]) {
-    const rotor = group(root, x, y, 1.759);
-    disc(rotor, black, 0, 0, 0, r, 0.043, 24);
-    disc(rotor, steel, 0, 0, 0.026, r * 0.71, 0.018, 24);
-    disc(rotor, alloy, 0, 0, 0.04, 0.014, 0.021, 6);
-    for (let i = 0; i < 6; i++)
-      disc(
-        rotor,
-        wire,
-        r * 0.515 * Math.cos((i * turn) / 6),
-        r * 0.515 * Math.sin((i * turn) / 6),
-        0.038,
-        r * 0.12,
-        0.01,
-        8,
-      );
-    pulleys.push(batch(rotor, "cooling"));
-  }
   const belt = group(root);
-  for (let i = 0; i < 2; i++) {
-    const z = 1.743 + i * 0.021;
-    hose(
-      belt,
-      wire,
-      [
-        [-0.218, 0.475, z],
-        [-0.249, 0.511, z],
-        [-0.225, 0.548, z],
-        [-0.061, 0.674, z],
-        [-0.013, 0.674, z],
-        [0.159, 0.594, z],
-        [0.187, 0.536, z],
-        [0.145, 0.5, z],
-        [-0.018, 0.421, z],
-        [-0.066, 0.426, z],
-      ],
-      0.008,
-      true,
-      46,
-    );
-  }
-  disc(belt, alloy, -0.227, 0.512, 1.668, 0.073, 0.127, 22);
-  disc(belt, steel, -0.035, 0.612, 1.821, 0.025, 0.138, 12);
-  for (const z of [1.621, 1.633, 1.702, 1.714]) disc(belt, steel, -0.227, 0.512, z, 0.077, 0.006, 24);
-  disc(belt, wire, -0.227, 0.512, 1.667, 0.074, 0.061, 24);
+  const spin = pulleyTrain(root, belt, m);
+  disc(belt, alloy, -0.231, 0.512, 1.668, 0.073, 0.127, 22);
+  disc(belt, steel, -0.039, 0.631, 1.821, 0.025, 0.138, 16);
+  for (const z of [1.621, 1.633, 1.702, 1.714]) disc(belt, steel, -0.231, 0.512, z, 0.077, 0.006, 24);
+  disc(belt, wire, -0.231, 0.512, 1.667, 0.074, 0.061, 24);
   for (let i = 0; i < 21; i++) {
     const a = (i * turn) / 21,
       x = Math.cos(a),
       y = Math.sin(a);
-    box(belt, alloy, -0.227 + 0.073 * x, 0.512 + 0.073 * y, 1.668, 0.008, 0.012, 0.068, 0.002, 1).rotation.z =
+    box(belt, alloy, -0.231 + 0.073 * x, 0.512 + 0.073 * y, 1.668, 0.008, 0.012, 0.068, 0.002, 1).rotation.z =
       a;
-    if (i % 3 === 0) disc(belt, steel, -0.227 + 0.053 * x, 0.512 + 0.053 * y, 1.734, 0.006, 0.018, 6);
+    if (i % 3 === 0) disc(belt, steel, -0.231 + 0.053 * x, 0.512 + 0.053 * y, 1.734, 0.006, 0.018, 6);
   }
   for (const z of [1.619, 1.714]) {
     rod(belt, steel, [-0.213, 0.473, z], [-0.117, 0.437, z], 0.022, 9);
@@ -465,9 +582,9 @@ function cooling(root, m) {
     0.008,
   );
   // Cast mounting bracket for the auxiliary drive.
-  disc(belt, steel, 0.139, 0.548, 1.636, 0.076, 0.186, 18);
-  disc(belt, wire, 0.139, 0.548, 1.615, 0.079, 0.094, 18);
-  for (const z of [1.563, 1.682]) disc(belt, alloy, 0.139, 0.548, z, 0.078, 0.013, 18);
+  disc(belt, steel, 0.173, 0.529, 1.636, 0.076, 0.186, 18);
+  disc(belt, wire, 0.173, 0.529, 1.615, 0.079, 0.094, 18);
+  for (const z of [1.563, 1.682]) disc(belt, alloy, 0.173, 0.529, z, 0.078, 0.013, 18);
   hose(
     belt,
     wire,
@@ -492,13 +609,39 @@ function cooling(root, m) {
   );
   batch(belt, "cooling");
   return (time) => {
-    fan.rotation.z = time * 0.029;
-    pulleys.forEach((p, i) => (p.rotation.z = time * (0.018 + 0.007 * i)));
+    // Crank first, then settle into a slower visual idle to limit aliasing
+    // at phone frame rates. All belts maintain one common surface speed.
+    const angle = time * 0.009 - 4 * (1 - Math.exp(-time / 590));
+    fan.rotation.z = (-angle * pulleys[0][2]) / pulleys[1][2];
+    spin(angle);
   };
 }
 
+// Trace the surface of the actual hose or cable. The tube's longitudinal
+// UV survives batching and occlusion, so highlights never float through
+// the engine. Times are deliberately stretched for an inspection at idle.
+export function pulsePosition(part, ms) {
+  if (ms <= 0) return -2;
+  if (part === "upper" || part === "lower")
+    return ((ms % 2900) / 2900) * 2.6 - (part === "upper" ? 0.1 : 1.4);
+  if (part === "boot" || part === "branch")
+    return (part === "boot" ? 1.1 : 2.28) - ((ms % 2400) / 2400) * 2.5;
+  const event = (ms % 3360) / 840;
+  const fraction = event % 1;
+  if (part === "coil") return 1.2 - fraction * 4.25;
+  // The array of cylinder positions starts at the firewall. No. 1 is
+  // nearest the radiator. Each 840 ms event follows the order 1,3,4,2.
+  return [3, 1, 0, 2][Math.floor(event)] === part ? (fraction - 0.32) * 1.85 : -2;
+}
 export function redblock(root, m) {
+  const lines = [];
+  m.trace = (base, key, part) => {
+    const line = traceLight(base);
+    lines.push({ ...line, key, part });
+    return line.material;
+  };
   Object.assign(m, {
+    coolant: finish(0x23232a, 0.68, 0.06),
     red: finish(0xbf2819, 0.58, 0.22),
     iron: finish(0x80412f, 0.8, 0.26),
     cast: finish(0xaaa99f, 0.51, 0.52),
@@ -509,15 +652,17 @@ export function redblock(root, m) {
   induction(root, m);
   distributor(root, m);
   const rotate = cooling(root, m);
+  let stop;
   return {
     select(key) {
-      for (const [property, name] of [
-        ["lead", "spark"],
-        ["cast", "intake"],
-      ]) {
-        m[property].emissive.setHex(key === name ? 0x824219 : 0);
+      stop = key;
+      for (const line of lines) {
+        line.material.emissive.setHex(key === line.key ? 0x5e2e0d : 0);
       }
     },
-    update: rotate,
+    update(time) {
+      rotate(time);
+      for (const line of lines) line.location.value = stop === line.key ? pulsePosition(line.part, time) : -2;
+    },
   };
 }

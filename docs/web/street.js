@@ -17,7 +17,7 @@ function car(m, coupe) {
   const rise = coupe ? 0.778 : 0.89;
   for (const side of [-1, 1]) {
     for (const end of [-1, 1])
-      group([side * (width - 0.061), 0.299, end * 1.366], [], () => {
+      group([side * (width - 0.061), 0.322, end * (coupe ? 1.205 : 1.338)], [], () => {
         rod([-0.097, 0, 0], [0.097, 0, 0], 0.322, tire, rubber, 22);
         rod([side * 0.099, 0, 0], [side * 0.114, 0, 0], 0.202, chrome, metal, 22);
         rod([side * 0.111, 0, 0], [side * 0.119, 0, 0], 0.139, iron, metal, 18);
@@ -69,7 +69,8 @@ function car(m, coupe) {
     for (const s of [-1, 1]) {
       box(s * 0.541, 0.68, length, 0.452, 0.314, 0.079, chrome, metal, [], 0.027);
       box(s * 0.539, 0.679, length + 0.036, 0.404, 0.278, 0.053, 0xe2dbbb, paint.reflector, [], 0.021);
-      box(s * 0.803, 0.679, length + 0.023, 0.087, 0.294, 0.078, 0xf57a22, paint.reflector, [], 0.018);
+      box(s * 0.811, 0.744, length + 0.027, 0.096, 0.138, 0.083, 0xd3d1cd, paint.reflector, [], 0.012);
+      box(s * 0.811, 0.591, length + 0.027, 0.096, 0.141, 0.083, 0xf79029, paint.reflector, [], 0.012);
       for (let j = 0; j < 5; j++)
         box(s * (0.361 + j * 0.079), 0.673, length + 0.063, 0.006, 0.264, 0.009, 0xc7c7b8, metal);
     }
@@ -151,6 +152,17 @@ function car(m, coupe) {
   }
 }
 
+// A one-sixteenth scale model on the rear sill doubles as a shortcut
+// to the real car. It uses the same closed body as the doorway view.
+export function diecast(m) {
+  m.group([2.021, 0.899, 2.233], [0, -0.222, 0], () => {
+    m.box(0, 0.007, 0, 0.153, 0.015, 0.356, 0x2c2929, paint.timber, [], 0.003);
+    m.box(0, 0.016, 0, 0.143, 0.005, 0.347, 0x4d413c, paint.timber);
+    m.box(-0.077, 0.008, 0, 0.002, 0.009, 0.083, 0xcead73, metal);
+    m.group([0, 0.0185, 0], [], () => car(m, false), 1 / 16);
+  });
+}
+
 function house(m, x, z, brick) {
   const { box, rod, group } = m;
   group([x, 0, z], [0, brick ? -0.047 : 0.065, 0], () => {
@@ -224,46 +236,154 @@ function house(m, x, z, brick) {
   });
 }
 
+// Measured in the outdoor scene's metres. Both sides of the door use
+// the same parking positions, lamp poles and transform at the sill.
+export const lot = {
+  volvo: [-1.57, -0.51, 0.42],
+  coupe: [-4.54, -1.66, 0.154],
+  rv: [2.48, -3.12, -0.27],
+  spans: [3.21, -8.38],
+  garage: [0.21, 0, 13.482],
+  scale: [1.151, 1.216, 1.135],
+};
+export function park(root, vehicle) {
+  const [x, z, yaw] = lot[vehicle];
+  root.position.set(x, 0, z);
+  root.rotation.y = yaw;
+}
+export function threshold(m, build) {
+  const o = lot.garage.map((p, i) => -p / lot.scale[i]);
+  m.group(
+    o,
+    [],
+    build,
+    lot.scale.map((f) => 1 / f),
+  );
+}
+export function festoon(t, z) {
+  const sag = Math.sin(t * PI);
+  return [12 * t - 6, 4.88 - 0.91 * sag, z - 0.36 * sag];
+}
 export function neighborhood(m) {
-  const { group, box, rod, panel } = m;
+  const { group, box, rod, panel, oval } = m;
   const rng = randomSequence(5881);
-  box(0, -0.081, -10.09, 6.28, 0.125, 13.564, 0x343842, paint.road);
-  box(0, -0.138, -18.44, 46, 0.161, 5.36, 0x343842, paint.road);
-  box(0, -0.212, -16.7, 56, 0.29, 34, 0x293e35, paint.foliage);
-  for (const s of [-1, 1]) box(s * 3.152, -0.022, -9.594, 0.12, 0.107, 12.623, 0x646860);
-  group([0.692, -0.019, -10.41], [0, -0.137, 0], () => car(m, false));
-  group([-2.081, -0.019, -7.604], [0, 0.191, 0], () => car(m, true));
-  for (const k of [-2, -1, 0, 1]) house(m, 0.69 + 12.48 * k, -24.4 - rng() * 2, k % 2 === 0);
-  box(0, -0.077, -21.71, 39, 0.072, 0.933, 0x756962);
-  box(0, -0.082, -15.43, 45, 0.083, 0.863, 0x928987);
-  for (let i = 0; i < 17; i++) {
-    const x = -10 + 1.28 * i;
-    if (x > 2 && x < 4) continue;
-    const h = 0.31 + rng() * 0.35;
-    m.oval(x, 0.19, -23.417 - rng() * 0.52, 0.78, h, 0.52, 0x2d4c39, paint.foliage);
-  }
-  // Wet leaves at the sill and driveway edge.
-  for (let i = 0; i < 130; i++) {
-    const z = -3.414 - 7 * rng(),
-      x = (rng() - 0.5) * 6.1;
-    box(x, -0.014, z, 0.018 + rng() * 0.041, 0.005, 0.031, rng() > 0.5 ? 0x976645 : 0x605548, 0, [
-      0,
-      rng() * PI,
-      0,
-    ]);
-  }
-  for (const s of [-1, 1]) {
-    rod([3.416 * s, -0.12, -14.28], [3.416 * s, 1.113, -14.28], 0.05, 0x746352);
-    box(3.416 * s, 1.18, -14.28, 0.215, 0.251, 0.428, 0x343941, metal);
-    // Trees occupy their own depth, independent of the distant roof line.
-    panel((s > 0 ? 7.41 : 6.71) * s, 6.18, -13.181 + s * 2.08, 11.125, 12.73, paint.tree, [
-      0,
-      s === 1 ? 0 : PI,
-      0,
-    ]);
-    panel(9.717 * s, 6.495, -20.92, 12.47, 13.12, paint.tree);
-  }
-  panel(0, 7.622, -44.884, 76, 32, paint.sky);
+  threshold(m, () => {
+    box(0, -0.084, -0.566, 12, 0.128, 20.34, 0x43424a, paint.road);
+    box(0, -0.128, -13.5, 59, 0.161, 5.7, 0x343442, paint.road);
+    box(0, -0.212, -11.71, 62, 0.29, 44, 0x293e35, paint.foliage);
+    for (const s of [-1, 1]) {
+      box(s * 6, 0.017, -0.49, 0.174, 0.115, 20.07, 0x888693);
+      box(s * 16.82, -0.026, -10.58, 21.57, 0.112, 1.11, 0x928987);
+      box(s * 6.81, 0.445, -0.865, 0.104, 1.102, 16.88, 0x584844, paint.timber);
+      box(s * 6.761, 0.976, -0.865, 0.111, 0.128, 16.91, 0x584844, paint.timber);
+    }
+    for (const name of ["volvo", "coupe"]) {
+      const [x, z, yaw] = lot[name];
+      group([x, -0.019, z], [0, yaw, 0], () => car(m, name === "coupe"));
+    }
+    // Socket tray at the end of the orange lead.
+    group([1.15, 0.001, 2.218], [0, -0.361, 0], () => {
+      box(0, 0.108, 0, 0.667, 0.219, 0.317, 0xb22718, metal);
+      box(0, 0.361, -0.187, 0.661, 0.295, 0.029, 0xaa231a, metal, [-0.263, 0, 0]);
+      for (let i = 0; i < 10; i++) {
+        const x = (i - 4.5) * 0.056;
+        rod([x, 0.214, 0.048], [x, 0.265, 0.048], 0.017 + i * 0.0016, chrome, metal, 8);
+      }
+      m.pipe(
+        [
+          [0.335, 0.011, -0.29],
+          [0.392, 0.008, -0.519],
+          [0.923, 0.012, -0.166],
+          [0.421, 0.01, 0.402],
+          [0.324, 0.012, 0.236],
+          [0.735, 0.021, 0.311],
+          [1.42, 0.01, 1.789],
+          [2.2, 0.015, 4.3],
+          [1.601, 0.013, 6.625],
+          [1.476, 0.013, 7.396],
+          [1.167, 0.013, 8.196],
+        ],
+        0.013,
+        0xda6420,
+        rubber,
+        36,
+      );
+    });
+    for (let k = -1; k <= 2; k++) {
+      const x = -5.69 + 14.55 * k;
+      group([x, 0, -21.47 - rng() * 0.901], [], () => house(m, 0, 0, k % 2 === 1), 0.806);
+      for (let i = -5; i <= 5; i++) {
+        if (i === 1 || i === 2) continue;
+        const h = 0.381 + rng() * 0.42;
+        oval(x + 0.685 * i, 0.128, -21.04 + rng() * 0.439, 1.135, h, 1.056, 0x2d493e, paint.foliage);
+      }
+    }
+    box(0, -0.036, -16.47, 59, 0.136, 0.81, 0x898492);
+    // Fallen leaves and traces of regular use on the approach.
+    for (let i = 0; i < 192; i++) {
+      const z = 9.51 - 19.17 * rng(),
+        x = (rng() - 0.5) * 11.8;
+      box(x, -0.015, z, 0.024 + rng() * 0.042, 0.005, 0.049, rng() > 0.51 ? 0x977548 : 0x776149, 0, [
+        0,
+        rng() * PI,
+        0,
+      ]);
+    }
+    for (const s of [-1, 1]) {
+      rod([6.37 * s, -0.074, -9.87], [6.37 * s, 1.113, -9.87], 0.053, 0x746352);
+      box(6.37 * s, 1.18, -9.87, 0.293, 0.264, 0.534, 0x343941, metal);
+      panel(s * 9.47, 5.988, -8.42, 10.81, 12.73, paint.tree, [0, s === 1 ? 0 : PI, 0]);
+      panel(s * (s === 1 ? 8.15 : 7.19), 4.427, -18.444, 9.797, 9.319, paint.tree, [0, s === 1 ? PI : 0, 0]);
+    }
+    for (let j = -1; j <= 1; j++) {
+      const x = j * 13.71 + 6.3;
+      rod([x, 0, -17.16], [x, 7.14, -17.16], 0.094, 0x322d3a);
+      box(x, 6.745, -17.16, 1.847, 0.138, 0.124, 0x322d36);
+      for (const y of [6.77, 6.4, 5.055])
+        m.pipe(
+          [
+            [x, y, -17.16],
+            [x + 6.855, y - 0.995, -17.19],
+            [x + 13.71, y, -17.16],
+          ],
+          0.017,
+          0x252333,
+          rubber,
+          11,
+        );
+    }
+    for (const z of lot.spans) {
+      for (const s of [-1, 1]) rod([6 * s, 0, z], [6 * s, 4.96, z], 0.046, iron, metal, 9);
+      const points = Array.from({ length: 19 }, (_, i) => festoon(i / 18, z));
+      for (let i = 1; i < points.length; i++) {
+        const [x, y, z0] = points[i];
+        rod(points[i - 1], points[i], 0.017, tire, rubber, 6);
+        if (i === 18) continue;
+        rod([x, y, z0], [x, y - 0.101, z0], 0.024, tire, rubber, 6);
+        oval(x, y - 0.137, z0, 0.085, 0.099, 0.085, 0xffda95, paint.porch);
+      }
+    }
+    panel(0, 8.15, -38.75, 84, 31.62, paint.sky);
+    // The two right-hand windows look across a fence at the side porch.
+    // Exterior details in the far garden only need one face from this angle.
+    group([15.184, 0, 9.49], [0, -PI / 2, 0], () => house(m, 0, 0, true), 0.876);
+    group([14.776, 0, 19.86], [0, -PI / 2, 0], () => house(m, 0, 0, false), 0.861);
+    for (let j = 0; j < 3; j++) {
+      const x = 10.36 + j * 1.94,
+        z = 9.912 + j * 4.387;
+      panel(x, 4.41 + j * 0.7, z, 7.99, 9.292 + j * 1.45, paint.tree, [0, -PI / 2, 0]);
+    }
+    for (let j = 0; j < 21; j++)
+      oval(14.61, 0.451, 5.83 + j * 0.794, 0.72, 0.38 + 0.677 * rng(), 0.73, 0x293d3c, paint.foliage);
+    for (let i = 0; i < 42; i++) {
+      const z = 6.87 + i * 0.342;
+      box(6.815, 0.678, z, 0.077, 1.471 + 0.057 * rng(), 0.331, 0x68524a, paint.timber);
+      if (i % 9 === 0) box(6.735, 0.732, z, 0.167, 1.59, 0.144, 0x513f3a, paint.timber);
+    }
+    for (const y of [0.24, 1.137]) box(6.773, y, 13.884, 0.099, 0.16, 14.378, 0x574238, paint.timber);
+    box(10.63, -0.224, 15.719, 22, 0.289, 18, 0x283f36, paint.foliage);
+    panel(39.48, 8.222, 15.26, 60, 30, paint.sky, [0, -PI / 2, 0]);
+  });
 }
 
 // A quiet blue-hour sky and the branching silhouettes across the street.
@@ -282,27 +402,59 @@ function drawTree() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1536;
   const g = canvas.getContext("2d");
-  function limb(x, y, a, length, width, depth) {
+
+  // The twigs at the ends of the limbs have hundreds of leaves apiece.
+  // Draw a handful of variations once. Rotate and scale the clusters at
+  // the forks instead of issuing over two hundred thousand canvas calls.
+  const tips = document.createElement("canvas");
+  tips.width = 4 * 256;
+  tips.height = 3 * 256;
+  const sheet = tips.getContext("2d");
+  const leaves = ["#182537", "#152236", "#223044", "#213549"];
+  function limb(ctx, x, y, a, length, width, depth) {
+    if (depth === 4 && ctx === g) {
+      const index = Math.floor(rand() * 12);
+      const size = (256 * (length * 0.72 + 11)) / 43;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(a);
+      ctx.drawImage(
+        tips,
+        (index % 4) * 256,
+        Math.floor(index / 4) * 256,
+        256,
+        256,
+        -0.5 * size,
+        -0.86 * size,
+        size,
+        size,
+      );
+      ctx.restore();
+      return;
+    }
     const xx = x + Math.sin(a) * length,
       yy = y - Math.cos(a) * length;
-    g.strokeStyle = depth > 4 ? "#171e2e" : "#162438";
-    g.lineWidth = Math.max(0.87, width);
-    g.beginPath();
-    g.moveTo(x, y);
-    g.quadraticCurveTo((x + xx) * 0.5 + width * rand(), (y + yy) * 0.5, xx, yy);
-    g.stroke();
+    ctx.strokeStyle = depth > 4 ? "#171e2e" : "#162438";
+    ctx.lineWidth = Math.max(0.87, width);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo((x + xx) * 0.5 + width * rand(), (y + yy) * 0.5, xx, yy);
+    ctx.stroke();
     if (depth <= 4) {
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 6; i++) {
         const t = rand() * TAU,
-          s = rand() * 24;
-        g.fillStyle = ["#1a2838", "#182639", "#233244", "#213747"][i % 4];
-        g.fillRect(xx + s * Math.cos(t), yy + s * Math.sin(t), 1 + rand() * 5, 2 + rand() * 5);
+          s = rand() * 22;
+        ctx.fillStyle = leaves[i % 4];
+        ctx.beginPath();
+        ctx.ellipse(xx + s * Math.cos(t), yy + s * Math.sin(t), 1.8 + rand(), 2.8 + rand() * 2, t, 0, TAU);
+        ctx.fill();
       }
     }
     if (!depth) return;
     const n = depth < 6 ? 2 : 3;
     for (let i = 0; i < n; i++)
       limb(
+        ctx,
         xx,
         yy,
         a + (i - (n - 1) * 0.5) * (0.322 + rand() * 0.571) + 0.524 * (rand() - 0.5),
@@ -311,6 +463,9 @@ function drawTree() {
         depth - 1,
       );
   }
-  limb(748, 1561, -0.026, 372, 53, 11);
+  for (let i = 0; i < 12; i++) {
+    limb(sheet, ((i % 4) + 0.5) * 256, (Math.floor(i / 4) + 0.86) * 256, 0, 43, 1.8, 4);
+  }
+  limb(g, 748, 1561, -0.026, 372, 53, 11);
   return canvas;
 }

@@ -1,5 +1,81 @@
 import * as T from "./vendor/three.module.min.js";
+import { deskPrint } from "./desk.js";
+import { tourerMark } from "./tourer.js";
 import { randomSequence } from "./model.js";
+
+// Seven-line sketches of each light program for the small portrait editor.
+const pages = {
+  flow: [
+    "def update(dt, bands):",
+    "    total = sum(bands)",
+    "    if not total:",
+    "        return fade(dt)",
+    "    for i, b in enumerate(bands):",
+    "        follow(i, b / total, dt)",
+    "    return frame()",
+  ],
+  punch: [
+    "def pixel(x, bands):",
+    "    weights = []",
+    "    for i, b in enumerate(bands):",
+    "        t = (x - i/5) / width",
+    "        w = blur(exp(-t*t))",
+    "        weights.append(w * b)",
+    "    return color_mix(weights)",
+  ],
+  warble: [
+    "def ripple(i, phase):",
+    "    x = 2*i / 99 - 1",
+    "    r = 2*abs(x) - phase",
+    "    wave = sin(tau*r)",
+    "    shift = wave * depth * 10",
+    "    pos = i + sign(x) * shift",
+    "    return sample(pos)",
+  ],
+  sections: [
+    "def scroll(dt, hue):",
+    "    global phase",
+    "    phase += dt * 10",
+    "    while phase >= 1:",
+    "        push(hue)",
+    "        phase -= 1",
+    "    return blend(history, phase)",
+  ],
+};
+
+function monitorLabel(g, value, x, y, size, color) {
+  g.save();
+  g.translate(x, y);
+  g.scale(1, 0.63);
+  g.font = "bold " + size + "px monospace";
+  g.fillStyle = color;
+  g.fillText(value, 0, 0);
+  g.restore();
+}
+function editor(g, program) {
+  g.fillStyle = "#0b1421";
+  g.fillRect(0, 285, 512, 201);
+  g.fillStyle = "#1d3547";
+  g.fillRect(0, 285, 512, 28);
+  monitorLabel(g, program + ".py", 24, 305, 24, "#89dacc");
+  monitorLabel(g, "100 GROUPS", 348, 304, 21, "#86aabd");
+  pages[program].forEach((line, i) => {
+    const y = 338 + i * 21;
+    const token = line.match(/^\s*\w+/)[0];
+    monitorLabel(g, String(i + 1), 21, y, 18, "#5c6b7d");
+    monitorLabel(g, token, 57, y, 21, "#d79075");
+    monitorLabel(g, line.slice(token.length), 57 + token.length * 12.65, y, 21, "#93acc7");
+  });
+}
+
+export function paintProgram(map, program) {
+  const g = map.image.getContext("2d");
+  g.save();
+  g.translate(512, 0);
+  editor(g, program);
+  g.restore();
+  map.needsUpdate = true;
+}
 
 // Painted details on electronics, stationery and tools. All marks are drawn
 // locally, without putting any photographed screens or plates into the app.
@@ -61,21 +137,23 @@ export function details() {
       for (let j = 0; j < 5; j++)
         rect(j * 12 + 22, i * 18 + 423, 12, 18, (i + j) % 2 ? "#2b2c2c" : "#e9e0d1");
   });
-  tile(1, "#121e2d", () => {
-    rect(0, 0, 512, 26, "#264357");
-    rect(0, 237, 512, 18, "#368c9d");
-    rect(0, 495, 512, 17, "#408aa0");
-    rect(12, 27, 488, 207, "#07131f");
-    for (let j = 0; j < 23; j++) {
-      const cols = [1, 2, 4, 5, 8][j % 5];
-      let x = 33 + (j % 7) * 8;
-      for (let i = 0; i < cols; i++) {
-        const w = 24 + random() * 98;
-        rect(x, 269 + j * 9.26, w, 4, ["#c6e6e4", "#eeae7e", "#95ceaf", "#878ad4"][Math.floor(random() * 4)]);
-        x += w + 9;
-      }
-    }
-    for (let i = 0; i < 9; i++) rect(21 + i * 51, 8, 38, 7, "#7ba1b1");
+  tile(1, "#0b1421", () => {
+    // The graph and output strip are drawn by the live shader. Keep the
+    // static screen art at the monitor's aspect ratio, even in the atlas.
+    rect(0, 0, 512, 38, "#1a3243");
+    rect(14, 45, 484, 201, "#070d19");
+    rect(14, 252, 484, 21, "#080d12");
+    for (let i = 0; i < 6; i++) rect(44, 56 + i * 31, 410, 1, "#172733");
+    const label = (...args) => monitorLabel(g, ...args);
+    label("SOUND LIGHTING", 25, 25, 29, "#a6dedb");
+    label("FFT / 2048", 335, 24, 24, "#81a8bb");
+    ["BASS", "BODY", "MIDS", "LEAD", "AIR", "SHINE"].forEach((key, i) => {
+      label(key, 44 + i * 70.6, 232, 18, "#7499ba");
+    });
+    editor(g, "flow");
+    rect(0, 486, 512, 26, "#214956");
+    label("PYTHON", 22, 504, 21, "#92bfca");
+    label("RASPBERRY PI 4", 305, 504, 21, "#9ac4bd");
   });
   tile(2, "#a49a88", () => {
     rect(11, 16, 490, 481, "#dbcda5");
@@ -126,7 +204,7 @@ export function details() {
     }
     text("S", 256, 325, 212, "#f0bd57");
   });
-  tile(8, "#b82021", () => text("ST4", 256, 389, 256, "#dfcfba"));
+  tile(8, "#111111", () => tourerMark(g));
   tile(9, "#07161d", () => {
     for (let i = 0; i < 28; i++) rect(0, 18 * i, 512, 5, "#0d2b31");
     text("FM", 64, 79, 42, "#e6b35c");
@@ -156,7 +234,7 @@ export function details() {
     for (let x = 0; x < 5; x++) rect(12 + x * 13, -34, 5, 51, "#38547e");
     g.restore();
   });
-  tile(11, "#242529", () => text("WORKS", 256, 379, 155, "#c1c5c7"));
+  tile(11, "#242529", () => deskPrint(g));
   const map = new T.CanvasTexture(c);
   map.flipY = false;
   map.anisotropy = 4;

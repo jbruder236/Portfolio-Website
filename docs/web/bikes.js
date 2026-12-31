@@ -1,20 +1,28 @@
 import { PI, TAU, paint, vec } from "./model.js";
+import { onStand, tourerBody, frontEnd, twinDisc, mudguard } from "./tourer.js";
 
 const { metal, lacquer, glass, rubber, leather, tread } = paint;
 const red = 0xc0171c,
-  deep = 0x680e16,
   black = 0x16171b,
   iron = 0x474851;
 const caseAlloy = 0x969799,
   raw = 0xc4c1b7,
-  chrome = 0xeff2ed,
-  gold = 0xb58948;
+  chrome = 0xeff2ed;
 const axle = [0, PI / 2, 0];
+
+// The GS rolls on a 16-inch front and a 17-inch rear. Use the tire
+// radius for its axle and rolling speed, and the bead radius for castings.
+export const gsFront = 0.302;
+export const gsParked = (wallOffset = 0) => ({
+  at: [-1.035 - wallOffset, 0.0002, 0.823],
+  rotation: [0, 2.84, -0.105],
+  yaw: 0.055,
+});
 
 function wheel(m, front, sport, fixed = m) {
   const { group, rod, surface, ring } = m;
-  const r = sport ? 0.306 : front ? 0.339 : 0.326;
-  const rim = r - (front ? 0.081 : 0.101);
+  const r = sport ? 0.306 : front ? gsFront : 0.326;
+  const rim = sport ? r - (front ? 0.081 : 0.101) : front ? 0.203 : 0.216;
   const width = front ? 0.059 : sport ? 0.088 : 0.071;
   // Revolve a rounded shoulder and a flattened running surface around x.
   surface(
@@ -32,14 +40,48 @@ function wheel(m, front, sport, fixed = m) {
   for (const side of [-1, 1]) {
     const x = side * width;
     ring(x * 0.87, r, 0, rim, 0.012, sport ? raw : chrome, metal, axle, TAU, 42);
-    ring(x * 0.84, r, 0, rim - 0.018, 0.014, sport ? iron : caseAlloy, metal, axle);
-    if (!sport) ring(x * 0.99, r, 0, rim, 0.005, chrome, metal, axle, TAU, 48);
+    ring(x * 0.84, r, 0, rim - 0.018, 0.014, sport ? iron : 0x202126, metal, axle);
+    if (!sport && !m.draft) ring(x * 0.99, r, 0, rim, 0.005, chrome, metal, axle, TAU, 48);
     ring(x * 0.97, r, 0, rim + 0.027, 0.002, 0x37363c, rubber, axle);
     ring(x * 0.18, r, 0, r - 0.001, 0.0017, 0x040509, rubber, axle, TAU, 44);
   }
-  const spokes = sport ? 3 : 5;
+  const spokes = sport ? 3 : 6;
   for (let i = 0; i < spokes; i++)
     group([0, r, 0], [(i * TAU) / spokes + 0.54, 0, 0], () => {
+      if (!sport) {
+        // Paired swept castings split into two thinner branches near the rim.
+        const pair = (s, t) => [0, 0.036 + t * (rim - 0.048), 0.035 * t + s * 0.044 * t * t];
+        for (const s of [-1, 1]) {
+          surface(
+            m.draft ? 4 : 8,
+            m.draft ? 2 : 7,
+            (u, t) => {
+              const [x, y, z] = pair(s, t);
+              return [
+                x + (0.027 - 0.012 * t) * Math.cos(u * TAU),
+                y,
+                z + (0.016 - 0.007 * t + 0.009 * t ** 8) * Math.sin(u * TAU),
+              ];
+            },
+            0x26272b,
+            metal,
+          );
+          if (!m.draft)
+            for (const side of [-1, 1]) {
+              surface(
+                1,
+                7,
+                (u, t) => {
+                  const [x, y, z] = pair(s, t);
+                  return [side * (0.028 - 0.012 * t), y, z + (u - 0.5) * (0.009 - 0.004 * t)];
+                },
+                caseAlloy,
+                metal,
+              );
+            }
+        }
+        return;
+      }
       surface(
         10,
         6,
@@ -48,7 +90,7 @@ function wheel(m, front, sport, fixed = m) {
           0.037 + v * (rim - 0.056),
           (0.033 - 0.022 * Math.sin(v * PI) + 0.007 * v) * Math.sin(TAU * u) + 0.06 * Math.sin(v * 1.21),
         ],
-        sport ? 0x6d6860 : iron,
+        0x6d6860,
         metal,
       );
     });
@@ -56,36 +98,47 @@ function wheel(m, front, sport, fixed = m) {
   // Both wheels remain on the stripped frame, with an exposed disc and
   // the caliper visible above the swingarm on the aisle side.
   for (const x of front ? [-0.062, 0.062] : [-0.082]) {
-    const q = front ? 0.144 : 0.131;
-    rod([x - 0.003, r, 0], [x + 0.003, r, 0], q, raw, metal, 36);
-    rod([x - 0.005, r, 0], [x + 0.005, r, 0], q * 0.74, iron, metal, 28);
-    rod([x - 0.007, r, 0], [x + 0.007, r, 0], q * 0.55, black, metal, 18);
-    for (let i = 0; i < 18; i++) {
-      const a = (TAU * i) / 18;
-      const y = r + q * 0.875 * Math.sin(a),
-        z = q * 0.875 * Math.cos(a);
-      rod([x - 0.004, y, z], [x + 0.004, y, z], 0.004, black, 0, 5);
-      if (i % 3 === 1) {
-        const v = r + q * 0.617 * Math.sin(a),
-          w = q * 0.617 * Math.cos(a);
-        rod([x - 0.009, v, w], [x + 0.009, v, w], 0.0075, chrome, metal, 6);
-      }
+    if (front && sport) {
+      twinDisc(m, fixed, x, r);
+      continue;
     }
-    ring(x, r, 0, 0.733 * q, 0.006, 0x849198, metal, axle);
-    if (front)
-      fixed.box(
-        x,
-        r + 0.055,
-        -q * 0.86,
-        0.054,
-        0.119,
-        0.056,
-        sport ? gold : iron,
-        metal,
-        [-0.39, 0, 0],
-        0.011,
-      );
-    else {
+    const q = front ? 0.14 : 0.131;
+    const side = Math.sign(x);
+    function point(a, radial, d = 0) {
+      return [x + side * d, r + radial * Math.sin(a), radial * Math.cos(a)];
+    }
+    for (const face of m.draft ? [1] : [-1, 1])
+      surface(36, 1, (u, v) => point(TAU * u, q * (0.685 + v * 0.315), 0.003 * face), raw, paint.disc);
+    if (!m.draft)
+      for (const radius of [q, 0.687 * q])
+        surface(36, 1, (u, v) => point(TAU * u, radius, 0.006 * (v - 0.5)), caseAlloy, metal);
+    // Six windowed carriers behind the friction ring, with a fixed caliper.
+    rod(point(0, 0, -0.007), point(0, 0, 0.007), q * 0.436, iron, metal, 22);
+    ring(x, r, 0, q * 0.698, 0.009, iron, metal, axle);
+    for (let i = 0; i < 6; i++) {
+      const a = (TAU * i) / 6;
+      rod(point(a, 0.045), point(a + 0.176, q * 0.7), 0.016, 0x48464a, metal, 6);
+      if (!m.draft) rod(point(a, 0.047, 0.004), point(a, 0.047, 0.011), 0.008, chrome, metal, 6);
+      if (!m.draft)
+        rod(
+          point(a + 0.176, q * 0.699, 0.004),
+          point(a + 0.176, q * 0.699, 0.011),
+          0.006,
+          caseAlloy,
+          metal,
+          6,
+        );
+    }
+    if (front) {
+      fixed.group([side * 0.074, r + 0.055, -q * 0.88], [-0.39, 0, 0], () => {
+        fixed.box(0, 0, 0, 0.055, 0.124, 0.056, 0x98764a, metal, [], 0.017);
+        for (const y of [-0.026, 0.023]) {
+          fixed.rod([side * 0.024, y, 0], [side * 0.032, y, 0], 0.021, 0xb69659, metal, 12);
+          fixed.rod([side * 0.031, y, 0], [side * 0.035, y, 0], 0.009, iron, metal, 6);
+        }
+        fixed.rod([side * 0.008, -0.02, 0.015], [side * 0.028, -0.067, 0.113], 0.013, iron);
+      });
+    } else {
       fixed.box(x, r + 0.113, 0.015, 0.068, 0.063, 0.116, 0xb59868, metal, [-0.13, 0, 0], 0.015);
       for (const z of [-0.009, 0.04]) fixed.rod([-0.123, r + 0.115, z], [-0.106, r + 0.115, z], 0.019, iron);
       fixed.rod([-0.123, r + 0.134, 0.004], [-0.134, r + 0.198, 0.447], 0.008, raw);
@@ -186,29 +239,50 @@ function muffler(m, side) {
   rod([side * 0.203, 0.327, -0.524], on(0.655, 1.37, 0.05), 0.011, iron);
 }
 
-function chassis(m, sport, rolling) {
-  const { group, box, rod, ring, pipe, oval, surface } = m;
+function chassis(m, sport, rolling, fork) {
+  const { group, box, rod, ring, pipe, oval } = m;
   const reach = sport ? 0.722 : 0.751;
-  const buildWheel = (front, z, radius) => wheel(rolling ? rolling(front, z, radius) : m, front, sport, m);
+  const buildWheel = (front, z, radius) =>
+    wheel(rolling ? rolling(front, z, radius) : m, front, sport, front ? fork : m);
   group([0, 0, -reach], [], () => buildWheel(false, -reach, sport ? 0.306 : 0.326));
-  group([0, 0, reach], [0, rolling ? 0 : sport ? -0.16 : 0.055, 0], () => {
-    buildWheel(true, reach, sport ? 0.306 : 0.339);
-    const r = sport ? 0.306 : 0.339;
+  fork.group([0, 0, reach], [0, rolling ? 0 : sport ? -0.16 : gsParked().yaw, 0], () => {
+    const { rod, box, pipe } = fork;
+    buildWheel(true, reach, sport ? 0.306 : gsFront);
+    const r = sport ? 0.306 : gsFront;
     for (const s of [-1, 1]) {
       const x = s * 0.104;
-      rod([x, r - 0.033, 0.004], [x, 0.553, -0.113], 0.036, iron);
-      rod([x, 0.51, -0.087], [x, 0.943, -0.287], 0.0225, chrome);
-      rod(
-        [x, sport ? 0.618 : 0.695, -(sport ? 0.133 : 0.157)],
-        [x, 0.977, -0.303],
-        0.028,
-        sport ? gold : iron,
-      );
-      rod([x, 0.938, -0.287], [x, 0.982, -0.305], 0.034, chrome);
-      box(x * 0.946, 0.405, -0.062, 0.018, 0.085, 0.03, 0xefa338, lacquer, [-0.31, 0, 0], 0.005);
+      if (sport) frontEnd(fork, s);
+      else {
+        rod([x, r - 0.033, 0.004], [x, 0.553, -0.113], 0.036, iron);
+        rod([x, 0.51, -0.087], [x, 0.943, -0.287], 0.0225, chrome);
+        rod([x, 0.695, -0.157], [x, 0.977, -0.303], 0.028, iron);
+        rod([x, 0.938, -0.287], [x, 0.982, -0.305], 0.034, chrome);
+        box(x * 1.314, 0.483, -0.086, 0.013, 0.079, 0.036, 0xefa338, paint.reflector, [-0.438, 0, 0], 0.006);
+        rod([x, 0.514, -0.096], [x, 0.553, -0.114], 0.0395, black, rubber);
+        rod([x, 0.548, -0.112], [x, 0.565, -0.119], 0.032, caseAlloy);
+        box(x, 0.346, -0.066, 0.046, 0.107, 0.043, iron, metal, [-0.35, 0, 0], 0.009);
+        for (const y of [0.317, 0.372])
+          rod([x, y, -0.063], [s * 0.133, y, -0.065 - (y - 0.334) * 0.37], 0.012, raw, metal, 7);
+      }
       rod([x, 0.962, -0.279], [s * 0.214, 0.987, -0.29], 0.015, caseAlloy);
       rod([s * 0.2, 0.99, -0.29], [s * 0.352, 0.992, -0.333], 0.02, black, rubber);
-      rod([s * 0.194, 1.009, -0.235], [s * 0.352, 0.971, -0.255], 0.0065, raw);
+      if (!sport) {
+        rod([s * 0.187, 0.998, -0.271], [s * 0.198, 1.009, -0.235], 0.011, iron);
+        rod([s * 0.194, 1.009, -0.235], [s * 0.352, 0.971, -0.255], 0.0065, raw);
+        rod([s * 0.351, 0.971, -0.255], [s * 0.361, 0.97, -0.255], 0.0085, chrome);
+        rod([s * 0.349, 0.992, -0.332], [s * 0.371, 0.992, -0.338], 0.016, iron);
+        rod([s * 0.369, 0.992, -0.338], [s * 0.373, 0.992, -0.338], 0.007, caseAlloy, metal, 6);
+        if (!m.draft)
+          for (let i = 0; i < 5; i++)
+            rod(
+              [s * (0.224 + 0.025 * i), 0.991, -0.297 - 0.007 * i],
+              [s * (0.226 + 0.025 * i), 0.991, -0.298 - 0.007 * i],
+              0.0215,
+              0x252328,
+              rubber,
+              11,
+            );
+      }
       box(s * 0.19, 1, -0.285, 0.06, 0.057, 0.054, black, metal, [], 0.012);
       pipe(
         [
@@ -227,19 +301,7 @@ function chassis(m, sport, rolling) {
       [0.785, -0.215],
     ])
       box(0, y, z, 0.265, 0.036, 0.085, caseAlloy, metal, [-0.4, 0, 0], 0.009);
-    if (sport)
-      surface(
-        14,
-        28,
-        (u, v) => {
-          const a = -0.728 + v * 2.19;
-          const b = (u - 0.5) * 2;
-          const t = r + 0.036 - 0.042 * b * b;
-          return [b * 0.092, r + t * Math.cos(a), -t * Math.sin(a)];
-        },
-        red,
-        lacquer,
-      );
+    if (sport) mudguard(fork);
   });
   for (const s of [-1, 1]) {
     const x = s * 0.122;
@@ -271,17 +333,27 @@ function chassis(m, sport, rolling) {
     }
     pipe(
       [
-        [s * 0.141, 0.185, 0.319],
-        [s * 0.18, 0.167, 0.07],
-        [s * 0.183, 0.171, -0.141],
+        [s * 0.107, 0.273, 0.218],
+        [s * 0.132, 0.229, 0.05],
+        [s * 0.165, 0.21, -0.141],
         [s * 0.195, 0.219, -0.337],
       ],
       0.036,
       iron,
     );
     muffler(m, s);
-    rod([s * 0.128, 0.692, -0.51], [s * 0.216, 0.331, -0.6], 0.014, caseAlloy);
-    rod([s * 0.145, 0.688, -0.281], [s * 0.216, 0.331, -0.6], 0.014, raw);
+    const bracket = [s * 0.215, 0.504, -0.552];
+    rod([s * 0.148, 0.705, -0.52], bracket, 0.016, caseAlloy);
+    rod([s * 0.143, 0.708, -0.359], bracket, 0.014, raw);
+    rod(bracket, [s * 0.217, 0.354, -0.6], 0.013, iron);
+    rod(bracket, [s * 0.276, 0.53, -0.625], 0.017, black, rubber);
+    if (!m.draft) {
+      for (const p of [bracket, [s * 0.195, 0.363, -0.245], [s * 0.144, 0.488, -0.104]]) {
+        const [x, y, z] = p;
+        rod(p, [x + 0.021 * s, y, z], 0.014, iron, metal, 8);
+        rod([x + 0.02 * s, y, z], [x + 0.025 * s, y, z], 0.009, chrome, metal, 6);
+      }
+    }
   }
   // Stand and contact pad on the two parked bikes.
   if (!rolling) {
@@ -332,6 +404,22 @@ function chassis(m, sport, rolling) {
         0x656255,
       );
     }
+    if (sport) {
+      group([0, 0, -0.226], [], () => {
+        rod([s * 0.128, 0.399, 0.128], [s * 0.175, 0.399, 0.128], 0.11, iron, metal, 22);
+        rod([s * 0.172, 0.399, 0.128], [s * 0.182, 0.399, 0.128], 0.081, caseAlloy, metal, 20);
+        rod([s * 0.176, 0.399, 0.128], [s * 0.185, 0.399, 0.128], 0.066, raw, metal, 22);
+        if (!m.draft) {
+          ring(s * 0.176, 0.399, 0.128, 0.079, 0.0028, black, rubber, axle);
+          for (let j = 0; j < 8; j++) {
+            const y = 0.399 + 0.096 * Math.cos((TAU * j) / 8),
+              z = 0.128 + 0.096 * Math.sin((TAU * j) / 8);
+            rod([s * 0.164, y, z], [s * 0.181, y, z], 0.0054, chrome, metal, 6);
+          }
+        }
+      });
+      continue;
+    }
     rod([s * 0.155, 0.402, 0.108], [s * 0.209, 0.402, 0.108], 0.122, iron, metal, 24);
     ring(s * 0.207, 0.402, 0.108, 0.098, 0.007, raw, metal, axle);
     oval(s * 0.21, 0.402, 0.108, 0.033, 0.097, 0.097, 0x393639, metal);
@@ -345,9 +433,9 @@ function chassis(m, sport, rolling) {
 }
 
 // Stripped GS on the left with exposed rails, wiring and the air-cooled four.
-export function inlineFour(m, rolling) {
+export function inlineFour(m, rolling, fork = m) {
   const { box, pipe, rod, panel, surface, ring } = m;
-  chassis(m, false, rolling);
+  chassis(m, false, rolling, fork);
   // Close-fitting molded mudguard between the open rails.
   surface(
     14,
@@ -437,12 +525,12 @@ export function inlineFour(m, rolling) {
     for (const z of [-0.16, -0.237]) rod([x * 0.83, 0.73, z], [x * 1.11, 0.73, z], 0.022, iron, metal, 8);
     rod([x * 0.57, 0.764, -0.966], [s * 0.258, 0.713, -0.996], 0.012, iron);
     box(s * 0.251, 0.714, -0.997, 0.116, 0.063, 0.082, black, metal, [], 0.019);
-    box(s * 0.251, 0.714, -1.028, 0.108, 0.049, 0.028, 0xff741b, paint.tailLens, [], 0.012);
+    box(s * 0.251, 0.714, -1.028, 0.108, 0.049, 0.028, 0xff741b, paint.reflector, [], 0.012);
     for (const dx of [-0.04, 0.04])
       rod([s * 0.251 + dx, 0.714, -1.042], [s * 0.251 + dx, 0.714, -1.047], 0.0039, iron, metal, 5);
     rod([x, 0.766, -0.193], [x * 0.68, 0.791, -0.024], 0.009, iron);
     box(s * 0.135, 0.774, -0.069, 0.039, 0.054, 0.052, iron, metal, [], 0.005);
-    pipe(
+    fork.pipe(
       [
         [x, 0.802, 0.185],
         [x * 0.9, 0.876, 0.396],
@@ -453,7 +541,7 @@ export function inlineFour(m, rolling) {
       black,
       rubber,
     );
-    pipe(
+    fork.pipe(
       [
         [s * 0.198, 0.994, 0.467],
         [x, 0.88, 0.542],
@@ -536,7 +624,7 @@ export function inlineFour(m, rolling) {
   for (let j = 0; j < 10; j++)
     pipe(
       [
-        [0.018 * j - 0.091, 0.635, -0.72 + 0.004 * j],
+        [0.018 * j - 0.091, 0.842, -0.827 + 0.004 * j],
         [0.039 + 0.004 * j, 0.77, -0.506],
         [0.101 + j * 0.003, 0.756, -0.22],
         [0.104 + 0.019 * Math.sin(j), 0.786, 0.139],
@@ -579,7 +667,7 @@ export function inlineFour(m, rolling) {
     );
     for (let j = 0; j < 4; j++) {
       const z = -0.81 + 0.14 * j;
-      rod([x, 0.912 - 0.043 * j, z], [x, 0.923 - 0.043 * j, z], 0.013, iron, metal, 6);
+      rod([x, 0.906 - 0.043 * j, z], [x, 0.917 - 0.043 * j, z], 0.013, iron, metal, 6);
     }
   }
   for (let i = 0; i < 4; i++) {
@@ -623,18 +711,43 @@ export function inlineFour(m, rolling) {
     for (const z of [-1.006, -1.048])
       rod([s * 0.119, 0.978, z], [s * 0.119, 1.005, z], 0.006, iron, metal, 6);
   }
-  for (const x of [-0.07, 0.07]) {
-    rod([x, 0.911, 0.47], [x, 1.004, 0.52], 0.059, black);
-    rod([x, 1.004, 0.52], [x, 1.012, 0.527], 0.055, raw);
-    rod([x, 1.012, 0.527], [x, 1.013, 0.528], 0.045, black);
-  }
+  // The instrument face tilts back toward the rider. A stepped hood
+  // carries the two main dials, gear window and side warning lamps.
+  for (const s of [-1, 1]) rod([s * 0.085, 0.896, 0.483], [s * 0.114, 0.964, 0.562], 0.014, iron);
+  m.group([0, 1.008, 0.551], [0.723, 0, 0], () => {
+    box(0, 0, 0.018, 0.321, 0.141, 0.072, black, rubber, [], 0.024);
+    box(0, 0.062, -0.018, 0.298, 0.017, 0.036, 0x212126, rubber, [0.24, 0, 0], 0.007);
+    box(0, -0.004, -0.018, 0.226, 0.119, 0.009, 0x424049, metal, [], 0.004);
+    box(0, -0.003, -0.024, 0.212, 0.112, 0.006, 0x10161b, glass, [], 0.003);
+    box(0, 0.033, -0.028, 0.017, 0.033, 0.004, 0x8c967e, glass);
+    for (const s of [-1, 1]) {
+      const x = s * 0.055;
+      rod([x, -0.012, -0.024], [x, -0.012, -0.029], 0.042, 0x20212a, rubber, 19);
+      for (let i = 0; i <= 12; i++) {
+        const a = -2.155 + i * 0.365;
+        const needle = (r) => [x + r * Math.sin(a), -0.012 + r * Math.cos(a), -0.029];
+        rod(
+          needle(i % 3 === 0 ? 0.031 : 0.035),
+          needle(0.039),
+          0.0014,
+          i > 9 && s < 0 ? 0xb42316 : 0xe3a374,
+          paint.plain,
+          4,
+        );
+      }
+      rod([x, -0.012, -0.03], [x + 0.03, -0.019, -0.03], 0.0017, 0xf3e4cc, paint.plain, 5);
+      rod([x, -0.012, -0.027], [x, -0.012, -0.033], 0.006, iron, metal, 9);
+      for (const [i, c] of [0xc5762b, s === 1 ? 0x294338 : 0x1a2a60, 0x912f18, 0x62281a].entries())
+        box(s * 0.129, 0.041 - i * 0.026, -0.019, 0.027, 0.019, 0.007, c, glass, [], 0.003);
+    }
+  });
 }
 
 // A sport tourer on its side stand. The fairing, windscreen, belly pan,
 // saddle, tank and tail have different profiles and overlap at panel gaps.
-export function sportTourer(m, rolling) {
-  const { shell, oval, ring, rod, pipe, box, surface, panel } = m;
-  chassis(m, true, rolling);
+export function sportTourer(m, rolling, fork = m) {
+  const { shell, oval, ring, rod, pipe, box, panel } = m;
+  chassis(m, true, rolling, fork);
   shell(
     [
       [-1.045, 0.849, 0.008, 0.01],
@@ -654,7 +767,7 @@ export function sportTourer(m, rolling) {
   for (const s of [-1, 1]) {
     rod([s * 0.052, 0.766, -0.923], [s * 0.17, 0.753, -0.986], 0.019, black, rubber);
     oval(s * 0.193, 0.751, -0.997, 0.057, 0.03, 0.039, black, rubber, [0, 0.23 * s, 0]);
-    oval(s * 0.188, 0.752, -1.018, 0.052, 0.024, 0.023, 0xcb5914, paint.tailLens, [0, 0.23 * s, 0]);
+    oval(s * 0.188, 0.752, -1.018, 0.052, 0.024, 0.023, 0xcb5914, paint.reflector, [0, 0.23 * s, 0]);
     for (const dx of [-0.029, 0.029])
       rod(
         [s * 0.188 + dx, 0.752, -1.032],
@@ -698,77 +811,15 @@ export function sportTourer(m, rolling) {
     leather,
     0.61,
   );
-  shell(
-    [
-      [-0.164, 0.831, 0.034, 0.041],
-      [-0.071, 0.887, 0.166, 0.087, 0.103],
-      [0.077, 0.932, 0.205, 0.106, 0.172],
-      [0.198, 0.949, 0.229, 0.102, 0.166],
-      [0.351, 0.938, 0.17, 0.069, 0.121],
-      [0.368, 0.895, 0.07, 0.038],
-    ],
-    red,
-  );
-  rod([0.005, 1.039, 0.18], [0.005, 1.054, 0.18], 0.06, raw, metal, 22);
-  // Lower cowl sweeps around the black radiator.
-  shell(
-    [
-      [-0.319, 0.222, 0.035, 0.026],
-      [-0.17, 0.259, 0.143, 0.093, 0.08],
-      [0.039, 0.335, 0.21, 0.196, 0.166],
-      [0.21, 0.395, 0.24, 0.296, 0.229],
-      [0.366, 0.419, 0.195, 0.309, 0.201],
-      [0.432, 0.49, 0.03, 0.197, 0.14],
-    ],
-    deep,
-  );
-  box(0, 0.579, 0.404, 0.393, 0.285, 0.078, black, metal, [0.276, 0, 0], 0.026);
-  for (let i = 0; i < 14; i++)
-    box(0, 0.468 + i * 0.016, 0.416 + i * 0.0046, 0.352, 0.004, 0.012, iron, metal, [0.276, 0, 0]);
+  tourerBody(m, fork);
   for (const s of [-1, 1]) {
-    const p = (y, z, t) => [s * (0.205 + t), y, z];
-    const side = [
-      [p(0.236, -0.166, -0.042), p(0.414, 0.047, 0.016), p(0.585, 0.224, 0.032), p(0.74, 0.343, 0.062)],
-      [p(0.174, 0.007, -0.052), p(0.303, 0.12, 0.035), p(0.52, 0.283, 0.048), p(0.722, 0.483, 0.047)],
-      [p(0.192, 0.329, -0.055), p(0.32, 0.411, 0.005), p(0.496, 0.444, 0.034), p(0.7, 0.57, 0.034)],
-    ];
-    const interpolate = (a, b, c, t) => (1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c;
-    surface(
-      9,
-      12,
-      (u, v) =>
-        [0, 1, 2].map((i) => {
-          const values = side.map((points) => {
-            const a = points.map((a) => a[i]);
-            return (
-              a[0] * (1 - v) ** 3 + 3 * a[1] * (1 - v) ** 2 * v + 3 * a[2] * (1 - v) * v * v + a[3] * v ** 3
-            );
-          });
-          return interpolate(...values, u) + (!i ? s * 0.023 * Math.sin(PI * u) * Math.sin(PI * v) : 0);
-        }),
-      red,
-      lacquer,
-    );
-    oval(s * 0.261, 0.54, 0.322, 0.009, 0.059, 0.141, black, metal, [-0.54, 0, 0]);
-    oval(s * 0.252, 0.746, 0.232, 0.024, 0.069, 0.196, deep, lacquer, [-0.46, 0, 0]);
-    pipe(
-      [
-        [s * 0.184, 0.695, -0.21],
-        [s * 0.173, 0.651, 0.087],
-        [s * 0.248, 0.719, 0.392],
-      ],
-      0.019,
-      0xac8560,
-      metal,
-    );
-    for (const y of [0.593, 0.709]) rod([s * 0.188, y, 0.028], [s * 0.202, 0.616, 0.189], 0.013, raw);
-    panel(s * 0.264, 0.805, 0.44, 0.177, 0.051, paint.tank, [0, (s * PI) / 2, 0]);
+    if (!rolling) panel(s * 0.259, 0.638, 0.542, 0.181, 0.089, paint.tank, [0.168, (s * PI) / 2, 0]);
     ring(s * 0.156, 0.814, -0.635, 0.025, 0.005, iron, metal, axle);
     pipe(
       [
         [s * 0.159, 0.838, -0.537],
-        [s * 0.191, 0.912, -0.628],
-        [s * 0.217, 0.934, -0.777],
+        [s * 0.193, 0.889, -0.628],
+        [s * 0.217, 0.921, -0.777],
         [s * 0.191, 0.921, -0.901],
         [s * 0.143, 0.869, -0.933],
       ],
@@ -781,89 +832,11 @@ export function sportTourer(m, rolling) {
       [0.874, -0.927, 0.15],
     ])
       oval(s * x, y, z, 0.028, 0.023, 0.027, iron, metal);
-    // Mirror stalks and painted pods.
-    pipe(
-      [
-        [s * 0.172, 0.915, 0.634],
-        [s * 0.283, 1.021, 0.622],
-        [s * 0.363, 1.059, 0.606],
-      ],
-      0.018,
-      black,
-    );
-    oval(s * 0.401, 1.072, 0.605, 0.103, 0.044, 0.055, red, lacquer, [0.041, 0.16 * s, -0.135 * s]);
-    oval(s * 0.398, 1.073, 0.569, 0.091, 0.035, 0.019, 0x455773, glass, [0, 0.17 * s, -0.134 * s]);
   }
-  shell(
-    [
-      [0.208, 0.866, 0.096, 0.047],
-      [0.34, 0.839, 0.234, 0.105, 0.086],
-      [0.495, 0.829, 0.276, 0.123, 0.162],
-      [0.647, 0.807, 0.26, 0.158, 0.183],
-      [0.726, 0.815, 0.236, 0.156, 0.178],
-      [0.792, 0.829, 0.194, 0.105, 0.169],
-      [0.838, 0.828, 0.172, 0.081, 0.116],
-      [0.866, 0.825, 0.094, 0.039, 0.075],
-      [0.873, 0.822, 0.014, 0.012, 0.025],
-    ],
-    red,
-    lacquer,
-    0.72,
-    28,
-  );
-  // Tinted bubble windscreen with a bright narrow rolled edge.
-  const screen = (u, v) => {
-    const a = (u - 0.5) * 2,
-      w = 0.174 * (1 - 0.12 * v);
-    return [a * w, 0.9 + v * 0.263 + (0.036 - v * 0.076) * (1 - a * a), 0.789 - v * 0.343 - 0.123 * a * a];
-  };
-  surface(20, 8, screen, 0x192637, glass);
-  pipe(
-    Array.from({ length: 11 }, (_, i) => screen(i / 10, 1)),
-    0.005,
-    iron,
-  );
-  for (const u of [0, 1]) {
-    const side = [screen(u, 0.97), screen(u, 0.79), screen(u, 0.46), screen(u, 0.1), screen(u, 0)];
-    pipe(side, 0.013, red, lacquer);
-    for (const v of [0.27, 0.56, 0.8]) oval(...screen(u, v), 0.007, 0.007, 0.007, chrome, metal);
-  }
-  // One wraparound fluted lens, with a gently peaked brow and a recessed
-  // rubber seal. Smooth corners follow the width of the cowl.
-  function headlamp(u, radius, depth) {
-    const bend = (v) => Math.sign(v) * Math.abs(v) ** 0.68;
-    const a = bend(Math.cos(TAU * u)) * radius,
-      b = bend(Math.sin(TAU * u)) * radius;
-    return [
-      0.141 * a * (1 + 0.079 * b),
-      0.816 + 0.063 * b - 0.007 * a * a,
-      0.902 - 0.031 * a * a - 0.009 * b * b - 0.009 * b + depth,
-    ];
-  }
-  surface(40, 6, (u, v) => headlamp(u, 0.001 + v, 0), 0xd4ccc0, paint.reflector);
-  surface(40, 2, (u, v) => headlamp(u, 0.973 + 0.058 * v, -0.002 * v), caseAlloy, metal);
-  surface(40, 5, (u, v) => headlamp(u, 1.02 + 0.19 * v, -0.001 - 0.064 * v * v), 0x22181b, rubber);
-  for (let i = -6; i <= 6; i++) {
-    const x = i * 0.018,
-      a = x / 0.141;
-    pipe(
-      [
-        [x, 0.771, 0.895 - 0.031 * a * a],
-        [x, 0.815, 0.902 - 0.031 * a * a],
-        [x, 0.861, 0.886 - 0.031 * a * a],
-      ],
-      0.001,
-      0x7e756d,
-      metal,
-      5,
-    );
-  }
-  oval(0, 0.714, 0.855, 0.089, 0.021, 0.018, black, rubber);
-  for (const s of [-1, 1])
-    oval(s * 0.244, 0.78, 0.704, 0.018, 0.028, 0.055, 0xff7514, paint.tailLens, [0, -0.23 * s, 0.11]);
 }
 
 export function bikes(m, wallOffset = 0) {
-  m.group([-1.035 - wallOffset, 0.0002, 0.823], [0, 2.84, -0.105], () => inlineFour(m));
-  m.group([-0.165, 0.0004, -1.82], [0, -0.295, -0.137], () => sportTourer(m));
+  const { at, rotation } = gsParked(wallOffset);
+  m.group(at, rotation, () => inlineFour(m));
+  m.part("st4", () => onStand(m, () => sportTourer(m)));
 }

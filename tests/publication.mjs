@@ -25,6 +25,26 @@ test("Pages publishes the canonical domain, share image and sitemap", () => {
   assert.ok(text("sitemap.xml").includes("<loc>" + origin + "</loc>"));
 });
 
+test("the downloadable vCard contains only the public professional contact details", () => {
+  const file = html.match(/id="save-contact" href="([^"]+)"/)[1];
+  const address = html.match(/href="mailto:([^"]+)"/)[1];
+  assert.ok(file.endsWith(".vcf"));
+  assert.equal(
+    text(file),
+    [
+      "BEGIN:VCARD",
+      "VERSION:3.0",
+      "N:Bruder;James;;;",
+      "FN:James Bruder",
+      "TITLE:Software Engineer",
+      "EMAIL;TYPE=INTERNET:" + address,
+      "URL:" + origin,
+      "END:VCARD",
+      "",
+    ].join("\r\n"),
+  );
+});
+
 test("the home screen launches the portfolio with both icon sizes", () => {
   const file = html.match(/rel="manifest" href="([^"]+)"/)[1];
   asset(file);

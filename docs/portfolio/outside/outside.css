@@ -68,6 +68,57 @@ body[data-page="driveway"] main #driveway:not(#home) {
   background: #ed6220;
   border-color: #ed6220;
 }
+#cabin-light svg {
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  fill: none;
+  width: 21px;
+  height: 21px;
+  color: inherit;
+}
+#cabin-light[aria-pressed="true"] svg {
+  fill: #ffb452;
+}
+#driveway[data-stop="galley"] .yard-actions {
+  gap: 5px clamp(7px, 1.36vw, 17px);
+}
+#driveway[data-stop="galley"] #cabin-light {
+  width: 44px;
+  padding: 0;
+  justify-content: center;
+}
+#driveway[data-stop="galley"] #cabin-light span {
+  display: none;
+}
+#driveway[data-stop="galley"] #repair button {
+  padding: 0 clamp(6px, 1.9vw, 10px);
+}
+#repair:not([hidden]) {
+  display: flex;
+  border-radius: 999px;
+  border: 1px solid #ffe9d052;
+  background: #171826cc;
+}
+#repair button {
+  background: transparent;
+  color: #fff3e1;
+  padding: 0 clamp(9px, 0.86vw, 14px);
+}
+#repair button:hover {
+  background: #ffffff24;
+}
+#repair button[aria-pressed="true"] {
+  background: #fff6ec;
+  color: #201610;
+}
+#driveway .still-note,
+body:is(.static, .yard-error) #driveway .live-note {
+  display: none;
+}
+body:is(.static, .yard-error) #driveway .still-note {
+  display: inline;
+}
 .yard-actions a {
   min-height: 44px;
   font-weight: 620;
@@ -81,16 +132,23 @@ body[data-page="driveway"] #garage + .shade {
     linear-gradient(180deg, #0608127d, transparent 18%, transparent 69%, #04051160),
     radial-gradient(ellipse 61% 90% at -3% 98%, #070918 14%, #070816e9 51%, transparent 86%);
 }
-body[data-page="driveway"]:not(.outdoors) .stage,
+body[data-page="driveway"]:is(:not(.outdoors), .arriving) .stage,
 body[data-page="driveway"].yard-error .stage {
-  background: #0b0d15 url("./evening.webp") center / cover no-repeat;
+  background: #0b0d15 var(--outside, url("./evening.webp")) 67% 43% / cover no-repeat;
+}
+@media (max-aspect-ratio: 1/1) {
+  body[data-page="driveway"]:is(:not(.outdoors), .arriving, .yard-error) .stage {
+    background-image: var(--outside-tall, url("./evening-tall.webp"));
+    background-position: center 36%;
+  }
 }
 body[data-page="driveway"]:not(.outdoors) #garage,
 body.yard-error[data-page="driveway"] #garage {
   visibility: hidden;
 }
-body:not(.outdoors) .yard-actions button,
-body.yard-error .yard-actions button {
+body:not(.outdoors) .yard-actions > button,
+body.yard-error .yard-actions > button,
+body:is(.static, .yard-error) #driveway[data-stop="300zx"] #next-stop {
   display: none;
 }
 #yard-pins {
@@ -167,9 +225,9 @@ body.dragging[data-page="driveway"] #garage {
     padding: 0 12px;
   }
 }
-@media (min-aspect-ratio: 1/1) and (max-width: 1120px) {
+@media (orientation: landscape) and (max-width: 1120px) {
   body[data-page="driveway"] main #driveway:not(#home) {
-    width: 38vw;
+    width: max(38vw, 269px);
     bottom: 4vh;
     left: max(3vw, env(safe-area-inset-left));
   }
@@ -185,6 +243,15 @@ body.dragging[data-page="driveway"] #garage {
   }
 }
 @media (orientation: landscape) and (max-height: 500px) {
+  body[data-page="driveway"] main #driveway[data-stop="galley"]:not(#home) {
+    width: max(36vw, 290px);
+  }
+  #driveway[data-stop="galley"] .yard-actions {
+    column-gap: 7px;
+  }
+  #driveway[data-stop="galley"] #repair button {
+    padding: 0 6px;
+  }
   body[data-page="driveway"] main #driveway:not(#home) {
     bottom: max(1.6vh, env(safe-area-inset-bottom));
     width: max(36vw, 258px);
@@ -212,11 +279,16 @@ body.dragging[data-page="driveway"] #garage {
     gap: 6px;
   }
 }
-@media (min-aspect-ratio: 1/1) {
+@media (orientation: landscape) {
   body[data-page="driveway"] #garage + .shade {
     background:
       linear-gradient(#06091275, transparent 24%, transparent 71%, #05091473),
       radial-gradient(ellipse 59% 87% at -3% 99%, #070816fa 24%, #070816e0 57%, transparent 91%);
+  }
+  body.outdoors[data-page="driveway"]:has(#driveway[data-stop="driveway"]) #garage + .shade {
+    background:
+      linear-gradient(#06091275, transparent 24%, transparent 71%, #05091473),
+      radial-gradient(ellipse 59% 44% at -3% 100%, #070816fa 30%, #070816ce 58%, transparent 96%);
   }
   #driveway {
     text-shadow: 0 2px 12px #04050a99;
@@ -275,7 +347,7 @@ body.dragging[data-page="driveway"] #garage {
     font-size: clamp(19px, 4.55vw, 27px);
   }
 }
-/* The two anchors carry the same labels as these fallback links. */
+/* The markers carry the same labels as these fallback links. */
 .outdoors:not(.yard-error) #driveway[data-stop="driveway"] .yard-actions {
   display: none;
 }

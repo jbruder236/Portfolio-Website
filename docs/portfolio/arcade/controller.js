@@ -30,16 +30,32 @@ export function sampleController(device, previous, state, swap) {
     else if (down || pressed(14) || turn < 0) action = "prev";
     else if (up || pressed(15) || turn > 0) action = "next";
     else if (pressed(3)) action = "assist";
+    else if (pressed(10)) action = "inspect";
+  } else if (state === "inspect") {
+    if (primary || view) action = "closeInspect";
+    else if (pressed(4) || pressed(14)) action = "priorModel";
+    else if (pressed(5) || pressed(15)) action = "laterModel";
+    else if (pressed(12)) action = "enlarge";
+    else if (pressed(13)) action = "reduce";
+    else if (pressed(10)) action = "fit";
   } else if (state === "drive") {
     if (primary) action = "pause";
+    else if (pressed(10)) action = "recover";
     else if (view) action = "camera";
     else if (down) action = "down";
     else if (up) action = "up";
     else if (pressed(3)) action = "assist";
+  } else if (state === "replay") {
+    if (primary) action = "transport";
+    else if (view) action = "backToRace";
+    else if (pressed(3)) action = "camera";
+    else if (down || pressed(14)) action = "earlier";
+    else if (up || pressed(15)) action = "later";
   } else if (state === "help" && (primary || view)) action = "closeHelp";
   else if (state === "pause" || state === "finish") {
     if (primary) action = state === "finish" ? "restart" : "resume";
     else if (view) action = "select";
+    else if (pressed(3)) action = "review";
   }
   return { profile, input, action, mask, edge, index: device.index };
 }

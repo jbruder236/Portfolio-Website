@@ -1,6 +1,7 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { applyOcclusion } from "./occlusion.js";
-import { makeCabinet, placement } from "./cabinet.js";
+import { gripWheel, makeCabinet } from "./cabinet.js";
+import { placement } from "./upright.js";
 
 const { clamp, lerp } = T.MathUtils;
 const $ = (q) => document.querySelector(q);
@@ -21,22 +22,22 @@ const views = {
 };
 const copy = {
   controls:
-    "Use ← and → to steer and Q or E to shift. Select the shifter for a closer look, or click the wheel again to drive.",
+    "I mapped the wheel to the left stick and corrected its center in code. Drag the rim or press ← and →. Click to drive.",
   shifter:
-    "The lever returns to center after each shift. Hold Q to shift down or E to shift up, then let go to see it spring back.",
+    "The lever closes one switch in each direction. Pull it up or down, or hold Q or E. Let go to see it spring back.",
   computer:
-    "A compact PC fits behind the coin door. The video cable runs up to the new display and USB carries inputs from the Arduino.",
+    "A compact PC sits behind the coin door. One cable carries video up to the display. The Arduino sends control inputs over USB.",
   board:
-    "The small board on the right reads the controls. The PC sees an XInput controller, so each game can use the wheel and pedals.",
+    "The small board reads three analog signals and four switches. My Arduino sketch maps them to a controller the PC already understands.",
   pedals:
-    "I kept the original metal pedals. Hold ↑ for the throttle or ↓ for the brake to see each pedal move independently.",
-  rear: "The open service bay shows the conversion. Select the white PC on the left or the controller and wiring on the right for a closer look.",
+    "I mapped each pedal to a separate trigger. Press the metal pads here or hold ↑ for throttle and ↓ for brake.",
+  rear: "I fitted the PC and controller on one service shelf. Select the white case on the left or trace the wiring into the board on the right.",
   front:
-    "This upright was built for standing starts. The coin door and race number are still here, but you can play a lap without a pocketful of change.",
+    "I kept the coin door and race number on the front. The door now opens onto the space I used for the PC.",
   display:
     "I fitted a widescreen HD display behind the old bezel. Select the screen to take one of my seven vehicles out on track.",
   marquee:
-    "The lightbox still carries the 1995 championship artwork. Color from the marquee spills onto the top of the cabinet as it cycles.",
+    "The marquee is a lightbox. Watch the color at its edges spill onto the cabinet as the backlight cycles.",
   art: "The two sides tell different stories. Look for the Celica on the red and green side, then spin around to find the Lancia on the blue side.",
 };
 const parentTab = {
@@ -64,7 +65,7 @@ const labels = {
   start: "Play Garage Seven",
 };
 
-export function inspectCabinet({ canvas, active, reset, reduced, compact, play }) {
+export function inspectCabinet({ canvas, active, reset, reduced, compact, play, mechanical }) {
   let cabinet,
     provider,
     animation,
@@ -82,21 +83,38 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play }
   let moved = false,
     shading = false;
   const inputs = new Set();
+  const heldParts = new Map();
+  const touchCopy = {
+    controls:
+      "I mapped the wheel to the left stick and corrected its center in code. Drag the rim to turn, tap the shifter to inspect it or tap the wheel to drive.",
+    pedals:
+      "Each pedal has its own sensor. The PC reads them as separate triggers, so you can press the throttle and brake together. Try holding both pads.",
+    shifter:
+      "The lever closes a different switch in each direction. Drag the knob up or down and let go to see it spring back.",
+  };
+  function dropGrip(id) {
+    if (heldParts.delete(id)) linkage();
+  }
   function linkage() {
     if (!cabinet) return;
     const held = (...codes) => Number(codes.some((code) => inputs.has(code)));
+    const grips = [...heldParts.values()];
+    const turn = grips.find((g) => g.part === "Wheel")?.input;
+    const shift = grips.find((g) => g.part === "Shifter")?.input;
+    const pressed = (name) => Number(grips.some((g) => g.part === name));
     cabinet.operate(
-      held("ArrowRight", "KeyD") - held("ArrowLeft", "KeyA"),
-      held("KeyE") - held("KeyQ"),
-      held("ArrowUp", "KeyW"),
-      held("ArrowDown", "KeyS"),
+      turn ?? held("ArrowRight", "KeyD") - held("ArrowLeft", "KeyA"),
+      shift ?? held("KeyE") - held("KeyQ"),
+      pressed("Throttle") || held("ArrowUp", "KeyW"),
+      pressed("Brake") || held("ArrowDown", "KeyS"),
     );
     if (provider.software) reset();
     else provider.refresh();
   }
   function release() {
-    if (!inputs.size) return;
+    if (!inputs.size && !heldParts.size) return;
     inputs.clear();
+    heldParts.clear();
     linkage();
   }
   window.addEventListener("blur", release);
@@ -105,6 +123,7 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play }
     (e) => {
       if (
         !active() ||
+        document.querySelector("dialog[open]") ||
         !["controls", "pedals", "shifter"].includes(part) ||
         e.shiftKey ||
         e.metaKey ||
@@ -138,12 +157,12 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play }
         cabinet?.restore();
       },
       update(inspecting) {
-        cabinet?.update(time, inspecting);
+        if (inspecting) cabinet?.update(time, true);
       },
     };
   }
   function select(name) {
-    const visible = ["arcade", "home", "projects", "about"].includes(name);
+    const visible = name === "arcade";
     if (!cabinet && visible) cabinet = makeCabinet(provider);
     release();
     if (name === "arcade" && !shading) {
@@ -152,6 +171,7 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play }
         console.warn("Cabinet ambient lighting", e),
       );
     }
+    if (cabinet?.root.visible && !visible) cabinet.park();
     if (cabinet) cabinet.root.visible = visible;
     pointers.clear();
     animation = null;
@@ -178,7 +198,7 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play }
     if (id === "art" && Math.sin(view[0]) < 0) target[0] *= -1;
     if (id !== "start") {
       part = id;
-      story.textContent = copy[id];
+      story.textContent = matchMedia("(pointer: coarse)").matches ? (touchCopy[id] ?? copy[id]) : copy[id];
       for (const btn of tabs)
         btn.setAttribute("aria-pressed", String(btn.dataset.part === (parentTab[id] || id)));
     }
@@ -248,7 +268,7 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play }
     reset();
   }
   let lens;
-  function pick(e, camera = lens) {
+  function pick(e, camera = lens, control = false) {
     if (!cabinet?.root.visible || !camera || animation) return;
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
@@ -262,8 +282,21 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play }
     const hit = ray.intersectObject(cabinet.root).find((h) => h.object.userData.part);
     if (!hit) return;
     let id = hit.object.userData.part;
-    if (!active()) return "arcade";
     cabinet.root.worldToLocal(local.copy(hit.point));
+    if (control) {
+      const name = hit.object.parent.name;
+      if (part === "controls" && name === "Wheel") return name;
+      if (part === "shifter" && name === "Shifter") return name;
+      if (
+        part === "pedals" &&
+        id === "pedals" &&
+        local.y < 226 &&
+        local.y > 92 &&
+        Math.abs(local.x - 124) < 110
+      )
+        return local.x > 124 ? "Throttle" : "Brake";
+      return;
+    }
     if (id === "controls") {
       if (local.x > 182) id = "shifter";
       else if (local.x < -248 && local.y < 900) id = "start";
@@ -285,7 +318,21 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play }
     if (!active() || (e.button !== 0 && e.button !== 2) || pointers.size >= 2) return;
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, e);
-    moved = pointers.size > 1;
+    const grabbed = e.button === 0 && !e.shiftKey && pick(e, lens, true);
+    const pedal = grabbed === "Throttle" || grabbed === "Brake";
+    if (pointers.size === 2 && (!pedal || heldParts.size !== 1)) {
+      // A second finger starts a pinch unless it is on the other pedal.
+      release();
+    } else if (grabbed) {
+      const turn =
+        grabbed === "Wheel" ? gripWheel(cabinet.root.getObjectByName("Wheel"), lens, canvas, e) : null;
+      heldParts.set(e.pointerId, { part: grabbed, turn, x: e.clientX, y: e.clientY, input: pedal ? 1 : 0 });
+      if (pedal) {
+        mechanical?.();
+        linkage();
+      }
+    }
+    moved = pointers.size > 1 || pedal;
     tooltip.hidden = true;
   });
   canvas.addEventListener("pointermove", (e) => {
@@ -307,6 +354,19 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play }
     if (!moved && Math.hypot(dx, dy) < 4) return;
     moved = true;
     canvas.style.cursor = "grabbing";
+    const grip = heldParts.get(e.pointerId);
+    if (grip) {
+      const unit = clamp(Math.min(canvas.clientHeight, canvas.clientWidth) * 0.15, 46, 126);
+      if (grip.part === "Wheel") grip.input = grip.turn?.(e) ?? clamp((e.clientX - grip.x) / unit, -1, 1);
+      if (grip.part === "Shifter") {
+        const next = clamp((e.clientY - grip.y) / (unit * 0.55), -1, 1);
+        if (Math.abs(next) > 0.83 && Math.abs(grip.input) <= 0.83) mechanical?.();
+        grip.input = next;
+      }
+      pointers.set(e.pointerId, e);
+      linkage();
+      return;
+    }
     const pinch = pointers.size === 2,
       before = pinch ? distance() : 1;
     pointers.set(e.pointerId, e);
@@ -314,6 +374,7 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play }
     else drag(dx, dy, 1, e.shiftKey || e.buttons === 2);
   });
   canvas.addEventListener("pointerup", (e) => {
+    dropGrip(e.pointerId);
     if (!active() || !pointers.delete(e.pointerId)) return;
     canvas.style.cursor = "";
     if (moved || e.button !== 0) return;
@@ -322,7 +383,13 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play }
     else if (id) show(id === "view" ? "display" : id);
   });
   canvas.addEventListener("pointerleave", () => (tooltip.hidden = true));
-  canvas.addEventListener("lostpointercapture", (e) => pointers.delete(e.pointerId));
+  function cancelGrip(event) {
+    pointers.delete(event.pointerId);
+    dropGrip(event.pointerId);
+    canvas.style.cursor = "";
+  }
+  canvas.addEventListener("pointercancel", cancelGrip);
+  canvas.addEventListener("lostpointercapture", cancelGrip);
   canvas.addEventListener("contextmenu", (e) => {
     if (active()) e.preventDefault();
   });
@@ -378,8 +445,10 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play }
   return {
     setup,
     select,
+    park() {
+      if (cabinet?.root.visible) cabinet.park();
+    },
     update,
-    pick,
     show,
     get software() {
       return provider?.software;

@@ -45,6 +45,7 @@ export function courseMap(map) {
     ctx.clearRect(0, 0, map.width, map.height);
     ctx.drawImage(track, 0, 0);
     for (const rival of [...session.rivals, session.player]) {
+      if (rival.retired) continue;
       const [x, y] = project(current.road(rival.s, rival.offset));
       const main = rival === session.player;
       ctx.beginPath();

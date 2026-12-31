@@ -1,7 +1,9 @@
 import * as T from "./vendor/three.module.min.js";
 import { buildWorkshop, route, wallOffset } from "./workshop.js";
 import { bakedRoom } from "./lighting.js";
+import { windscreen } from "./tourer.js";
 import { details } from "./details.js";
+import { releaseScene } from "./resources.js";
 
 const clamp = T.MathUtils.clamp;
 // Keep the depth of the actual scene, so cabinet edges and bike parts
@@ -12,6 +14,12 @@ function relight(target, strip, levels, depth, stereo) {
     uniforms: {
       strip,
       levels,
+      spectrum: { value: new Float32Array(18) },
+      columns: { value: new Float32Array(72) },
+      fine: { value: false },
+      listening: { value: false },
+      solo: { value: -1 },
+      probe: { value: -1 },
       stereo: { value: stereo },
       inspect: { value: false },
       base: { value: base },
@@ -28,8 +36,11 @@ function relight(target, strip, levels, depth, stereo) {
       }`,
     fragmentShader: `
       uniform sampler2D strip, base, overhead, bench, sill, depthMap;
-      uniform float levels[6];
-      uniform bool stereo, inspect;
+      uniform float levels[6], columns[72];
+      uniform bool fine;
+      uniform vec3 spectrum[6];
+      uniform int solo, probe;
+      uniform bool stereo, inspect, listening;
       varying vec2 at;
       vec3 reflectLight(vec4 sampleAt) {
         // A surface near the tape resolves a narrower swath of colors. At
@@ -44,34 +55,91 @@ function relight(target, strip, levels, depth, stereo) {
         vec4 cached=texture2D(base,at);
         vec4 a=texture2D(overhead,at), b=texture2D(bench,at);
         vec3 glow=reflectLight(a)+reflectLight(b)+reflectLight(texture2D(sill,at));
-        vec3 color=cached.rgb+glow/(1.+.47*glow);
-        if(cached.a<(stereo ? .65 : .38)) {
-          vec2 uv=vec2(a.a,b.a);
-          uv.y=(uv.y-(cached.a<.38?.583:.111))/(cached.a<.38?.309:.634);
-          uv.x=(uv.x-.086)*7.24;
-          if(uv.x>=0. && uv.x<6. && uv.y>=0. && uv.y<1.) {
-            float value=levels[int(uv.x)];
-            float strength=step(fract(uv.x),.798)*step(uv.y,value)*(.61+.39*step(.212,fract(uv.y*15.)));
-            vec3 phosphor=mix(vec3(.34,.98,.87),vec3(1.,.509,.163),smoothstep(.621,.739,uv.y));
-            color+=phosphor*strength;
-          }
-        }
         float vignette=1.-.235*smoothstep(.23,.771,length(at-.5));
-        vec3 contrast=mix(color,smoothstep(.0,1.,color),.224);
-        gl_FragColor=vec4(contrast*1.11*vignette,1.);
-        gl_FragDepth=depth;
         if (inspect) {
-          // A shallow focus on a large exhibit. Suppress nearby obstructions
-          // when the virtual camera passes behind a wall or through furniture.
+          // The exhibit sits in sharp focus. Defocus the room and ignore
+          // obstructions when the camera moves through furniture.
           vec3 soft = vec3(0.);
           for(int i=0;i<12;i++){
             float angle=float(i)*2.4;
             vec2 offset=vec2(cos(angle),sin(angle))*sqrt(float(i)+.5)*.00136;
             soft+=texture2D(base,at+offset).rgb;
           }
-          gl_FragColor.rgb=(soft/12.+.34*glow)*.42*vignette+vec3(.027,.028,.049);
+          gl_FragColor=vec4((soft/12.+.34*glow)*.42*vignette+vec3(.027,.028,.049),1.);
           gl_FragDepth=1.;
+          return;
         }
+        // Let the strip take over from the task lights in the listening
+        // view. Retain the depth, surface detail and emissive screens.
+        vec3 roomTone=cached.rgb;
+        if(listening){
+          float lit=smoothstep(.57,1.,max(cached.r,max(cached.g,cached.b)));
+          roomTone*=mix(vec3(.47,.48,.60),vec3(.91),lit);
+          glow*=1.32;
+        }
+        vec3 color=roomTone+glow/(1.+.47*glow);
+        // Roll off reflected highlights before the display transform.
+        // Use one gain across RGB so a saturated solo keeps its hue even
+        // on a pale wall. Screens and the tape itself stay emissive.
+        float peak=max(color.r,max(color.g,color.b));
+        float over=max(peak-.613,0.);
+        float reflected=smoothstep(0.,.12,max(glow.r,max(glow.g,glow.b)));
+        color*=1.-reflected*(over-over/(1.+2.38*over))/max(.001,peak);
+        if(cached.a<(stereo ? .65 : .38)) {
+          vec2 uv=vec2(a.a,b.a);
+          if (cached.a<.38 && uv.y>.478 && uv.y<.501 && uv.x>.049 && uv.x<.951) {
+            float cell=(uv.x-.049)/.902*100.;
+            vec3 light=texelFetch(strip,ivec2(clamp(int(cell),0,99),0),0).rgb;
+            color+=light*(.53+.47*step(.18,fract(cell)));
+          }
+          uv.y=(uv.y-(cached.a<.38?.583:.111))/(cached.a<.38?.309:.634);
+          uv.x=(uv.x-.086)*7.24;
+          if(uv.x>=0. && uv.x<6. && uv.y>=0. && uv.y<1.) {
+            float value=levels[int(uv.x)];
+            float strength=step(fract(uv.x),.798)*step(uv.y,value)*(.61+.39*step(.212,fract(uv.y*15.)));
+            if(fine && cached.a<.38) {
+              float column=fract(uv.x)*12.68;
+              // Each column shares the tint of its solo key.
+              value=columns[int(uv.x)*12+min(11,int(column))];
+              float top=1.-smoothstep(-.008,.008,uv.y-value);
+              strength=step(column,12.)*top*step(.001,value)*(.45+.55*step(.147,fract(column)));
+              strength*=.66+.34*smoothstep(.11,.9,uv.y);
+              strength+=.32*step(column,12.)*step(.014,value)*step(abs(uv.y-value),.007);
+            }
+            vec3 phosphor=spectrum[int(uv.x)];
+            if (solo>=0 && int(uv.x)!=solo) strength*=.21;
+            phosphor=mix(phosphor,vec3(1.),.065+.18*smoothstep(.71,.94,uv.y));
+            color+=phosphor*strength;
+          }
+        }
+        if(cached.a>.68 && cached.a<.825) {
+          vec2 cell=clamp(vec2(a.a,1.-b.a),0.,.9999)*10.;
+          ivec2 pos=ivec2(cell);
+          vec3 ink=texelFetch(strip,ivec2(pos.y*10+pos.x,0),0).rgb;
+          vec2 corner=abs(fract(cell)-.5);
+          float radius=length(corner);
+          float edge=max(corner.x,corner.y);
+          float rim=1.-smoothstep(.33,.37,edge);
+          float face=1.-smoothstep(.205,.255,radius);
+          float foot=1.-smoothstep(.35,.39,edge);
+          float detailed=1.-smoothstep(.22,1.6,length(fwidth(cell)));
+          vec3 baseColor=vec3(.084,.096,.117)*(.723+.21*foot);
+          vec3 diffuser=vec3(.444,.467,.461)*rim*(1.-face*.34);
+          vec3 lit=diffuser+baseColor+ink*(.24+1.36*face+.96*exp(-radius*radius*8.7));
+          color=mix(vec3(.195)+ink,lit,detailed);
+          if(probe >= 0) {
+            if(pos.y*10+pos.x == probe) {
+              // A black keyline leaves the white locator clear on every hue.
+              color=mix(color,vec3(.012),smoothstep(.19,.26,edge));
+              color=mix(color,vec3(1.),smoothstep(.314,.365,edge));
+            } else {
+              color *= .68;
+            }
+          }
+        }
+        vec3 contrast=mix(color,smoothstep(.0,1.,color),.224);
+        gl_FragColor=vec4(contrast*1.11*vignette,1.);
+        gl_FragDepth=depth;
       }`,
   });
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), material);
@@ -187,10 +255,10 @@ export function fillStrip(data, colors, master = 0) {
 export const views = {
   aisle: {
     focus: [0, 1.115, -0.5],
-    radius: 4.363,
+    radius: 4.03,
     yaw: -0.018,
     pitch: 0.1,
-    arc: 0.355,
+    arc: 0.315,
     low: -0.144,
     high: 0.19,
     width: 1.047,
@@ -388,14 +456,20 @@ export function createGarage(canvas, context, repaint, options = {}) {
   });
   const strip = { value: null };
   updateStrip(strip, []);
-  const room = bakedRoom(renderer, model(), atlas(), software ? model(true) : null);
   const levels = { value: new Float32Array(6) };
-  const backdrop = relight(cache, strip, levels, room.depth, stereo);
+  const backdrop = relight(cache, strip, levels, null, stereo);
   scene.add(backdrop);
   const leds = lightStrip(scene, strip);
+  const screen = windscreen(true);
+  scene.add(screen);
+  // Send shader work to the driver before constructing the workshop.
+  renderer.compile(scene, camera);
+  const room = bakedRoom(renderer, model, atlas, software, options.upright, camera);
+  backdrop.material.uniforms.depthMap.value = room.depth;
   // Portfolio exhibits use the same camera, depth and WebGL context. Studio
   // supplies no exhibit and keeps its existing room and frame budget.
-  let revision = 0;
+  let revision = 0,
+    shield;
   const exhibit = options.exhibit?.({
     scene,
     renderer,
@@ -427,6 +501,23 @@ export function createGarage(canvas, context, repaint, options = {}) {
     );
   };
   return {
+    // An exhibit attached to an existing surface shares the room depth
+    // test. Updating its artwork need not rebake the room's lighting.
+    mountOverlay(layer) {
+      scene.add(layer);
+      return () => {
+        revision++;
+        repaint();
+      };
+    },
+    refreshSurface() {
+      pass = 0;
+    },
+    mount(parts, glass) {
+      shield = glass;
+      scene.add(shield);
+      return room.mount(parts);
+    },
     park() {
       // Free the screen-sized targets while a second scene uses this GPU.
       clearTimeout(settle);
@@ -439,7 +530,7 @@ export function createGarage(canvas, context, repaint, options = {}) {
       // context loss, before a later resize can call them on the new context.
       pending.length = 0;
       cache.dispose();
-      strip.value.dispose();
+      releaseScene(scene);
       room.release();
     },
     restore() {
@@ -448,7 +539,7 @@ export function createGarage(canvas, context, repaint, options = {}) {
       room.restore();
       exhibit?.restore();
     },
-    draw(colors, bands, master = 0) {
+    draw(colors, bands, master = 0, ink = null, solo = -1, columns = null, listening = false, probe = -1) {
       const w = canvas.clientWidth,
         h = canvas.clientHeight;
       if (!w || !h) return;
@@ -456,7 +547,8 @@ export function createGarage(canvas, context, repaint, options = {}) {
       const motionLimit = document.fullscreenElement ? 665000 : 448000;
       const inspect = !!exhibit?.inspecting();
       backdrop.material.uniforms.inspect.value = inspect;
-      leds.visible = !inspect;
+      leds.visible = screen.visible = !inspect;
+      if (shield) shield.visible = !inspect;
       const budget = inspect
         ? moving
           ? software
@@ -483,29 +575,61 @@ export function createGarage(canvas, context, repaint, options = {}) {
         renderer.setSize(width, height, false);
         pass = 0;
       }
-      if (cache.width !== width || cache.height !== height) {
-        cache.setSize(width, height);
+      // Only the soft background goes through these seven attachments.
+      // Draw the cabinet itself at the full canvas resolution.
+      const limit = inspect ? (moving ? 291000 : 610000) : Infinity;
+      const ratio = Math.min(1, Math.sqrt(limit / (width * height)));
+      const columnsInCache = Math.max(1, Math.round(width * ratio));
+      const rowsInCache = Math.max(1, Math.round(height * ratio));
+      if (cache.width !== columnsInCache || cache.height !== rowsInCache) {
+        cache.setSize(columnsInCache, rowsInCache);
         pass = 0;
       }
       const key =
-        width + "x" + height + "/" + master + colors.join("") + (bands || []).join(",") + "/" + revision;
+        width +
+        "x" +
+        height +
+        "/" +
+        master +
+        colors.join("") +
+        (bands || []).join(",") +
+        "/" +
+        revision +
+        "/" +
+        solo +
+        (ink?.join("") ?? "") +
+        "/" +
+        listening +
+        "/" +
+        probe;
       const count = moving || software ? 1 : samples.length;
-      if (pass >= count && key === signature) return;
+      if (pass >= count && key === signature && !columns && !backdrop.material.uniforms.fine.value) return;
       if (pass < count) {
         position(w / h);
         // One sample per frame. Camera input immediately replaces any
         // in-progress refinement. Always read the newest LED commands.
         const [x, y] = samples[count === 1 ? samples.length - 1 : pass];
-        camera.projectionMatrix.elements[8] += (2 * x) / width;
-        camera.projectionMatrix.elements[9] += (2 * y) / height;
+        camera.projectionMatrix.elements[8] += (2 * x) / cache.width;
+        camera.projectionMatrix.elements[9] += (2 * y) / cache.height;
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-        room.bake(camera, cache, moving, pass);
+        room.bake(camera, cache, moving, pass, inspect);
         if (++pass < count) repaint();
       }
       signature = key;
       updateStrip(strip, colors, master);
-      for (let i = 0; i < 6; i++)
+      const uniforms = backdrop.material.uniforms;
+      uniforms.solo.value = solo;
+      uniforms.probe.value = probe;
+      uniforms.listening.value = listening;
+      uniforms.fine.value = !!columns;
+      if (columns) uniforms.columns.value.set(columns);
+      for (let i = 0; i < 6; i++) {
         levels.value[i] = Number.isFinite(bands?.[i]) ? Math.sqrt(clamp(bands[i], 0, 1)) : 0;
+        const rgb = ink ? parseInt(ink[i].slice(1), 16) : 0x57efcf;
+        uniforms.spectrum.value[3 * i] = (rgb >> 16) / 255;
+        uniforms.spectrum.value[3 * i + 1] = ((rgb >> 8) & 255) / 255;
+        uniforms.spectrum.value[3 * i + 2] = (rgb & 255) / 255;
+      }
       exhibit?.update(inspect);
       renderer.render(scene, camera);
       const fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0);

@@ -1,7 +1,12 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { seed, drawing, turn, group, mesh, box, rod, hose, plane, batch, half } from "./parts.js";
-import { HALF_ROAD, RAIL } from "./circuit.js";
-import { landscape, noise } from "./scenery.js";
+import { visibleRuns } from "../../web/visible.js";
+import { sunlight } from "./sunlight.js";
+import { ribbonSteps, crest, deck, runoff as shoulder } from "./tyres.js";
+import { pavement, deposits, kerbs, runoff } from "./paving.js";
+import { HALF_ROAD, RAIL, capeDeck, bridgeDeck } from "./circuit.js";
+import { landscape } from "./scenery.js";
+import { pitLane } from "./paddock.js";
 
 const mat = (color) => new T.MeshLambertMaterial({ color });
 const color = (c) => new T.Color(c);
@@ -13,136 +18,102 @@ const circuits = {
   ridge: {
     accent: 0x1262aa,
     stripe: 0x2f8fde,
-    sand: 0xc7aa79,
-    shoulder: 0x5b8c72,
-    fog: 0xefe3c8,
-    sun: 0xffeed5,
-    sky: 0xe4f2ff,
+    fog: 0xe2ccae,
+    sun: 0xffe0b4,
+    sky: 0xd0dfff,
     title: "MONTEREY RIDGE",
     sign: "MONTEREY",
     tagline: "C A L I F O R N I A",
-    gates: [
-      [1260, "GOLDEN VALLEY"],
-      [2346, "CORKSCREW"],
+    corners: [
+      [405, 150],
+      [744, 100],
+      [963, 100],
+      [1420, 150],
+      [1922, 150],
+      [2408, 150],
+      [2680, 100],
+      [2960, 100],
+      [3213, 150],
     ],
-    corners: [447, 736, 948, 1414, 1910, 2400, 2662, 2945, 3206],
   },
   hills: {
     accent: 0xb21145,
     stripe: 0xec2650,
-    sand: 0x73934b,
-    shoulder: 0x467859,
-    fog: 0xf3c1ac,
-    sun: 0xffcd89,
-    sky: 0xffe5ef,
+    fog: 0xd8bfd2,
+    sun: 0xffcb98,
+    sky: 0xe8deff,
     title: "ORCHARD HILLS",
     sign: "ORCHARD",
     tagline: "L A K E S I D E   P A R K",
-    gates: [
-      [1212, "RIDGELINE"],
-      [3220, "LAKE RUN"],
+    corners: [
+      [542, 150],
+      [849, 100],
+      [1006, 50],
+      [1219, 100],
+      [1473, 50],
+      [1605, 50],
+      [2004, 150],
+      [2531, 100],
+      [2908, 50],
+      [3604, 150],
+      [3851, 50],
     ],
-    corners: [530, 814, 975, 1280, 1470, 2010, 2600, 2880, 3667, 3790],
   },
   cape: {
     accent: 0xc83020,
     stripe: 0xd93620,
-    sand: 0xa49c62,
-    shoulder: 0x867a6c,
-    fog: 0xdec2bf,
-    sun: 0xffdca3,
-    sky: 0xfff4fd,
+    fog: 0xb7cfe3,
+    sun: 0xffe1ba,
+    sky: 0xd1e6ff,
     title: "CAPE MERIDIAN",
     sign: "MERIDIAN",
     tagline: "C O A S T   C I R C U I T",
-    gates: [
-      [948, "GARAGE SEVEN"],
-      [1762, "CAPE MERIDIAN"],
+    corners: [
+      [335, 150],
+      [535, 100],
+      [722, 50],
+      [1102, 50],
+      [1209, 50],
+      [1370, 50],
+      [1511, 50],
+      [1701, 50],
+      [2114.6, 150],
+      [2208, 50],
+      [2287, 50],
+      [2435, 50],
     ],
-    corners: [295, 529, 748, 915, 1140, 1342, 1504, 1727, 1945, 2126, 2278, 2439],
   },
 };
 
-function asphalt() {
-  const rnd = seed(816701);
-  const coarse = noise(16, rnd),
-    tar = noise(64, rnd);
-  const map = drawing(1024, 1024, (c, w, h) => {
-    const img = c.createImageData(w, h);
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        const u = x / w,
-          v = y / h;
-        const i = 4 * (y * w + x);
-        const stripe = tar(u * 192, v * 4);
-        const rubber = 1 - smoothstep(Math.abs(Math.abs(u - 0.5) - 0.067), 0.008, 0.09);
-        const grain = (rnd() - 0.5) * 46 + (rnd() - 0.5) * 21;
-        const value =
-          88 +
-          grain +
-          22 * (coarse(u * 8, v * 16) - 0.5) +
-          14 * (tar(u * 64, v * 64) - 0.5) +
-          10 * (stripe - 0.5) -
-          rubber * (13 + stripe * 7);
-        img.data.set([value * 0.965, value, value * 1.07, 255], i);
-      }
-    c.putImageData(img, 0, 0);
-    for (let i = 0; i < 42; i++) {
-      c.strokeStyle = "#17162148";
-      c.lineWidth = 0.3 + rnd() * 1.4;
-      c.beginPath();
-      let x = rnd() * w,
-        y = rnd() * h;
-      c.moveTo(x, y);
-      for (let j = 0; j < 18; j++) {
-        x += rnd() * 19 - 8;
-        y += rnd() * 9;
-        c.lineTo(x, y);
-      }
-      c.stroke();
-    }
-    for (let i = 0; i < 4100; i++) {
-      c.fillStyle = i % 3 ? "#eee3ca55" : "#1a132366";
-      c.fillRect(rnd() * w, rnd() * h, 1.12, 2.1);
-    }
-  });
-  map.wrapS = map.wrapT = T.RepeatWrapping;
-  return map;
-}
-
-function terrainTexture(tone) {
-  const rnd = seed(1944);
-  const map = drawing(256, 256, (c, w, h) => {
-    c.fillStyle = "#" + tone.toString(16);
-    c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 30000; i++) {
-      c.fillStyle = i % 3 ? "#34261349" : "#fff2ad75";
-      c.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 1 + rnd() * 5);
-    }
-  });
-  map.wrapS = map.wrapT = T.RepeatWrapping;
-  return map;
-}
-
 // Sweep one or more arbitrary sections along the centreline. Duplicating
 // stations at material breaks keeps the rumble strips crisp at speed.
-function sweep({ length, road }, parent, material, profiles, options = {}) {
+export function sweep({ length, road }, parent, material, profiles, options = {}) {
   const { start = 0, end = length, spacing = 2, pattern, repeat = 16 } = options;
   const vertices = [],
     indices = [],
     uv = [],
     colors = [];
-  const n = Math.ceil((end - start) / spacing);
+  const n = options.stations ?? Math.ceil((end - start) / spacing);
   const rows = Array.from({ length: n + 1 }, (_, i) => road(start + (i * (end - start)) / n));
   function stamp(i, section) {
     const p = rows[i],
       s = start + (i * (end - start)) / n;
     const root = vertices.length / 3;
-    section.forEach(([d, y, tone = 0xffffff], j) => {
+    section.forEach(([d, y, tone = 0xffffff, u], j) => {
       const c = color(pattern ? pattern(Math.min(n - 1, i), s, tone) : tone);
-      vertices.push(p.x - d * p.dz, p.y + y + p.bank * d, p.z + d * p.dx);
+      const x = p.x - d * p.dz,
+        z = p.z + d * p.dx;
+      let h = p.y + y + p.bank * d;
+      if (options.land) {
+        // Carry the field's UVs and vertex colour onto the embankment.
+        // Let the outer edge follow the ground, even at the bridge landings.
+        const base = options.land.elevation(x, z, c, uv);
+        const t = smoothstep(Math.abs(d), RAIL + 0.5, 15.6);
+        h = T.MathUtils.lerp(h, base - 0.17, t);
+        c.multiplyScalar(0.85 + 0.15 * t);
+      } else uv.push(u ?? j / (section.length - 1), s / repeat);
+      vertices.push(x, h, z);
       colors.push(c.r, c.g, c.b);
-      uv.push(j / (section.length - 1), s / repeat);
     });
     return root;
   }
@@ -166,9 +137,10 @@ function sweep({ length, road }, parent, material, profiles, options = {}) {
   g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   g.setIndex(indices);
   g.computeVertexNormals();
-  // Interleave profiles by distance and repeat the first indices at the
-  // seam, so a moving draw range culls the whole out-of-sight road at once.
-  if (start === 0 && end === length) {
+  // Interleave all profiles by distance and group about 85 metres at a
+  // time. The camera may see far behind the car or across another sector.
+  // A fixed range relative to the driver would drop both of those stretches.
+  if (end - start > 139) {
     const stride = indices.length / n;
     let cursor = 0,
       shift = 0;
@@ -178,20 +150,11 @@ function sweep({ length, road }, parent, material, profiles, options = {}) {
         for (let j = 0; j < width; j++) g.index.array[i * stride + shift + j] = indices[cursor++];
       shift += width;
     }
-    const ordered = g.index.array;
-    const storage = new ordered.constructor(ordered.length + stride * Math.ceil((810 * n) / length));
-    storage.set(ordered);
-    storage.set(ordered.subarray(0, storage.length - ordered.length), ordered.length);
-    g.setIndex(new T.BufferAttribute(storage, 1));
-    g.userData.follow = (s, range) =>
-      g.setDrawRange(
-        Math.floor((((s - 37 + length) % length) / length) * n) * stride,
-        Math.ceil((range / length) * n) * stride,
-      );
+    g.userData.select = visibleRuns(g, (Math.ceil((85 * n) / (end - start)) * stride) / 3);
   }
   material.vertexColors = true;
   material.side = T.DoubleSide;
-  const o = mesh(parent, material, g);
+  const o = mesh(parent, g.userData.select ? [material] : material, g);
   o.receiveShadow = true;
   return o;
 }
@@ -217,67 +180,63 @@ function repeated(parent, geometry, material, poses, shadow = false, surface = f
   parent.add(instances);
 }
 
-function trackSurface(scene, software, circuit, style) {
+function trackSurface(scene, software, circuit, style, receive, land) {
   const { length, road } = circuit;
   const ribbon = (...args) => sweep(circuit, ...args);
   const w = HALF_ROAD;
-  const roadMap = asphalt(),
-    grass = terrainTexture(style.sand);
-  if (software) {
-    roadMap.anisotropy = 2;
-    grass.anisotropy = 1;
-  }
-  ribbon(
+  // Every layer uses the same arc-length stations. In particular the
+  // rumble strip cannot lift away from the asphalt at a sharp crest.
+  const stations = ribbonSteps(length);
+  const asphalt = ribbon(
     scene,
-    new T.MeshPhongMaterial({ map: roadMap, specular: 0x332c2a, shininess: 19 }),
+    receive(pavement(software)),
     [
       [
         [-w, 0],
         [w, 0],
       ],
     ],
-    { spacing: 1.54, repeat: length / Math.round(length / 17.58) },
+    { stations, repeat: length / Math.round(length / 17.58) },
   );
-  const shoulders = [],
-    concrete = [],
-    paint = [],
-    kerb = [],
+  deposits(asphalt.geometry, circuit);
+  const kerb = [],
     rails = [],
     posts = [],
     flashes = [],
     walls = [];
+  const loose = [],
+    paved = [],
+    verge = [];
+  const coast = circuit.id === "cape";
+  const dry = circuit.id === "ridge";
+  const gravel = dry ? 0xd2b086 : coast ? 0xb7ad92 : 0xad9c85;
   for (const sign of [-1, 1]) {
-    const at = (profile) => profile.map(([x, y, c]) => [x * sign, y, c]);
-    shoulders.push(
+    const at = (profile) => profile.map(([x, ...rest]) => [x * sign, ...rest]);
+    // A stone-filled shoulder beyond the kerb and a concrete gutter.
+    // The bridge carries the full width on a suspended slab.
+    loose.push(
+      at(
+        shoulder.map(([d, h], i) => [d, h, [0xcac4b8, 0xb1a99a, gravel, gravel][i], [0, 0.14, 0.163, 1][i]]),
+      ),
+    );
+    verge.push(
       at([
-        [w + 0.684, -0.023],
-        [11, -0.13],
-        [15, -0.36],
-        [23, -1.47],
-        [26, -3.91],
+        [RAIL + 0.5, -0.117],
+        [11.76, -0.181],
+        [13.48, -0.293],
+        [15.6, -0.51],
       ]),
     );
-    concrete.push(
-      at([
-        [w, -0.045],
-        [w + 0.69, -0.045],
-        [w + 1.3, -0.061],
-      ]),
-    );
-    paint.push(
-      at([
-        [w - 0.358, 0.016],
-        [w - 0.176, 0.016],
-      ]),
-    );
-    kerb.push(
-      at([
-        [w, 0],
-        [w + 0.14, 0.047],
-        [w + 0.62, 0.051],
-        [w + 0.71, -0.025],
-      ]),
-    );
+    if (coast)
+      paved.push(
+        at([
+          ...deck.map(([d, h], i) => [d, h, [0xdbd7c9, 0xb6afab, 0xaaa59f][i], [0, 0.14, 1][i]]),
+          [11.78, -0.179, 0x90857d, 1.492],
+          [11.78, -1.42, 0x68677a, 1.903],
+          [0, -1.42, 0x50505f, 5.81],
+        ]),
+      );
+    kerb.push(at(crest));
     for (const h of [0.224, 0.57]) {
       rails.push(
         at([
@@ -309,12 +268,26 @@ function trackSurface(scene, software, circuit, style) {
         });
     }
   }
-  ribbon(scene, new T.MeshLambertMaterial({ map: grass }), shoulders, { repeat: 7 });
-  ribbon(scene, mat(style.shoulder), concrete);
-  ribbon(scene, mat(0xf2eee5), paint);
-  ribbon(scene, mat(0xffffff), kerb, { spacing: 2.84, pattern: (i) => (i % 2 ? 0xf5ebe3 : style.stripe) });
-  ribbon(scene, mat(0xffffff), rails, { spacing: 3.12 });
-  if (circuit.id === "cape")
+  const run = (first, last, spacing) => ({
+    start: (first * length) / stations,
+    end: (last * length) / stations,
+    stations: last - first,
+    repeat: spacing,
+  });
+  const first = Math.round((capeDeck.start * stations) / length);
+  const last = Math.round((capeDeck.end * stations) / length);
+  const field = (spacing) =>
+    coast ? run(last, first + stations, spacing) : run(0, stations, length / Math.round(length / spacing));
+  ribbon(scene, receive(runoff(software)), loose, field(6.63));
+  ribbon(scene, new T.MeshLambertMaterial({ map: land.grass }), verge, { ...field(12.6), land });
+  if (coast) ribbon(scene, receive(runoff(software, true)), paved, run(first, last, 8.15));
+  ribbon(scene, receive(kerbs(software)), kerb, {
+    stations,
+    repeat: (4 * length) / stations,
+    pattern: (i) => (Math.floor(i / 2) % 2 ? 0xf8f4e8 : style.stripe),
+  });
+  ribbon(scene, mat(0xffffff), rails, { stations: stations / 2 });
+  if (coast)
     ribbon(scene, mat(0xffffff), walls, {
       start: 1724,
       end: 2108,
@@ -349,7 +322,7 @@ function trackSurface(scene, software, circuit, style) {
         scale: [0.403, 0.017, 0.402],
         tint: (i + j) % 2 ? 0xfff4e3 : 0x171925,
       });
-  repeated(scene, new T.BoxGeometry(), mat(0xffffff), stripes, false, true);
+  repeated(scene, new T.BoxGeometry(), receive(mat(0xffffff)), stripes, false, true);
 }
 
 function print(text, small, fg = "#f7f6ef", bg = "#1e2231") {
@@ -377,13 +350,16 @@ function print(text, small, fg = "#f7f6ef", bg = "#1e2231") {
   });
 }
 const printed = (map) => new T.MeshBasicMaterial({ map });
+// Leave room for both the light box and the long chase boom at the grid.
+const startClearance = 0.91;
 function gantry(parent, s, materials, title, subtitle, road) {
   const p = road(s);
-  const gate = group(parent, p.x, p.y, p.z);
+  const extra = s < 100 ? startClearance : 0;
+  const gate = group(parent, p.x, p.y + extra, p.z);
   gate.rotation.y = p.yaw + Math.PI;
   const { dark, silver, red, roof } = materials;
   for (const dir of [-1, 1]) {
-    box(gate, dark, dir * 11.45, 3.86, 0, 0.7, 8.11, 0.87);
+    box(gate, dark, dir * 11.45, 3.86 - extra * 0.5, 0, 0.7, 8.11 + extra, 0.87);
     box(gate, red, dir * 11.45, 2.53, 0, 0.747, 4.23, 0.91);
     for (const dz of [-1, 1])
       rod(gate, silver, [dir * 11.45, 4.54, 0.26 * dz], [dir * 8.32, 6.27, 0.26 * dz], 0.135, 8);
@@ -391,7 +367,9 @@ function gantry(parent, s, materials, title, subtitle, road) {
   box(gate, dark, 0, 7.43, 0, 23.94, 2.83, 1.09);
   box(gate, red, 0, 6.044, 0, 24.05, 0.194, 1.11);
   box(gate, silver, 0, 8.897, 0, 24.2, 0.17, 1.23);
-  plane(gate, printed(print(title, subtitle)), 0, 7.473, 0.553, 14.69, 2.444);
+  const emblem = printed(print(title, subtitle));
+  plane(gate, emblem, 0, 7.473, 0.565, 14.69, 2.444);
+  plane(gate, emblem, 0, 7.473, -0.565, 14.69, 2.444).rotation.y = Math.PI;
   for (const dir of [-1, 1]) {
     for (let i = 0; i < 3; i++)
       box(gate, i === 2 ? roof : red, dir * (8.57 + i * 0.746), 7.45, 0.564, 0.6, 2.266, 0.029).rotation.z =
@@ -406,40 +384,14 @@ function gantry(parent, s, materials, title, subtitle, road) {
   }
 }
 function paddock(base, m, rnd, circuit) {
-  const p = circuit.road(circuit.id === "ridge" ? 36 : 87);
+  const station = circuit.id === "ridge" ? 36 : 87;
+  const p = circuit.road(station);
   const pivot = group(base, p.x, p.y, p.z);
   pivot.rotation.set(Math.atan(p.slope), p.yaw + Math.PI, 0, "YXZ");
-  const parent = group(pivot, 0, -9, -63);
-  const { dark, roof, silver, red, glass } = m;
-  // Pit lane and glazed race control on the start straight.
-  const row = group(parent, 22.4, 9, 63);
-  box(row, dark, 0, 2, 0, 17, 5.4, 163);
-  box(row, silver, 0, 5.1, 0, 18, 0.59, 166);
-  box(row, glass, 0, 7.27, 0, 16.42, 3.84, 163);
-  box(row, roof, 0, 9.4, 0, 19, 0.77, 165);
-  box(row, red, -9.43, 9.42, 0, 0.35, 0.64, 165);
-  box(row, dark, -8.53, 8.57, 0, 0.86, 0.39, 165);
-  for (let i = -8; i <= 8; i++) {
-    const z = i * 9.5;
-    box(row, silver, -8.67, 2.25, z, 0.85, 5, 0.46);
-    box(row, red, -8.75, 0.96, z, 0.97, 2, 0.52);
-    box(row, roof, -8.54, 2.21, z + 3.97, 0.18, 4.42, 6.73);
-    box(row, dark, -8.631, 2.19, z + 3.97, 0.147, 3.86, 6.34);
-    for (let j = 0; j < 3; j++) box(row, silver, -8.245, 7.2, z + j * 3, 0.25, 3.67, 0.101);
-    box(row, red, -8.74, 4.52, z + 4, 0.26, 0.39, 7.38);
-    if (i % 2 === 0) {
-      box(row, roof, -9.49, 4.68, z + 4, 3.37, 0.28, 8.97).rotation.z = 0.145;
-    }
-  }
-  for (let i = 0; i < 3; i++) {
-    box(row, glass, 0, 11 + 3 * i, -63, 15.46, 3, 18);
-    box(row, silver, 0, 12.5 + 3 * i, -63, 16.5, 0.38, 19);
-  }
-  box(row, red, -8.46, 17.96, -63, 0.31, 1.47, 19.8);
-  for (let i = 0; i < 3; i++)
-    rod(row, silver, [5, 19, -60 + 4 * i], [5, 26 - i * 0.54, -60 + 4 * i], 0.079, 8);
+  const { dark, roof, silver, red } = m;
+  pitLane(pivot, m, circuit, station, circuits[circuit.id].title);
   // Grandstand opposite the garages. Individual irregular crowd silhouettes.
-  const stand = group(parent, -24, 9, 57);
+  const stand = group(pivot, -24, 0, -6);
   for (let i = 0; i < 11; i++) {
     box(stand, dark, 6.2 - i * 0.926, 0.28 + i * 0.276, 0, 1.043, 2.08 + i * 0.552, 132);
     box(stand, i % 4 ? red : roof, 6.2 - i * 0.926, 1.46 + i * 0.552, 0, 0.715, 0.44, 132);
@@ -489,20 +441,62 @@ function paddock(base, m, rnd, circuit) {
   }
 }
 
+export const bridgeHangers = Array.from({ length: 41 }, (_, i) => 1802 + i * 6.15);
+
 function bridge(parent, m, road) {
   const { red, dark, silver } = m;
+  const concrete = mat(0x948c85);
   const abutment = (s, x, h) => {
     const p = road(s, x);
     return [p.x, p.y + h, p.z];
   };
+  // Frame each hanger on the cross section of the banked deck. The
+  // stringers pass through both spans and end behind the abutments.
+  const lower = [[], []],
+    upper = [[], []];
+  for (let j = 0; j < bridgeHangers.length; j++) {
+    const s = bridgeHangers[j],
+      at = road(s);
+    const cross = group(parent, at.x, at.y, at.z);
+    cross.rotation.set(-Math.atan(at.slope), at.yaw, -Math.atan(at.bank), "YXZ");
+    const pier = j % 20 === 0;
+    box(cross, dark, 0, -1.48, 0, 23.87, 0.52, 0.55);
+    if (pier) {
+      box(cross, concrete, 0, -2.65, 0, 25.06, 1.94, 3.45);
+      box(cross, dark, 0, -1.73, 0, 24.97, 0.23, 3.76);
+      box(cross, silver, 0, -3.61, 0, 24.77, 0.25, 3.58);
+    }
+    for (const dir of [-1, 1]) {
+      const x = dir * 11.42;
+      const side = Number(dir > 0);
+      lower[side].push(abutment(s, x, -1.496));
+      upper[side].push(abutment(s, x, -0.14));
+      box(cross, red, x, -0.126, 0, 0.5, 0.56, 0.641);
+      if (!pier) continue;
+      // Pin the curved tubes into a pair of cheeks over the concrete cap.
+      box(cross, dark, x, 0.032, 0, 1.498, 0.436, 3.49);
+      box(cross, red, x, 0.32, 0, 1.408, 0.36, 2.83);
+      box(cross, red, x, 0.86, 0, 1.26, 1.12, 1.535, 0.109, 1);
+      rod(cross, dark, [x - 0.712, 1, 0], [x + 0.712, 1, 0], 0.438, 12);
+      rod(cross, silver, [x - 0.765, 1, 0], [x + 0.765, 1, 0], 0.284, 12);
+      const foot = road(s, dir * 9.57);
+      rod(parent, concrete, [foot.x, -8, foot.z], [foot.x, foot.y - 2.63, foot.z], 1.889, 14, 1.344);
+      rod(parent, dark, [foot.x, -2, foot.z], [foot.x, 0.839, foot.z], 2.063, 14);
+      rod(parent, concrete, [foot.x, 0.837, foot.z], [foot.x, 1.319, foot.z], 2.146, 14);
+      rod(parent, dark, [foot.x, foot.y - 4.3, foot.z], [foot.x, foot.y - 3.23, foot.z], 1.455, 14, 1.782);
+    }
+  }
+  for (const line of lower) hose(parent, dark, line, 0.447, false, 73, 7);
+  for (const line of upper) hose(parent, red, line, 0.227, false, 73, 7);
   // Twin spans at the southern shore. Each hanger follows the deck's curve.
-  for (const start of [1802, 1925]) {
+  for (const start of [0, 20]) {
     for (const dir of [-1, 1]) {
       const arc = [];
       for (let i = 0; i <= 20; i++) {
-        const s = start + 6.15 * i;
+        const s = bridgeHangers[start + i];
         const upper = abutment(s, dir * 11.42, 1 + Math.sin((i * Math.PI) / 20) * 17.5);
         arc.push(upper);
+        if (start === 20 && !i) continue; // The first arch already supplies this pier.
         rod(parent, red, abutment(s, dir * 11.42, -1.3), upper, 0.112, 7);
         if (i > 2 && i < 18 && i % 3 === 0 && dir === 1) {
           rod(parent, red, upper, abutment(s, -11.42, 1 + Math.sin((i * Math.PI) / 20) * 17.5), 0.264, 8);
@@ -510,13 +504,11 @@ function bridge(parent, m, road) {
             parent,
             red,
             upper,
-            abutment(s + 12, -11.42, 1 + Math.sin(((i + 2) * Math.PI) / 20) * 17.5),
+            abutment(bridgeHangers[start + i + 2], -11.42, 1 + Math.sin(((i + 2) * Math.PI) / 20) * 17.5),
             0.151,
             8,
           );
         }
-        if (i % 10 === 0)
-          rod(parent, dark, abutment(s, dir * 11.42, -29), abutment(s, dir * 11.42, -0.2), 1.23, 10);
       }
       hose(parent, red, arc, 0.539, false, 40, 8);
       hose(
@@ -582,7 +574,21 @@ function spectatorBanks(parent, m, { road, id }) {
   }
 }
 
-function markers(scene, parent, m, { length, road }, style) {
+// [Turn-in station, approach length] in metres along the centreline.
+// These references are fixed in the scene, independent of the driver and car.
+export function brakingBoards({ id, road }) {
+  const result = [];
+  for (const [entry, range] of circuits[id].corners) {
+    const side = -Math.sign(road(entry + 12).bend);
+    for (let metres = range; metres >= 50; metres -= 50) {
+      result.push({ s: entry - metres, entry, metres, side });
+    }
+  }
+  return result;
+}
+
+function markers(scene, parent, m, circuit, style) {
+  const { length, road } = circuit;
   const signs = [-1, 1].map((dir) =>
     printed(
       drawing(512, 240, (c, w, h) => {
@@ -609,17 +615,19 @@ function markers(scene, parent, m, { length, road }, style) {
       }),
     ),
   );
-  const distances = [50, 100].map((number) =>
+  const distances = [50, 100, 150].map((metres) =>
     printed(
-      drawing(256, 152, (c, w, h) => {
-        c.fillStyle = "#151729";
+      drawing(384, 244, (c, w, h) => {
+        c.fillStyle = "#131524";
         c.fillRect(0, 0, w, h);
-        c.fillStyle = "#f1eee5";
-        c.fillRect(6, 6, w - 12, h - 12);
-        c.fillStyle = "#12121c";
+        c.fillStyle = "#fffdf3";
+        c.fillRect(7, 7, w - 14, h - 14);
+        c.fillStyle = "#111221";
         c.textAlign = "center";
-        c.font = "900 104px Arial";
-        c.fillText(number, 128, 115);
+        c.font = "900 182px Arial";
+        c.fillText(metres, w / 2, 181, 345);
+        c.fillStyle = "#" + color(style.accent).getHexString();
+        c.fillRect(7, 211, w - 14, 26);
       }),
     ),
   );
@@ -627,43 +635,65 @@ function markers(scene, parent, m, { length, road }, style) {
     printed(print(style.sign, style.tagline)),
     printed(print("GARAGE SEVEN", "M O T O R   C L U B", "#17151e", "#fcf3e3")),
   ];
-  const uprights = [];
-  for (let i = 0; i < length; i += 14) {
-    const p = road(i);
+  const uprights = [],
+    backing = [];
+  const post = (foot, face, angle, w, h, height) => {
+    const panel = plane(parent, face, foot.x, foot.y + height, foot.z, w, h);
+    panel.rotation.y = angle;
+    // Behind the face even in a steep bend. Centre posts intersected the digits.
+    const behind = (depth) => ({
+      ...foot,
+      x: foot.x - depth * Math.sin(angle),
+      z: foot.z - depth * Math.cos(angle),
+    });
+    backing.push({ p: behind(0.061), yaw: angle, dy: height, scale: [w + 0.037, h + 0.037, 0.092] });
+    uprights.push({ p: behind(0.16), yaw: angle, dy: 0.695, scale: [0.123, 2.98, 0.128] });
+  };
+  const distancePosts = brakingBoards(circuit);
+  for (const { s, metres, side } of distancePosts) {
+    const span = bridgeDeck(circuit, s);
+    const q = road(s, side * (span ? 10.94 : 11.34));
+    post(q, distances[metres / 50 - 1], q.yaw + Math.PI, span ? 2.07 : 2.62, span ? 1.417 : 1.684, 2.12);
+  }
+  const clear = (s, side, distance) =>
+    !distancePosts.some((o) => o.side === side && Math.abs(o.s - s) < distance) &&
+    !circuit.gates.some(([gate]) => Math.abs(gate - s) < 7);
+  for (let s = 0; s < length; s += 14) {
+    const p = road(s);
     if (Math.abs(p.bend) < 0.009) continue;
     const dir = Math.sign(p.bend);
-    const foot = road(i, -dir * 10.91);
-    const arrow = plane(parent, signs[dir > 0 ? 1 : 0], foot.x, foot.y + 1.925, foot.z, 3.48, 1.556);
-    arrow.rotation.y = p.yaw + Math.PI + 0.36 * dir;
-    uprights.push({ p: foot, dy: 1, scale: [0.122, 2.2, 0.117] });
+    if (!clear(s, -dir, 7.6)) continue;
+    const foot = road(s, -dir * 11.55);
+    post(foot, signs[dir > 0 ? 1 : 0], p.yaw + Math.PI + 0.36 * dir, 3.09, 1.396, 1.945);
   }
-  for (const s of style.corners) {
-    const d = Math.sign(road(s + 24).bend) || 1;
-    distances.forEach((material, i) => {
-      const q = road(s - 50 - i * 50, -d * 10.563);
-      plane(parent, material, q.x, q.y + 1.92, q.z, 2, 1.33).rotation.y = q.yaw + Math.PI;
-      uprights.push({ p: q, dy: 1, scale: [0.105, 2, 0.105] });
-    });
+  // Keep boards out of the pit lane and clear of the span hangers.
+  for (let i = 0; i < 3; i++) {
+    const p = road(i * 16.52, -12.72);
+    const flag = plane(parent, flags[0], p.x - p.dx * 0.115, p.y + 4.81, p.z - p.dz * 0.115, 5.5, 1.02);
+    flag.rotation.set(0, p.yaw + Math.PI + 0.35, half, "YXZ");
+    uprights.push({ p, dy: 3.47, scale: [0.061, 8.12, 0.061] });
   }
-  for (const start of [0, ...style.corners.map((s) => s + 53)]) {
-    for (let i = 0; i < 8; i++) {
-      const p = road(start + i * 8.6, (i % 2 === 1 ? 1 : -1) * 12.35);
-      const flag = plane(parent, flags[(start + i) % 2], p.x, p.y + 4.81, p.z, 5.5, 1.02);
-      flag.rotation.order = "YXZ";
-      flag.rotation.y = p.yaw + Math.PI + 0.35;
-      flag.rotation.z = half;
-      uprights.push({ p, dy: 3.5, scale: [0.063, 7.8, 0.063] });
+  // A short run following the barrier on the outside of selected bends.
+  // Each face looks back toward the road. Leave chicanes free of signage.
+  for (const [index, [start, range]] of style.corners.entries()) {
+    if (range < 100) continue;
+    const dir = Math.sign(road(start + 12).bend);
+    for (let j = 0; j < 4; j++) {
+      const s = start + 40 + j * 5.45;
+      if (bridgeDeck(circuit, s) || !clear(s, -dir, 11)) continue;
+      const g = new T.PlaneGeometry(1, 1, 8);
+      const { uv, position } = g.attributes;
+      for (let k = 0; k < uv.count; k++) {
+        const along = s + dir * (uv.getX(k) - 0.5) * 5.379;
+        const p = road(along, -dir * (RAIL - 0.117));
+        position.setXYZ(k, p.x, p.y + 0.038 + uv.getY(k) * 0.96, p.z);
+      }
+      g.computeVertexNormals();
+      mesh(parent, flags[index % 2], g);
     }
   }
   repeated(scene, new T.BoxGeometry(), m.silver, uprights, true);
-  // Alternating trackside boards lead the driver out of selected turns.
-  for (const s of style.corners) {
-    const dir = Math.sign(road(s).bend) || 1;
-    for (let j = 0; j < 5; j++) {
-      const p = road(s + j * 9.5, -dir * 10.25);
-      plane(parent, flags[j % 2], p.x, p.y + 0.856, p.z, 9.3, 1.77).rotation.y = p.yaw + dir * half;
-    }
-  }
+  repeated(scene, new T.BoxGeometry(), m.dark, backing, true);
 }
 
 export function buildTrack(software, circuit) {
@@ -671,9 +701,10 @@ export function buildTrack(software, circuit) {
   const style = circuits[id];
   const scene = new T.Scene();
   scene.fog = new T.FogExp2(style.fog, software ? 0.00267 : 0.00203);
-  scene.environmentIntensity = 1.05;
-  const { sky, sun } = landscape(scene, software, circuit);
-  trackSurface(scene, software, circuit, style);
+  scene.environmentIntensity = 0.912;
+  const { sky, sun, field, surface } = landscape(scene, software, circuit);
+  const shadows = sunlight(sun);
+  trackSurface(scene, software, circuit, style, shadows.receiver, field);
   const structures = group(scene);
   const mats = {
     dark: mat(0x282735),
@@ -683,10 +714,16 @@ export function buildTrack(software, circuit) {
     glass: new T.MeshStandardMaterial({ color: 0x314363, roughness: 0.17, metalness: 0.67 }),
   };
   paddock(structures, mats, seed(1102), circuit);
-  if (id === "cape") bridge(structures, mats, road);
+  if (id === "cape") {
+    const spans = group(scene);
+    bridge(spans, mats, road);
+    batch(spans);
+    surface.span(spans);
+    for (const part of spans.children) part.castShadow = part.receiveShadow = true;
+  }
   spectatorBanks(structures, mats, circuit);
   gantry(structures, 52, mats, style.title, style.tagline, road);
-  style.gates.forEach(([s, title], i) =>
+  circuit.gates.forEach(([s, title], i) =>
     gantry(structures, s, mats, title, "S E C T O R   0" + (i + 2), road),
   );
   markers(scene, structures, mats, circuit, style);
@@ -697,9 +734,9 @@ export function buildTrack(software, circuit) {
       m.receiveShadow = true;
     }
   });
-  const lights = new T.HemisphereLight(style.sky, 0xb5a19d, 1.48);
+  const lights = new T.HemisphereLight(style.sky, 0xb5a19d, id === "hills" ? 1.054 : 0.875);
   scene.add(lights);
-  const light = new T.DirectionalLight(style.sun, id === "ridge" ? 2.54 : 2.91);
+  const light = new T.DirectionalLight(style.sun, id === "ridge" ? 4.46 : id === "hills" ? 4.28 : 4.12);
   light.target.position.set(bounds.x.mid, bounds.y.mid, bounds.z.mid);
   light.position.copy(light.target.position).addScaledVector(sun, 870);
   light.castShadow = !software;
@@ -716,41 +753,57 @@ export function buildTrack(software, circuit) {
   light.shadow.camera.updateProjectionMatrix();
   light.shadow.bias = -0.000073;
   light.shadow.normalBias = 0.066;
-  light.shadow.radius = 2.07;
+  light.shadow.radius = 1.56;
   scene.add(light.target, light);
   // Start lights live outside the static structures and change with the clock.
   const base = road(52);
-  const start = group(scene, base.x, base.y, base.z);
+  const start = group(scene, base.x, base.y + startClearance, base.z);
   start.rotation.y = base.yaw + Math.PI;
   const bulbs = Array.from({ length: 5 }, (_, i) => {
     const lens = new T.MeshBasicMaterial({ color: 0x722423 });
     mesh(start, lens, new T.CircleGeometry(0.249, 18), (i - 2) * 0.847, 5.414, 0.426);
     return lens;
   });
-  const strips = scene.children.map((m) => m.geometry?.userData.follow).filter(Boolean);
+  const terrain = [];
+  scene.traverse((m) => {
+    if (m.geometry?.userData.select) terrain.push(m);
+  });
+  // The map covers the entire circuit. Bake static casters in full once,
+  // then select terrain for each live view including the rear-facing camera.
+  scene.onBeforeRender = (renderer, _, camera) => {
+    for (const mesh of terrain) {
+      const g = mesh.geometry;
+      if (mesh.castShadow && renderer.shadowMap.needsUpdate) {
+        g.clearGroups();
+        g.addGroup(0, g.index.count, 0);
+      } else g.userData.select(camera);
+    }
+  };
   return {
     scene,
     sky,
+    sun,
     bulbs,
+    shade: shadows.pose,
+    surface,
     circuit,
     dispose() {
+      surface?.dispose();
       const resources = new Set();
       scene.traverse((o) => {
         if (o.geometry) resources.add(o.geometry);
         if (o.isInstancedMesh) resources.add(o);
-        if (o.material) {
-          resources.add(o.material);
-          if (o.material.map) resources.add(o.material.map);
-          if (o.material.uniforms?.grain) resources.add(o.material.uniforms.grain.value);
+        for (const m of [o.material].flat()) {
+          if (!m) continue;
+          resources.add(m);
+          if (m.map) resources.add(m.map);
+          if (m.uniforms?.grain) resources.add(m.uniforms.grain.value);
         }
       });
       scene.environment.dispose();
       light.dispose();
       resources.forEach((r) => r.dispose());
       scene.clear();
-    },
-    follow(s) {
-      for (const select of strips) select(s, software ? 353 : 755);
     },
   };
 }

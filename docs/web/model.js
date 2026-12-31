@@ -52,6 +52,15 @@ export const paint = {
   arch: 41,
   ridge: 42,
   post: 43,
+  pi: 44,
+  controller: 45,
+  soc: 46,
+  envelope: 47,
+  pixels: 48,
+  decal: 49,
+  lightbox: 50,
+  projector: 51,
+  disc: 52,
 };
 
 export function randomSequence(seed) {
@@ -70,8 +79,9 @@ function grid(u, v, fn) {
     uv = [];
   for (let j = 0; j <= v; j++) {
     for (let i = 0; i <= u; i++) {
-      points.push(...fn(i / u, j / v));
-      uv.push(i / u, j / v);
+      const [x, y, z, s = i / u, t = j / v] = fn(i / u, j / v);
+      points.push(x, y, z);
+      uv.push(s, t);
       if (i && j) {
         const k = j * (u + 1) + i;
         indices.push(k - u - 2, k - u - 1, k, k - u - 2, k, k - 1);
@@ -114,6 +124,13 @@ export function createModel(draft = false) {
     origin = vec(),
     p = vec(),
     n = vec();
+  const screens = {};
+  const parts = {};
+  function part(name, build) {
+    const start = indices.length;
+    build();
+    parts[name] = { start, end: indices.length };
+  }
   const cube = new T.BoxGeometry(),
     ball = new T.SphereGeometry(1, draft ? 8 : 16, draft ? 5 : 10),
     card = new T.PlaneGeometry();
@@ -122,7 +139,8 @@ export function createModel(draft = false) {
 
   function group(at, rotation, build, scale = 1) {
     const parent = world;
-    world = new T.Matrix4().compose(pos(at), q(rotation), vec(scale, scale, scale)).premultiply(parent);
+    const size = typeof scale === "number" ? vec(scale, scale, scale) : pos(scale);
+    world = new T.Matrix4().compose(pos(at), q(rotation), size).premultiply(parent);
     build();
     world = parent;
   }
@@ -169,8 +187,16 @@ export function createModel(draft = false) {
   function oval(x, y, z, w, h, d, c, f = 0, rot = identity) {
     stamp(ball, vec(x, y, z), vec(w, h, d), c, f, rot);
   }
-  function panel(x, y, z, w, h, tile, rot = identity, c = 0xffffff) {
+  function decal(geometry, tile) {
+    stamp(geometry, origin, one, 0xffffff, tile);
+  }
+  function panel(x, y, z, w, h, tile, rot = identity, c = 0xffffff, screen = null) {
     stamp(card, vec(x, y, z), vec(w, h, 1), c, tile, rot);
+    // Keep only the interactive panel transforms. The whole room can
+    // still draw as a single mesh, and picks match the actual tilted faces.
+    if (tile === paint.monitor) screens.monitor = matrix.clone().invert();
+    if (tile === paint.pixels) screens.board = matrix.clone().invert();
+    if (screen) screens[screen] = matrix.clone().invert();
   }
   function rod(a, b, r, c = 0x8890a1, f = paint.metal, segments = r > 0.056 ? 24 : r > 0.024 ? 15 : 9) {
     if (draft && r < 0.006) return;
@@ -240,6 +266,18 @@ export function createModel(draft = false) {
       return [b.x * shape(Math.cos(a)), b.y + shape(Math.sin(a)) * (Math.sin(a) > 0 ? r.x : r.y), b.z];
     }
     surface(segments, (sections.length - 1) * 3, (u, v) => point(u * TAU, v), c, f);
+    // Seal both cut profiles using exactly the same rim as the side mesh.
+    // A separate fan gives the cut edge a flat normal, even on draft meshes.
+    const count = draft && segments > 6 ? Math.max(6, Math.ceil(segments * 0.46)) : segments;
+    for (const t of [0, 1]) {
+      const centre = path.getPoint(t);
+      const cap = new T.CircleGeometry(1, count);
+      const positions = cap.attributes.position;
+      positions.setXYZ(0, 0, centre.y, centre.z);
+      for (let i = 0; i <= count; i++) positions.setXYZ(i + 1, ...point(((t ? 1 : -1) * TAU * i) / count, t));
+      cap.computeVertexNormals();
+      stamp(cap, origin, one, c, f);
+    }
     return point;
   }
 
@@ -284,6 +322,8 @@ export function createModel(draft = false) {
   }
   function finish() {
     const g = new T.BufferGeometry();
+    if (Object.keys(screens).length) g.userData.screens = screens;
+    if (Object.keys(parts).length) g.userData.parts = parts;
     g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
     g.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
     g.setAttribute("paint", new T.Uint8BufferAttribute(paints, 4, false));
@@ -292,5 +332,5 @@ export function createModel(draft = false) {
     g.computeBoundingSphere();
     return g;
   }
-  return { group, box, panel, oval, rod, pipe, ring, surface, shell, sleeve, finish };
+  return { draft, group, box, panel, decal, oval, rod, pipe, ring, surface, shell, sleeve, part, finish };
 }

@@ -41,6 +41,27 @@ def ride(browser, url):
     stop(page, "pass")
     native = page.evaluate("!window.AudioContext&&!window.webkitAudioContext")
 
+    # Measure the actual tread and side stand vertices against the same flat
+    # apron used by the scene. The two tyres have different cross-sections.
+    poses = page.evaluate("""async () => {
+        const T = await import("./web/vendor/three.module.min.js");
+        const {packedBike} = await import("./portfolio/road/bike.js");
+        const {frame, mount} = packedBike(new T.Scene());
+        const bottom = name => new T.Box3().setFromObject(frame.getObjectByName(name), true).min.y;
+        return [false, true, false].map(on => {
+            mount(on);
+            return {
+                angle: frame.rotation.z, foot: bottom("Side stand"),
+                rear: bottom("Rear wheel"), front: bottom("Front wheel")
+            };
+        });
+    }""")
+    parked, seated, returned = poses
+    assert parked == returned and parked["angle"] < -0.12 and seated["angle"] == 0
+    assert abs(parked["foot"]) < 0.0001 and seated["foot"] > 0.22
+    for pose in poses:
+        assert abs(pose["front"]) < 0.0001 and abs(pose["rear"]) < 0.0001
+
     def expect_clip(path):
         return nullcontext() if native else page.expect_response("**/" + path)
 
@@ -96,6 +117,12 @@ def ride(browser, url):
     page.wait_for_selector("body.seated")
     page.wait_for_timeout(370)
     page.screenshot(path=RESULTS / "road-camp.png")
+    page.tap("#tent")
+    page.wait_for_selector("body.camping")
+    expect(page.locator("#road .return")).to_have_text("Leave tent")
+    expect(page.locator("#seat")).to_be_hidden()
+    expect(page.locator("#tent")).to_be_hidden()
+    page.screenshot(path=RESULTS / "road-tent.png")
     page.tap("#road .return")
     stop(page, "pines")
     expect(page.locator("#seat")).to_be_visible()
@@ -157,6 +184,80 @@ def gallery(browser, url):
         page.tap("#road .return")
         expect(pin).to_be_visible(timeout=20000)
         expect(pin).to_have_attribute("style", original)
+    assert not errors, errors
+    page.close()
+
+
+def lookout(browser, url):
+    page = browser.new_page(**PHONE)
+    errors, _ = listen(page)
+    page.goto(url + "#road")
+    stop(page, "pass")
+    view, back = page.locator("#lookout"), page.locator("#road .return")
+    expect(view).to_have_attribute("aria-pressed", "false")
+    view.tap()
+    expect(back).to_contain_text("Back to bike")
+    expect(page.locator("#seat")).to_be_hidden()
+    expect(view).to_have_attribute("aria-pressed", "true")
+    page.tap("#night")
+    for route in ["rock", "pines"]:
+        page.tap("#next-print")
+        stop(page, route)
+        expect(view).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#night")).to_have_attribute("aria-pressed", "true")
+    page.keyboard.press("Escape")
+    expect(page.locator("#seat")).to_be_visible()
+    expect(back).to_contain_text("Garage")
+    view.press("Enter")
+    expect(back).to_contain_text("Back to bike")
+    back.tap()
+    expect(view).to_have_attribute("aria-pressed", "false")
+    assert not errors, errors
+    page.close()
+
+
+def quiet_camp(browser, url):
+    page = browser.new_page(**PHONE)
+    errors, requests = listen(page)
+    page.add_init_script("""{
+        localStorage.setItem('workbench.muted', 'yes');
+        const {start, stop} = AudioBufferSourceNode.prototype;
+        window.trailCues = [];
+        AudioBufferSourceNode.prototype.start = function(...args) {
+            if (Math.abs(this.buffer?.duration - 5.26) < 0.08) {
+                this.action = {offset: args[1], stopped: false};
+                trailCues.push(this.action);
+            }
+            return start.apply(this, args);
+        };
+        AudioBufferSourceNode.prototype.stop = function(...args) {
+            if (this.action) this.action.stopped = true;
+            return stop.apply(this, args);
+        };
+    }""")
+    page.goto(url + "#road/pines")
+    stop(page, "pines")
+    page.tap("#seat")
+    page.tap("#tent")
+    page.wait_for_selector("body.camping")
+    page.tap("#night")
+    stop(page, "pines")
+    assert not any(r.endswith(".mp3") for r in requests)
+    page.tap("#sound")
+    expect(page.locator("#sound")).to_have_attribute("aria-pressed", "true")
+    page.tap("#road .return")
+    page.wait_for_function("() => trailCues.length === 1")
+    page.tap("#seat")
+    page.wait_for_function("() => trailCues.length === 2")
+    page.tap("#tent")
+    page.wait_for_function("() => trailCues.length === 3")
+    page.tap("#sound")
+    cues = page.evaluate("trailCues")
+    assert [cue["offset"] for cue in cues] == [3.16, 0, 1.29], cues
+    assert all(cue["stopped"] for cue in cues), cues
+    assert sum(r.endswith("/trail.mp3") for r in requests) == 1
+    page.keyboard.press("Escape")
+    expect(page.locator("#seat")).to_be_visible()
     assert not errors, errors
     page.close()
 
@@ -225,6 +326,9 @@ def sizes(browser, url):
     expect(page.locator("#road .return")).to_contain_text("Garage")
     page.evaluate("glHandle.restoreContext()")
     stop(page, "rock")
+    expect(page.locator("#road .return")).to_contain_text("Step off")
+    expect(page.locator("#lookout")).to_be_enabled()
+    page.click("#road .return")
     expect(pin).to_be_visible()
     assert canvas.evaluate('el=>el.getContext("webgl2").getError()===0')
     page.goto(url + "#driveway")
@@ -233,6 +337,18 @@ def sizes(browser, url):
     page.goto(url + "#road")
     stop(page, "pass")
     expect(page.locator("#yard-pins a:visible")).to_have_count(0)
+    # Look over the luggage and use the physical trail sign.
+    page.click("#seat")
+    stop(page, "pass")
+    page.mouse.move(1240, 400)
+    page.mouse.down()
+    page.mouse.move(101, 400, steps=8)
+    page.mouse.up()
+    stop(page, "pass")
+    page.mouse.move(870, 260)
+    expect(canvas).to_have_css("cursor", "pointer")
+    page.mouse.click(870, 260)
+    stop(page, "rock")
     assert not errors, errors
     page.close()
 
@@ -279,7 +395,11 @@ def main():
                     )
                     ride(browser, url)
                     print("PASS: tank map, seat, sound and day/night presentation", flush=True)
+                    lookout(browser, url)
+                    print("PASS: walking to all three overlooks, keyboard and night mode", flush=True)
                     if not webkit:
+                        quiet_camp(browser, url)
+                        print("PASS: quiet campsite, sound cue cancellation and tent exit", flush=True)
                         gallery(browser, url)
                         print("PASS: touch on all three prints, pinch, orbit and return", flush=True)
                         sizes(browser, url)

@@ -1,5 +1,9 @@
+import { traceLight } from "./tracer.js";
 import {
   group,
+  seed,
+  oval,
+  extrude,
   box,
   cylinder,
   ring,
@@ -29,10 +33,11 @@ function stud(p, m, x, y, z) {
   cylinder(p, m.steel, x, y + 0.006, z, 0.008, 0.009, 6);
   cylinder(p, m.iron, x, y + 0.011, z, 0.0039, 0.008, 8);
 }
-function platform(p, m) {
+function platform(p, m, rear = true) {
   box(p, m.wood, 0, 0, 0, 0.731, 0.031, 0.513, 0.004);
   box(p, m.ply, 0.352, 0.171, 0, 0.024, 0.322, 0.509, 0.003);
-  box(p, m.wood, 0, 0.174, -0.246, 0.724, 0.329, 0.024, 0.004);
+  if (rear) box(p, m.wood, 0, 0.174, -0.246, 0.724, 0.329, 0.024, 0.004);
+  else box(p, m.wood, 0, 0.02, -0.246, 0.719, 0.025, 0.023, 0.003);
   for (const x of [-0.347, 0.343]) {
     box(p, m.wood, x, 0.061, 0.24, 0.025, 0.104, 0.022);
     box(p, m.iron, x, 0.026, 0, 0.017, 0.018, 0.417);
@@ -46,19 +51,47 @@ function batteryBank(root, m) {
   box(p, m.iron, -0.008, 0.029, -0.095, 0.466, 0.022, 0.229, 0.01);
   box(p, m.black, -0.005, 0.143, -0.095, 0.426, 0.222, 0.207, 0.014);
   box(p, m.tire, -0.005, 0.254, -0.095, 0.443, 0.029, 0.219, 0.007);
-  for (const x of [-0.197, 0.186]) box(p, m.iron, x, 0.142, -0.095, 0.031, 0.2, 0.212, 0.006);
-  const label = decal(p, -0.019, 0.269, -0.095, 0.262, 0.077, (g, w, h) => {
-    g.fillStyle = "#15161a";
+  for (const x of [-0.205, 0.191]) {
+    // Woven lifting straps fold against the sides of the case.
+    hose(
+      p,
+      m.tire,
+      [
+        [x, 0.203, -0.184],
+        [x + Math.sign(x) * 0.02, 0.166, -0.144],
+        [x + Math.sign(x) * 0.024, 0.153, -0.094],
+        [x + Math.sign(x) * 0.02, 0.164, -0.043],
+        [x, 0.207, -0.006],
+      ],
+      0.008,
+    );
+    for (const z of [-0.169, -0.017]) box(p, m.iron, x, 0.211, z, 0.028, 0.031, 0.033, 0.004);
+  }
+  for (const z of [-0.19, 0]) {
+    box(p, m.tire, -0.008, 0.279, z, 0.389, 0.016, 0.015, 0.005);
+    box(p, m.black, -0.005, 0.242, z + Math.sign(z + 0.09) * 0.011, 0.405, 0.012, 0.013, 0.003);
+  }
+  for (const s of [-1, 1]) {
+    const strap = group(p, 0.154, 0, -0.095);
+    box(strap, m.black, 0, 0.156, 0.115 * s, 0.027, 0.247, 0.009, 0.003);
+    rod(strap, m.iron, [-0.013, 0.036, 0.122 * s], [0.013, 0.036, 0.122 * s], 0.006, 8);
+  }
+  box(p, m.iron, 0.154, 0.287, -0.095, 0.027, 0.008, 0.236, 0.003);
+  box(p, m.tire, 0.154, 0.29, -0.095, 0.023, 0.006, 0.232);
+  for (const x of [0.139, 0.169]) box(p, m.rim, x, 0.296, -0.095, 0.003, 0.006, 0.038);
+  for (const z of [-0.114, -0.077]) rod(p, m.rim, [0.139, 0.297, z], [0.169, 0.297, z], 0.0032, 9);
+  const label = decal(p, -0.007, 0.269, -0.095, 0.242, 0.067, (g, w, h) => {
+    g.fillStyle = "#121418";
     g.fillRect(0, 0, w, h);
-    g.fillStyle = "#d94a22";
-    g.fillRect(21, 16, 472, 86);
-    g.fillStyle = "white";
-    g.font = "bold 64px Arial";
-    g.fillText("LiFePO₄", 38, 82);
-    g.font = "bold 94px Arial";
-    g.fillText("HOUSE", 38, 209, 337);
-    g.fillStyle = "#c83525";
-    g.fillRect(406, 122, 74, 100);
+    g.fillStyle = "#f7f6ee";
+    g.font = "bold 99px Arial";
+    g.fillText("12.8V 100Ah", 15, 169, w - 29);
+    g.fillStyle = "#e43f19";
+    g.fillRect(4, 26, w - 8, 15);
+    g.fillRect(4, 200, w - 8, 15);
+    g.fillStyle = "#fd7835";
+    g.font = "bold 31px Arial";
+    g.fillText("LiFePO4   /   HOUSE", 107, 248);
   });
   label.rotation.y = 0;
   for (const sign of [-1, 1]) {
@@ -68,6 +101,18 @@ function batteryBank(root, m) {
     stud(p, m, -0.171, 0.289, z);
     box(p, m.wood, sign * 0.241, 0.083, -0.095, 0.02, 0.086, 0.244, 0.007);
   }
+  hose(
+    p,
+    m.tire,
+    [
+      [0.098, 0.08, 0.186],
+      [0.182, 0.084, 0.216],
+      [0.265, 0.05, 0.142],
+      [0.321, 0.074, 0.144],
+      [0.354, 0.082, 0.147],
+    ],
+    0.009,
+  );
   // Raised bus bars inside the same plywood bay, with a small blue shunt.
   for (const z of [0.066, 0.192]) {
     box(p, z < 0.1 ? m.black : m.hot, -0.134, 0.036, z, 0.274, 0.036, 0.038, 0.009);
@@ -76,6 +121,13 @@ function batteryBank(root, m) {
   }
   box(p, m.victron, 0.098, 0.036, 0.151, 0.08, 0.033, 0.137, 0.007);
   box(p, m.copper, 0.098, 0.056, 0.151, 0.049, 0.025, 0.121, 0.002);
+  for (let i = 0; i < 4; i++) box(p, m.iron, 0.098, 0.066, 0.132 + i * 0.011, 0.049, 0.01, 0.003);
+  for (const [x, z] of [
+    [0.098, 0.188],
+    [-0.116, 0.192],
+    [-0.237, 0.066],
+  ])
+    ring(p, m.copper, x, 0.066, z, 0.011, 0.002, 10, 5).rotation.x = half;
   for (const z of [0.11, 0.188]) stud(p, m, 0.098, 0.071, z);
   hose(
     p,
@@ -97,7 +149,7 @@ function batteryBank(root, m) {
       [-0.083, 0.313, -0.006],
       [0.214, 0.199, 0.083],
       [0.276, 0.073, 0.191],
-      [0.223, 0.054, 0.221],
+      [0.338, 0.078, 0.15],
     ],
     0.007,
   );
@@ -118,103 +170,290 @@ function batteryBank(root, m) {
       [-0.116, 0.072, 0.192],
       [-0.081, 0.119, 0.208],
       [0.175, 0.113, 0.228],
-      [0.295, 0.157, 0.101],
+      [0.296, 0.157, 0.117],
     ],
     0.007,
   );
-  // The black pipe and small fuse block make the cramped clearance legible.
+  // The black waste pipe turns down behind the battery. Add sockets,
+  // clean-out fitting and the thinner white water lines visible alongside it.
   hose(
     p,
     m.black,
     [
-      [0.302, 0.195, 0.262],
-      [0.302, 0.206, 0.089],
-      [0.284, 0.312, 0.035],
-      [0.285, 0.329, -0.185],
-      [0.202, 0.327, -0.211],
+      [0.305, 0.052, 0.205],
+      [0.305, 0.238, 0.205],
+      [0.305, 0.29, 0.183],
+      [0.305, 0.319, 0.135],
+      [0.305, 0.319, -0.126],
+      [0.288, 0.319, -0.169],
+      [0.216, 0.319, -0.196],
+      [-0.223, 0.319, -0.196],
+      [-0.273, 0.284, -0.196],
+      [-0.281, 0.226, -0.196],
+      [-0.281, 0.02, -0.196],
     ],
-    0.022,
+    0.021,
+    false,
+    45,
+    12,
   );
-  for (const z of [-0.139, -0.028]) disc(p, m.tire, 0.285, 0.329, z, 0.026, 0.02, 16);
-  box(p, m.black, 0.315, 0.187, 0.11, 0.034, 0.127, 0.073, 0.006);
-  for (let j = 0; j < 5; j++)
-    box(p, j === 4 ? m.yellow : m.iron, 0.294, 0.147 + j * 0.02, 0.112, 0.014, 0.015, 0.041, 0.004);
+  for (const x of [0.305, -0.281]) {
+    const z = x > 0.25 ? 0.205 : -0.196;
+    cylinder(p, m.tire, x, 0.218, z, 0.026, 0.02, 14);
+    cylinder(p, m.tire, x, 0.045, z, 0.029, 0.028, 14);
+  }
+  for (const z of [-0.119, 0.091]) {
+    disc(p, m.tire, 0.305, 0.319, z, 0.0255, 0.023, 18);
+    box(p, m.black, 0.329, 0.315, z, 0.033, 0.056, 0.016, 0.004);
+  }
+  disc(p, m.tire, 0.305, 0.319, -0.02, 0.025, 0.067, 18);
+  rod(p, m.tire, [0.305, 0.319, -0.02], [0.258, 0.319, -0.02], 0.023, 14);
+  rod(p, m.black, [0.253, 0.319, -0.02], [0.265, 0.319, -0.02], 0.027, 16);
+  rod(p, m.tire, [0.242, 0.319, -0.02], [0.255, 0.319, -0.02], 0.018, 8);
+  for (let i = 0; i < 2; i++) {
+    const x = 0.228 + i * 0.023;
+    hose(
+      p,
+      m.ivory,
+      [
+        [x, 0.021, 0.225],
+        [x, 0.039, 0.094],
+        [x, 0.124, -0.018],
+        [x, 0.143, -0.078],
+        [0.342, 0.143, -0.078 - i * 0.029],
+      ],
+      0.0065,
+    );
+    disc(p, m.trim, x, 0.031, 0.163, 0.0093, 0.015, 8);
+    rod(p, m.trim, [0.288, 0.143, -0.076 - i * 0.023], [0.311, 0.143, -0.076 - i * 0.023], 0.011, 8);
+  }
+  // Translucent cover, colored blade fuses and a terminal bank.
+  box(p, m.tire, 0.325, 0.18, 0.077, 0.032, 0.136, 0.088, 0.007);
+  for (const side of [-1, 1])
+    for (let j = 0; j < 5; j++) {
+      const y = 0.136 + j * 0.021;
+      rod(p, m.steel, [0.295, y, 0.077 + side * 0.035], [0.31, y, 0.077 + side * 0.035], 0.005, 8);
+      box(
+        p,
+        [m.yellow, m.hot, m.blue, m.yellow, m.hot][j],
+        0.297,
+        y,
+        0.077 + side * 0.014,
+        0.022,
+        0.011,
+        0.021,
+        0.002,
+        1,
+      );
+    }
+  box(
+    p,
+    finish(0xd1d8de, 0.27, 0.28, { transparent: true, opacity: 0.31, depthWrite: false }),
+    0.295,
+    0.18,
+    0.077,
+    0.031,
+    0.137,
+    0.091,
+    0.007,
+  );
+  // Flexible black loom follows the far wall and comes through the divider.
+  hose(
+    p,
+    m.tire,
+    [
+      [0.17, 0.037, 0.242],
+      [0.197, 0.04, 0.129],
+      [0.256, 0.061, 0.015],
+      [0.298, 0.072, -0.135],
+      [0.358, 0.079, -0.137],
+    ],
+    0.012,
+  );
+  for (let i = 0; i < 16; i++)
+    disc(p, m.black, 0.171 + 0.00183 * i, 0.037 + 0.00025 * i, 0.232 - i * 0.0065, 0.014, 0.0029, 9);
+  for (const z of [-0.138, 0.15]) rod(p, m.tire, [0.334, 0.081, z], [0.361, 0.081, z], 0.02, 15);
   for (let j = 0; j < 3; j++)
     hose(
       p,
       [m.hot, m.blue, m.greenWire][j],
       [
-        [0.282, 0.13 + 0.025 * j, 0.121],
-        [0.219, 0.112, 0.167],
-        [0.181, 0.057, 0.243],
-        [0.128 + 0.014 * j, 0.037, 0.245],
+        [0.311, 0.129 + 0.021 * j, 0.117],
+        [0.27, 0.119 + 0.017 * j, 0.142],
+        [0.215, 0.051, 0.158 + 0.011 * j],
+        [0.179, 0.046, 0.193],
       ],
-      0.0037,
+      0.0035,
     );
   return batch(p, "battery");
 }
 function inverter(root, m) {
   const p = group(root, -0.743, 0.914, 0.267);
-  platform(p, m);
-  const casework = group(p, -0.058, 0.11, 0.014);
-  box(casework, m.victron, 0, 0, 0, 0.235, 0.158, 0.411, 0.023);
-  box(casework, m.victron, 0, 0.07, 0, 0.223, 0.037, 0.335, 0.01);
+  platform(p, m, false);
+  // Formed shell and mounting feet follow the 12/1200 dimension drawing.
+  const body = group(p, -0.053, 0.0155, -0.009);
+  const section = [
+    [-0.094, 0],
+    [-0.091, 0.044],
+    [-0.081, 0.106],
+    [-0.076, 0.112],
+    [-0.059, 0.115],
+    [0.059, 0.115],
+    [0.076, 0.112],
+    [0.081, 0.106],
+    [0.091, 0.044],
+    [0.094, 0],
+  ];
+  extrude(body, m.victron, section, 0.294, 0.0016);
   for (const s of [-1, 1]) {
-    box(casework, m.blue, 0, 0.001, s * 0.188, 0.243, 0.161, 0.042, 0.01);
-    box(casework, m.black, 0, 0.001, s * 0.211, 0.206, 0.132, 0.015, 0.008);
-    for (let i = 0; i < 13; i++)
-      for (let j = 0; j < 3; j++)
-        box(casework, m.iron, -0.081 + 0.013 * i, 0.023 * j - 0.001, s * 0.221, 0.005, 0.016, 0.005);
-    for (const x of [-0.088, 0.088])
-      for (const y of [-0.047, 0.047]) disc(casework, m.rim, x, y, 0.224 * s, 0.006, 0.007, 6);
-    box(casework, m.blue, 0.126 * s, -0.071, 0, 0.039, 0.017, 0.36, 0.007);
-    for (const z of [-0.151, 0.151]) stud(casework, m, 0.132 * s, -0.059, z);
+    const cap = extrude(body, m.blue, section, 0.029, 0.0014);
+    cap.position.z = 0.157 * s;
+    cap.scale.x = 1.02;
+    cap.scale.y = 1.013;
+    box(body, m.black, 0, 0.056, s * 0.163, 0.166, 0.104, 0.021, 0.005);
+    for (let j = 0; j < 8; j++)
+      for (let i = 0; i < 25; i++) {
+        const x = 0.0063 * (i - 12),
+          y = 0.011 + j * 0.0125;
+        if (
+          (s > 0 && Math.abs(x) < 0.036 && Math.abs(y - 0.058) < 0.035) ||
+          (s < 0 &&
+            ((Math.abs(x - 0.017) < 0.021 && Math.abs(y - 0.051) < 0.028) || (x < -0.023 && y < 0.07)))
+        )
+          continue;
+        box(body, m.iron, x, y, s * 0.174, 0.0031, 0.0096, 0.0015);
+      }
+    for (let i = 0; i < 4; i++)
+      box(body, m.blue, s * (0.093 - i * 0.0015), 0.012 + 0.009 * i, 0, 0.005, 0.003, 0.286, 0.001, 1);
+    for (const z of [-0.116, 0.118]) {
+      const lug = extrude(
+        body,
+        m.blue,
+        [
+          [0.083, -0.027],
+          [0.112, -0.017],
+          [0.116, -0.009],
+          [0.116, 0.01],
+          [0.112, 0.017],
+          [0.083, 0.027],
+        ],
+        0.003,
+        0.0008,
+      );
+      lug.rotation.x = -half;
+      lug.rotation.z = s < 0 ? Math.PI : 0;
+      lug.position.set(0, 0.002, z);
+      stud(body, m, s * 0.102, 0.006, z);
+    }
+    // Two raised ridges frame the blue panel and the orange stripe.
+    box(body, m.blue, s * 0.058, 0.115, 0, 0.002, 0.0028, 0.333);
   }
-  decal(casework, 0, 0.089, 0, 0.326, 0.2, (g, w, h) => {
-    g.fillStyle = "#16658c";
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = "#ff8a2f";
-    g.fillRect(0, 204, w, 11);
-    g.fillStyle = "white";
-    g.font = "bold 30px Arial";
-    g.fillText("victron energy", 22, 53);
-    g.font = "22px Arial";
-    g.fillText("pure sinewave inverter", 254, 121);
-    g.font = "bold 44px Arial";
-    g.fillText("Phoenix 12 | 1200", 134, 174, 359);
-  });
+  // Power and status details are visible when orbiting down to the end cap.
   for (const s of [-1, 1]) {
+    const x = 0.017 + s * 0.0085;
+    box(body, s > 0 ? m.hot : m.tire, x, 0.053, -0.187, 0.016, 0.047, 0.028, 0.002);
+    disc(body, m.iron, x, 0.063, -0.202, 0.005, 0.004, 12);
+    disc(body, m.copper, x, 0.043, -0.201, 0.0064, 0.007, 12);
+    disc(body, s < 0 ? m.hot : m.greenWire, -0.038 + s * 0.007, 0.057, -0.175, 0.0025, 0.004, 12);
+  }
+  box(body, m.black, -0.037, 0.039, -0.176, 0.029, 0.018, 0.008, 0.001);
+  box(body, m.tire, -0.037, 0.039, -0.18, 0.022, 0.013, 0.006, 0.001).rotation.y = -0.15;
+  box(body, m.pcb, -0.028, 0.016, -0.177, 0.012, 0.011, 0.009);
+  for (let i = 0; i < 2; i++) disc(body, m.brass, -0.031 + 0.006 * i, 0.016, -0.182, 0.002, 0.001, 9);
+  disc(body, m.rim, -0.056, 0.011, -0.178, 0.008, 0.009, 6);
+  // Recessed AC outlet.
+  box(body, m.tire, 0, 0.058, 0.175, 0.066, 0.062, 0.004, 0.002);
+  for (const x of [-0.009, 0.009]) box(body, m.black, x, 0.066, 0.178, 0.0035, 0.014, 0.002, 0.0007);
+  disc(body, m.black, 0, 0.047, 0.178, 0.0049, 0.002, 14);
+  decal(body, 0, 0.1171, 0, 0.284, 0.112, (g, w, h) => {
+    g.fillStyle = "#16769a";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "#ff8521";
+    g.fillRect(14, 197, w - 28, 13);
+    g.fillStyle = "#fff";
+    g.font = "bold 18px Arial";
+    g.fillText("victron energy", 18, 126);
+    g.font = "19px Arial";
+    g.fillText("pure sinewave inverter", 270, 120, 218);
+    g.font = "bold 26px Arial";
+    g.fillText("Phoenix 12 | 1200", 269, 152, 218);
+  });
+  // Insulated cable loops and the selector on the plywood divider.
+  for (const s of [-1, 1]) {
+    const x = -0.036 + s * 0.0085,
+      cable = s < 0 ? m.tire : m.hot;
+    disc(p, cable, x, 0.058, -0.214, 0.007, 0.011, 14);
     hose(
       p,
-      s < 0 ? m.tire : m.hot,
+      cable,
       [
-        [-0.03 + 0.043 * s, 0.081, -0.191],
-        [0.068 + 0.022 * s, 0.084, -0.217],
-        [0.163 + 0.023 * s, 0.085, -0.145],
-        [0.184 + 0.015 * s, 0.068, 0.122],
-        [0.307, 0.128, 0.229],
+        [x, 0.058, -0.216],
+        [x + 0.016, 0.05 + s * 0.008, -0.224],
+        [0.086, 0.049 + s * 0.008, -0.221],
+        [0.133 + s * 0.012, 0.05, -0.173],
+        [0.159 + s * 0.009, 0.041, -0.071],
+        [0.159 + s * 0.009, 0.048, 0.086],
+        [0.202, 0.067 + s * 0.009, 0.177],
+        [0.342, 0.081 + s * 0.009, 0.194],
       ],
-      0.008,
+      0.006,
+      false,
+      32,
+      9,
+    );
+    box(p, m.ply, 0.159, 0.023, s * 0.064, 0.079, 0.014, 0.028, 0.003);
+    hose(
+      p,
+      m.black,
+      [
+        [0.131, 0.026, s * 0.064],
+        [0.145, 0.054, s * 0.064],
+        [0.174, 0.054, s * 0.064],
+        [0.19, 0.026, s * 0.064],
+      ],
+      0.006,
+      false,
+      10,
+      6,
     );
   }
-  box(p, m.trim, 0.293, 0.184, 0.121, 0.087, 0.148, 0.131, 0.012);
-  box(p, m.iron, 0.242, 0.184, 0.121, 0.027, 0.116, 0.109, 0.005);
-  rod(p, m.black, [0.205, 0.186, 0.121], [0.239, 0.186, 0.121], 0.036, 24);
-  box(p, m.black, 0.199, 0.19, 0.128, 0.026, 0.021, 0.093, 0.01).rotation.x = -0.69;
+  for (const [y, z, r] of [
+    [0.081, 0.194, 0.022],
+    [0.078, -0.183, 0.017],
+  ])
+    rod(p, m.tire, [0.328, y, z], [0.36, y, z], r, 18);
+  box(p, m.ivory, 0.296, 0.172, 0.108, 0.091, 0.154, 0.149, 0.011);
+  box(p, m.iron, 0.244, 0.172, 0.108, 0.017, 0.127, 0.128, 0.006);
+  for (const s of [-1, 1])
+    for (const t of [-1, 1])
+      rod(
+        p,
+        m.steel,
+        [0.23, 0.172 + s * 0.052, 0.108 + t * 0.05],
+        [0.24, 0.172 + s * 0.052, 0.108 + t * 0.05],
+        0.0048,
+        9,
+      );
+  rod(p, m.black, [0.218, 0.172, 0.108], [0.24, 0.172, 0.108], 0.046, 28);
+  rod(p, m.tire, [0.209, 0.172, 0.108], [0.219, 0.172, 0.108], 0.036, 24);
+  const knob = group(p, 0.193, 0.172, 0.108);
+  knob.rotation.x = -0.59;
+  box(knob, m.black, 0, 0, 0, 0.042, 0.019, 0.074, 0.009);
+  box(knob, m.trim, -0.022, 0, -0.018, 0.002, 0.005, 0.025);
+  rod(p, m.iron, [0.332, 0.16, -0.013], [0.345, 0.16, -0.013], 0.016, 14);
   hose(
     p,
     m.blue,
     [
-      [0.305, 0.13, 0.117],
-      [0.219, 0.097, 0.125],
-      [0.185, 0.083, 0.229],
-      [0.042, 0.069, 0.231],
+      [0.297, 0.158, 0.051],
+      [0.291, 0.157, 0.004],
+      [0.311, 0.16, -0.014],
+      [0.343, 0.16, -0.013],
     ],
-    0.012,
+    0.007,
   );
   return batch(p, "inverter");
 }
-
 function panel(root, m) {
   const p = group(root, 0.824, 1.373, -0.614);
   // Folded steel box with exposed breakers, terminal rows and bundled leads.
@@ -242,8 +481,8 @@ function panel(root, m) {
         g.fillStyle = "#1b1b22";
         g.fillRect(0, 0, w, h);
         g.fillStyle = "#f2eeee";
-        g.font = "bold 146px Arial";
-        g.fillText("ON", 55, 172);
+        g.font = "bold 128px Arial";
+        g.fillText("ON / I", 43, 176);
       },
       false,
     );
@@ -266,7 +505,7 @@ function panel(root, m) {
         [-0.044, -0.124, port],
         [0.014, -0.084, z - 0.045],
         [-0.028, 0.034 - j * 0.017, -0.107],
-        [-0.024, 0.106 - 0.026 * j, -0.188],
+        [-0.024, 0.104 - 0.028 * j, -0.185],
       ],
       0.0043,
     );
@@ -277,7 +516,7 @@ function panel(root, m) {
         [-0.044, -0.124, port],
         [-0.055, -0.062, z + 0.054],
         [0.019, -0.051, 0.121],
-        [-0.024, 0.081 - 0.026 * j, 0.177],
+        [-0.024, 0.076 - 0.028 * j, 0.185],
       ],
       0.003,
     );
@@ -302,8 +541,165 @@ function panel(root, m) {
     ],
     0.005,
   );
-  for (let y = 0; y < 14; y++) box(p, m.black, -0.011, -0.157 + y * 0.023, 0.231, 0.085, 0.008, 0.004);
+  // Folded return around the opening, punched knockouts and vent slots.
+  for (const side of [-1, 1]) {
+    box(p, m.tire, -0.079, side * 0.175, 0, 0.006, 0.017, 0.466);
+    box(p, m.tire, -0.078, 0, side * 0.231, 0.011, 0.348, 0.016);
+    for (let i = 0; i < 10; i++)
+      box(p, m.black, -0.012, -0.137 + i * 0.03, side * 0.231, 0.073, 0.012, 0.004);
+    for (let j = 0; j < 2; j++) {
+      const z = side * (0.053 + 0.076 * j);
+      const knockout = ring(p, m.tire, 0.051, -0.059, z, 0.024, 0.0022, 18, 5);
+      knockout.rotation.y = half;
+      rod(p, m.iron, [0.048, -0.059, z], [0.053, -0.059, z], 0.022, 17);
+    }
+    for (let i = 0; i < 4; i++) {
+      const z = -0.108 + i * 0.072;
+      cylinder(p, m.rim, 0.009, side * 0.177, z, 0.019, 0.003, 18);
+      cylinder(p, m.iron, 0.009, side * 0.174, z, 0.017, 0.005, 18);
+    }
+  }
+  // Replace the repeated flat cap with lugs and a folded handle.
+  for (let j = 0; j < 6; j++) {
+    const z = -0.123 + 0.047 * j;
+    box(p, m.tire, -0.106, 0.079, z, 0.012, 0.019, 0.034, 0.003, 1);
+    for (let i = -1; i <= 1; i++) box(p, m.iron, -0.112, 0.079 + 0.004 * i, z, 0.003, 0.0016, 0.027);
+    box(p, m.iron, -0.075, 0.016, z, 0.005, 0.002, 0.015).rotation.x = 0.92;
+    box(p, m.iron, -0.075, 0.016, z, 0.005, 0.002, 0.015).rotation.x = 0.92 + half;
+    box(p, m.iron, -0.079, 0.001, z, 0.021, 0.009, 0.039);
+    const port = -0.104 + j * 0.035;
+    rod(p, j === 2 ? m.amber : m.ivory, [-0.054, -0.12, port], [-0.026, -0.12, port], 0.014, 13);
+    ring(p, m.tire, -0.055, -0.12, port, 0.011, 0.002, 14, 6).rotation.y = half;
+  }
   return batch(p, "breakers");
+}
+// A separate view of the component side. The tactile switches and four
+// diffused lenses share state with the faceplate on the right.
+function board(parent, m) {
+  const pcb = group(parent, 0.019, 0.015, -0.075);
+  pcb.rotation.y = -half;
+  box(pcb, m.pcb, 0, 0, 0, 0.114, 0.148, 0.004, 0.0018);
+  const mask = drawing(384, 512, (g, w, h) => {
+    g.fillStyle = "#117951";
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#37a56e";
+    g.lineWidth = 2;
+    const rand = seed(75);
+    for (let i = 0; i < 28; i++) {
+      const x = 22 + rand() * (w - 44),
+        y = rand() * h;
+      const x1 = 42 + rand() * (w - 84),
+        s = x1 < x ? -1 : 1;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x, y + 24);
+      g.lineTo(x + 19 * s, y + 43);
+      g.lineTo(x1, y + 43);
+      g.lineTo(x1, y + 118);
+      g.stroke();
+    }
+    g.fillStyle = "#ebeacf";
+    g.font = "12px monospace";
+    g.fillText("LEVEL     J1", 248, 31);
+  });
+  mask.userData.switches = true;
+  plane(pcb, finish(0xffffff, 0.49, 0.16, { map: mask }), 0, 0, 0.0024, 0.113, 0.147);
+  for (const s of [-1, 1])
+    for (const t of [-1, 1]) {
+      const x = 0.049 * s,
+        y = 0.066 * t;
+      disc(pcb, m.brass, x, y, 0.003, 0.0056, 0.0014, 13);
+      disc(pcb, m.steel, x, y, 0.005, 0.0042, 0.004, 8);
+      for (const a of [0, half]) box(pcb, m.iron, x, y, 0.007, 0.005, 0.0009, 0.0005).rotation.z = a + 0.3;
+      disc(pcb, m.brass, x, y, -0.008, 0.0043, 0.015, 10);
+    }
+  // Quad comparator and gull-wing legs. Keep the part ID readable on zoom.
+  box(pcb, m.black, -0.027, 0.019, 0.008, 0.016, 0.046, 0.009, 0.001);
+  const id = drawing(200, 68, (g, w, h) => {
+    g.fillStyle = "#252731";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "#e2e2e0";
+    g.font = "bold 31px monospace";
+    g.fillText("LM339N", 20, 43);
+  });
+  plane(pcb, finish(0xffffff, 0.52, 0.15, { map: id }), -0.027, 0.019, 0.013, 0.039, 0.013).rotation.z =
+    -half;
+  disc(pcb, m.iron, -0.031, 0.039, 0.013, 0.0015, 0.0008, 10);
+  for (const s of [-1, 1])
+    for (let i = 0; i < 7; i++) {
+      const y = 0.003 + i * 0.0053,
+        x = -0.027 + 0.0098 * s;
+      box(pcb, m.steel, x, y, 0.007, 0.005, 0.0021, 0.002);
+      disc(pcb, m.steel, x + 0.002 * s, y, 0.005, 0.0019, 0.0046, 8);
+    }
+  const lamps = [],
+    keys = [];
+  for (let j = 0; j < 4; j++) {
+    const y = 0.044 - j * 0.0195;
+    const lens = finish(0xb31a12, 0.18, 0.09, { emissive: 0xff260b, emissiveIntensity: 0 });
+    lamps.push(lens);
+    for (const s of [-1, 1]) disc(pcb, m.steel, -0.049 + s * 0.0019, y, 0.007, 0.0009, 0.009, 7);
+    disc(pcb, lens, -0.049, y, 0.013, 0.0042, 0.007, 14);
+    oval(pcb, lens, -0.049, y, 0.016, 0.0083, 0.0083, 0.01, 12);
+  }
+  for (let i = 0; i < 5; i++) {
+    const y = 0.037 - i * 0.0235;
+    const button = finish(0x434651, 0.39, 0.13);
+    button.userData.switchIndex = i;
+    keys.push(button);
+    box(pcb, m.steel, 0.029, y, 0.0065, 0.015, 0.015, 0.007, 0.001);
+    disc(pcb, button, 0.029, y, 0.014, 0.0057, 0.013, 16);
+    disc(pcb, button, 0.029, y, 0.021, 0.0041, 0.003, 14);
+    for (const s of [-1, 1])
+      for (const t of [-1, 1])
+        disc(pcb, m.iron, 0.029 + 0.0057 * s, y + 0.0057 * t, 0.0098, 0.0011, 0.002, 8);
+    if (i > 0) box(pcb, m.rim, 0.029, y + 0.011, 0.003, 0.018, 0.0006, 0.0005);
+  }
+  for (let row = 0; row < 5; row++) {
+    for (let i = 0; i < (row < 2 ? 5 : 10); i++) {
+      const x = 0.014 - i * 0.0065,
+        y = 0.038 - row * 0.021;
+      const paint = [m.ivory, m.piping, m.hot, m.rim, m.blue][(row * 2 + i) % 5];
+      cylinder(pcb, paint, x, y, 0.006, 0.0023, 0.01, 8);
+      for (const k of [-1, 1]) {
+        cylinder(pcb, k === 1 ? m.copper : m.tire, x, y + k * 0.0025, 0.006, 0.0024, 0.00095, 8);
+        disc(pcb, m.steel, x, y + k * 0.0068, 0.0042, 0.0017, 0.0036, 7);
+        cylinder(pcb, m.steel, x, y + k * 0.0055, 0.0056, 0.00084, 0.0029, 6);
+      }
+    }
+  }
+  disc(pcb, m.blue, 0.045, -0.018, 0.011, 0.0058, 0.017, 16);
+  disc(pcb, m.steel, 0.045, -0.018, 0.02, 0.0048, 0.001, 16);
+  // Connector and harness behind the loose cover.
+  box(pcb, m.hot, 0.061, 0.018, 0.009, 0.022, 0.043, 0.014, 0.002);
+  for (let i = 0; i < 7; i++) {
+    const y = 0.034 - 0.0056 * i;
+    box(pcb, m.copper, 0.052, y, 0.01, 0.016, 0.0017, 0.0017);
+    box(pcb, m.iron, 0.062, y, 0.016, 0.008, 0.003, 0.003);
+    hose(
+      pcb,
+      [m.yellow, m.tire, m.hot, m.blue, m.trim, m.greenWire, m.piping][i],
+      [
+        [0.071, y, 0.009],
+        [0.084, y - 0.011, 0.009],
+        [0.089 + i * 0.002, -0.048, 0.015],
+        [0.074 + i * 0.003, -0.117 - i * 0.003, 0.041],
+        [0.129, -0.117 - i * 0.003, 0.068],
+        [0.14 + i * 0.003, -0.042, 0.082],
+        [0.146 + i * 0.003, 0, 0.109],
+      ],
+      0.00175,
+      false,
+      32,
+      6,
+    );
+  }
+  box(pcb, m.tire, 0.095, -0.047, 0.014, 0.018, 0.004, 0.008, 0.002);
+  box(pcb, m.tire, 0.149, -0.044, 0.082, 0.024, 0.004, 0.008, 0.002);
+  return (index, count) => {
+    lamps.forEach((led, i) => (led.emissiveIntensity = 4 - i <= count ? 2.1 : 0));
+    keys.forEach((key, i) => key.color.setHex(index === i ? 0xff973c : 0x373840));
+  };
 }
 function monitor(root, m) {
   const p = group(root, 0.768, 1.578, 0.417);
@@ -311,6 +707,7 @@ function monitor(root, m) {
   const front = group(p, -0.09, 0, 0.086);
   front.rotation.y = 0.216;
   box(front, m.trim, 0, 0, 0, 0.027, 0.161, 0.123, 0.009);
+  const updateBoard = board(p, m);
   const labels = ["GREY", "BLACK", "FRESH", "BATTERY", "LPG"];
   const display = drawing(512, 640, () => {});
   display.userData.gauge = true;
@@ -326,6 +723,7 @@ function monitor(root, m) {
   function test(index = -1) {
     const levels = [2, 1, 3, 4, 3];
     const count = levels[index] || 0;
+    updateBoard(index, count);
     lamps.forEach((lamp, j) => {
       lamp.emissiveIntensity = 4 - j <= count ? 2.8 : 0;
     });
@@ -367,107 +765,194 @@ function monitor(root, m) {
   }
   test();
   box(p, m.wood, 0.045, 0.007, -0.075, 0.031, 0.211, 0.159, 0.006);
-  box(p, m.pcb, 0.025, 0.015, -0.075, 0.018, 0.145, 0.111, 0.004);
-  for (let i = 0; i < 9; i++) {
-    const z = -0.12 + i * 0.011;
-    box(p, m.copper, 0.014, 0.028, z, 0.002, 0.091, 0.0013);
-    for (let j = 0; j < 5; j++)
-      rod(p, m.steel, [0.012, -0.016 + 0.019 * j, z], [0.016, -0.016 + 0.019 * j, z], 0.0024, 8);
-    const mat = [m.blue, m.yellow, m.hot, m.tire, m.greenWire, m.trim][i % 6];
-    hose(
-      p,
-      mat,
-      [
-        [0.011, -0.028, z],
-        [-0.011, -0.052, z - 0.017],
-        [-0.026, -0.113, z - 0.023],
-        [-0.01, -0.122, 0.003 + i * 0.003],
-        [0.017, -0.05, 0.018 + i * 0.004],
-        [-0.011, 0.018, 0.019 + i * 0.007],
-        [-0.081, 0.017, 0.063 + i * 0.007],
-      ],
-      0.0017,
-    );
-  }
-  for (let j = 0; j < 3; j++) box(p, m.black, 0.01, 0.071 - j * 0.027, -0.078, 0.014, 0.014, 0.044, 0.003);
-  for (let j = 0; j < 2; j++)
-    cylinder(p, m.yellow, -0.018, -0.11, -0.118 + 0.035 * j, 0.007, 0.031, 8, 0.014);
-  for (const s of [-1, 1]) rod(p, m.steel, [0.004, 0.074 * s, -0.13], [0.023, 0.074 * s, -0.13], 0.004, 10);
   return { part: batch(p, "monitor"), test };
 }
 function loom(root, m) {
   const g = group(root);
-  // Expose a section of the cabinet back and the channel beneath the dinette.
+  const feed = traceLight(m.hot),
+    rise = traceLight(m.hot);
+  // Cut back the bench tops and the center of the floor chase. The cross
+  // section is arranged to show the three main runs in a single view.
+  box(g, m.wood, -0.743, 1.088, 0.021, 0.724, 0.329, 0.024, 0.004);
   box(g, m.wood, 0.977, 1.356, -0.083, 0.045, 0.888, 2.012, 0.006);
-  for (const z of [-1.061, -0.152, 0.869]) box(g, m.ply, 0.816, 1.323, z, 0.314, 0.797, 0.039);
+  for (const z of [-1.061, 0.869]) box(g, m.ply, 0.816, 1.323, z, 0.314, 0.797, 0.039, 0.004);
   box(g, m.ply, 0.817, 0.945, -0.077, 0.401, 0.067, 2.023);
-  const looms = [m.hot, m.tire, m.blue, m.greenWire, m.yellow, m.trim];
-  for (let j = 0; j < looms.length; j++) {
-    const mat = looms[j],
-      offset = 0.017 * j;
+  box(g, m.ply, 0.816, 1.466, -0.152, 0.314, 0.515, 0.039, 0.003);
+  box(g, m.wood, 0.816, 1.008, -0.152, 0.314, 0.064, 0.039, 0.003);
+  for (const z of [-1.055, -0.151, 0.868]) {
+    box(g, m.wood, 0.82, 1.737, z, 0.337, 0.044, 0.055, 0.003);
+    for (const x of [0.684, 0.94]) cylinder(g, m.iron, x, 1.76, z, 0.006, 0.004, 8);
+  }
+  // Short strips of corrugated conduit and the clips that hold them down.
+  box(g, m.iron, 0.119, 0.9, -0.985, 0.994, 0.011, 0.139, 0.004);
+  for (const z of [-1.052, -0.918]) box(g, m.rim, 0.119, 0.921, z, 0.999, 0.042, 0.01, 0.004);
+  for (let i = 0; i < 4; i++) {
+    const x = -0.205 + i * 0.228;
+    box(g, m.iron, x, 0.947, -0.985, 0.018, 0.009, 0.151, 0.004, 1);
+    for (const z of [-1.049, -0.922]) cylinder(g, m.steel, x, 0.954, z, 0.0054, 0.006, 8);
+  }
+  for (const [x, len] of [
+    [-0.331, 0.122],
+    [0.29, 0.144],
+  ]) {
+    rod(g, m.black, [x, 0.922, -0.965], [x + len, 0.922, -0.965], 0.022, 12);
+    for (let i = 0; i < len; i += 0.009)
+      rod(g, m.tire, [x + i, 0.922, -0.965], [x + i + 0.004, 0.922, -0.965], 0.024, 10);
+  }
+  for (let j = 0; j < 5; j++) {
+    const d = 0.015 * j;
+    const path = [
+      [-0.395, 0.994, -1.028],
+      [-0.346, 0.986, -1.04 + d],
+      [-0.291, 0.927, -1.026 + d],
+      [-0.147, 0.916, -1.019 + d],
+      [0.133, 0.916, -1.019 + d],
+      [0.436, 0.921, -1.019 + d],
+      [0.568, 0.955, -1.009 + d],
+      [0.676, 1.035, -0.968 + d],
+    ];
+    const end =
+      j < 2
+        ? [
+            [0.751, 1.082, -0.886 + d],
+            [0.811, 1.108, -0.583 + d],
+            [0.813, 1.135, -0.293 + d],
+            [0.818, 1.115, 0.001 + d],
+            [0.812, 1.202, 0.061 + d],
+          ]
+        : [
+            [0.728, 1.094, -0.917 + d],
+            [0.781, 1.119, -0.807 + d],
+            [0.814, 1.232, -0.749 + d],
+          ];
     hose(
       g,
-      mat,
-      [
-        [-0.488, 1.051, -1.011],
-        [-0.419, 1.031, -1.116 + offset],
-        [-0.331, 0.988, -1.113 + offset],
-        [-0.1, 0.928, -1 + offset],
-        [0.351, 0.941, -0.967 + offset],
-        [0.697, 1.007, -0.955 + offset],
-        [0.743, 1.148, -0.792 + offset],
-        [0.819, 1.311, -0.697 + offset],
-      ],
-      0.007,
-    );
-    hose(
-      g,
-      mat,
-      [
-        [-0.62, 1.006, -1.016],
-        [-0.459, 1.055, -1.072 + offset],
-        [-0.449, 0.952, -0.863],
-        [-0.454 + offset, 0.945, -0.476],
-        [-0.474 + offset, 0.959, -0.081],
-        [-0.448, 1.047, 0.144 + offset],
-        [-0.463, 1.033, 0.421 + offset * 0.4],
-        [-0.555, 1.014, 0.419],
-      ],
-      0.0059,
-    );
-    hose(
-      g,
-      mat,
-      [
-        [0.797, 1.134, -0.416],
-        [0.791, 1.096, -0.251],
-        [0.678, 1.079, 0.088 + offset],
-        [0.714, 1.222, 0.32 + offset],
-        [0.81, 1.541, 0.29 + offset],
-      ],
-      0.0052,
+      [feed.material, m.black, m.trim, m.tire, m.greenWire][j],
+      [...path, ...end],
+      j === 0 ? 0.009 : 0.0066,
+      false,
+      48,
     );
   }
-  for (let i = 0; i < 5; i++) box(g, m.iron, 0.263 - i * 0.14, 0.936, -0.939, 0.024, 0.027, 0.133, 0.008);
-  // A visible channel runs up to the ceiling fittings along the wall.
-  for (let i = 0; i < 3; i++)
+  // The two short heavy leads leave the battery bay for the opposite seat.
+  box(g, m.wood, -0.343, 0.908, -0.269, 0.116, 0.024, 1.49, 0.006);
+  for (let j = 0; j < 3; j++) {
+    const x = -0.361 + j * 0.018;
+    const wire = [m.tire, m.hot, m.blue][j];
     hose(
       g,
-      [m.yellow, m.hot, m.tire][i],
+      wire,
       [
-        [0.759, 1.496, 0.32 + i * 0.012],
-        [0.802, 1.603, 0.633 + i * 0.012],
-        [0.941, 1.669, 0.785 + i * 0.019],
-        [1.021, 1.854, 0.785 + i * 0.019],
-        [1.039, 2.824, 0.785 + i * 0.019],
-        [1.019, 3.026, 0.756 + i * 0.018],
-        [0.052, 3.02, 0.207 + i * 0.018],
+        [-0.388, 0.994, -1.027 + j * 0.006],
+        [x, 0.987, -0.984],
+        [x, 0.94, -0.865],
+        [x, 0.931, -0.657],
+        [x, 0.929, -0.307],
+        [x, 0.932, -0.053],
+        [x, 0.93, 0.19],
+        [x, 0.949, 0.401],
+        [x, 0.99, 0.456],
+        [-0.4, 0.992, 0.461],
       ],
-      0.0051,
+      0.0074,
+      false,
+      40,
     );
-  box(g, m.trim, 0.08, 3.019, 0.188, 0.173, 0.047, 0.283, 0.016);
-  for (const s of [-1, 1]) box(g, m.led, 0.08, 2.99, 0.188 + 0.073 * s, 0.151, 0.029, 0.109, 0.013);
-  return batch(g);
+  }
+  for (let i = 0; i < 5; i++) {
+    const z = -0.873 + i * 0.29;
+    hose(
+      g,
+      m.iron,
+      [
+        [-0.386, 0.919, z],
+        [-0.367, 0.944, z],
+        [-0.315, 0.944, z],
+        [-0.298, 0.921, z],
+      ],
+      0.006,
+      false,
+      9,
+      6,
+    );
+    for (const x of [-0.385, -0.298]) cylinder(g, m.steel, x, 0.924, z, 0.005, 0.01, 6);
+  }
+  // Low-voltage panel beside the steel breaker box.
+  box(g, m.black, 0.876, 1.317, 0.068, 0.116, 0.246, 0.216, 0.013);
+  box(g, m.iron, 0.813, 1.317, 0.068, 0.018, 0.221, 0.192, 0.012);
+  for (let i = 0; i < 6; i++) {
+    const y = 1.247 + 0.029 * i;
+    for (const s of [-1, 1]) {
+      box(
+        g,
+        [m.yellow, m.hot, m.blue, m.greenWire][(i + (s === 1 ? 2 : 0)) % 4],
+        0.799,
+        y,
+        0.068 + s * 0.051,
+        0.032,
+        0.014,
+        0.058,
+        0.003,
+        1,
+      );
+      box(g, m.brass, 0.786, y, 0.068 + s * 0.051, 0.01, 0.004, 0.032);
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    const z = i * 0.011;
+    hose(
+      g,
+      [m.yellow, m.blue, m.trim, m.tire][i],
+      [
+        [0.846, 1.247, 0.17],
+        [0.883, 1.155, 0.27 + z],
+        [0.879, 1.176, 0.354 + z],
+        [0.869, 1.332, 0.361 + z],
+        [0.815, 1.511, 0.344 + z],
+      ],
+      0.0046,
+      false,
+      24,
+      7,
+    );
+  }
+  // Reveal the route of the light cable with the ceiling liner lifted.
+  box(g, m.wood, 1.115, 2.378, 0.754, 0.039, 1.41, 0.141, 0.006);
+  box(g, m.wood, 0.557, 3.084, 0.183, 1.204, 0.047, 0.119, 0.006);
+  box(g, m.wood, 0.582, 3.084, 0.746, 1.12, 0.047, 0.098, 0.006);
+  box(g, m.ply, 0.077, 3.083, 0.476, 0.084, 0.048, 0.561);
+  for (let i = 0; i < 3; i++) {
+    const dz = i * 0.018;
+    hose(
+      g,
+      [rise.material, m.tire, m.yellow][i],
+      [
+        [0.919, 1.433, 0.134],
+        [0.919, 1.569, 0.21 + dz],
+        [0.935, 1.624, 0.61 + dz],
+        [0.993, 1.715, 0.728 + dz],
+        [1.072, 1.923, 0.728 + dz],
+        [1.082, 2.424, 0.728 + dz],
+        [1.077, 2.928, 0.728 + dz],
+        [0.969, 3.033, 0.728 + dz],
+        [0.553, 3.044, 0.728 + dz],
+        [0.176, 3.04, 0.728 + dz],
+        [0.053 + dz, 3.042, 0.629],
+        [0.055 + dz, 3.037, 0.279],
+      ],
+      0.006,
+      false,
+      55,
+      7,
+    );
+  }
+  for (let i = 0; i < 4; i++) {
+    box(g, m.rim, 1.073, 1.981 + i * 0.289, 0.747, 0.031, 0.019, 0.096, 0.004, 1);
+    box(g, m.rim, 0.193 + i * 0.229, 3.035, 0.747, 0.017, 0.026, 0.078, 0.004, 1);
+  }
+  box(g, m.trim, 0.08, 3.034, 0.188, 0.173, 0.051, 0.283, 0.017);
+  for (const s of [-1, 1]) box(g, m.led, 0.08, 2.999, 0.188 + 0.073 * s, 0.151, 0.029, 0.109, 0.013);
+  return { part: batch(g), feed, rise };
 }
 
 export function wiring(root, m) {
@@ -489,22 +974,32 @@ export function wiring(root, m) {
   };
   const routes = loom(root, m);
   const mat = inspectionMat(root, m);
-  let current;
+  let current,
+    started = -Infinity;
   function select(key) {
     if (key === "power" || key === "monitor") display.test();
     current = key;
     mat(key);
-    routes.visible = key === "power";
+    routes.part.visible = key === "power";
     for (const [id, part] of Object.entries(parts)) part.visible = key === "power" || key === id;
   }
   function light(on) {
-    // Warm traces on the overview are an illustration, not a live circuit.
     const show = on && current === "power";
-    for (const cable of [m.yellow, m.greenWire, m.hot, m.blue]) {
-      cable.emissive.copy(cable.color).multiplyScalar(show ? 0.8 : 0);
+    started = show ? performance.now() : -Infinity;
+    for (const segment of [routes.feed, routes.rise]) {
+      segment.material.emissive.setHex(show ? 0xa43b12 : 0);
+      segment.location.value = -2;
     }
   }
-  return { select, light, test: display.test };
+  function update(now, reduce) {
+    if (current !== "power" || started === -Infinity) return false;
+    const t = reduce ? 1 : Math.min(1, Math.max(0, (now - started) / 2850));
+    routes.feed.location.value = t * 2.91 - 0.22;
+    routes.rise.location.value = t * 2.07 - 0.82;
+    if (t === 1) started = -Infinity;
+    return t < 1;
+  }
+  return { select, light, update, test: display.test };
 }
 
 // The four close studies are laid out on a dark version of the cutting mat

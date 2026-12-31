@@ -69,6 +69,44 @@ export const ledge = [
   [1, 0],
 ];
 
+// A fractured shelf, with a broad top, sharp bedding plane, stepped
+// nose and a few broken corners. The next course can sit well back.
+export function shelf(parent, mat, x, top, z, w, h, d, tilt = 0) {
+  const small = h < 0.557 || w < 0.862 || abs(x) > 9.228;
+  const profile = small
+    ? [
+        [0, 0],
+        [0.079, 0.844],
+        [0.21, 1],
+        [0.836, 1.031],
+        [0.966, 0.909],
+        [1, 0],
+      ]
+    : [
+        [0, 0],
+        [0.05, 0.85],
+        [0.18, 1],
+        [0.43, 0.984],
+        [0.754, 1.041],
+        [0.9, 0.98],
+        [1, 0.911],
+        [1, 0],
+      ];
+  const square = (v) => Math.sign(v) * Math.abs(v) ** 0.406;
+  return sculpt(parent, mat, profile.length - 1, small ? 8 : 12, (t, a) => {
+    const [v, r] = profile[Math.round(t * (profile.length - 1))];
+    const sx = square(cos(a)),
+      sz = square(sin(a));
+    const shear = noise(1.369 * x + sx * 3.47, z + sz * 2.773) - 0.51;
+    const chip = noise(11 * sx + top * 8.12, sz * 12.5 + v * 0.77) - 0.48;
+    const f = r * (0.999 + 0.26 * shear + 0.171 * chip);
+    const wx = w * sx * f,
+      wz = d * sz * f;
+    const y = top + (v - 1) * h + wx * tilt + wz * 0.051 + h * (shear * 0.118 + chip * 0.091) * r;
+    return [x + wx + 0.088 * wz, y, z + wz - 0.076 * wx];
+  });
+}
+
 export function strata(u) {
   return new T.ShaderMaterial({
     side: T.DoubleSide,
@@ -97,13 +135,30 @@ export function strata(u) {
         float erosion=noise2(p*vec2(1.,.69)+.81*bands);
         float patina=noise2(p*vec2(4.21,.39)+.12*ripple);
         float detail=texture2D(weather,p*.073).r;
-        vec3 red=mix(vec3(.215,.04,.028),vec3(.983,.279,.081),smoothstep(.322,.664,erosion));
-        red+=vec3(.138,.094,.063)*smoothstep(.451,.776,bands);
+        vec2 veinUV=vec2(pos.x+.47*pos.z,pos.y-.31*pos.z);
+        float rough=n2(veinUV*43.7);
+        float strataLine=noise2(vec2(pos.x*2.+pos.z*1.94,shelf*12.24));
+        float crack=1.-smoothstep(.004,.048,abs(fract(shelf*2.05+.229*erosion)-.5));
+        float fault=1.-smoothstep(.016,.089,abs(fract(.547*pos.x-.282*pos.z+.11*ripple+.119*shelf)-.5));
+        float chip=.37*rough+.63*strataLine;
+        vec3 red=mix(vec3(.193,.047,.029),vec3(.858,.233,.067),smoothstep(.194,.733,erosion));
+        red+=vec3(.14,.078,.037)*smoothstep(.498,.718,bands);
+        red*=.657+.64*chip;
+        red*=1.-.612*crack*smoothstep(.44,.81,patina)-.412*fault*smoothstep(.389,.67,seams);
+        red*=1.-.173*smoothstep(6.,7.8,pos.y);
         float varnish=smoothstep(.527,.819,patina+.14*ripple)*smoothstep(.68,.93,1.-n.y);
         red*=1.-.68*varnish;
         red*=.864+.23*smoothstep(.269,.72,detail);
-        vec3 shale=mix(vec3(.031,.04,.05),vec3(.25,.22,.172),smoothstep(.21,.82,erosion));
+        // Fresh wet edges, fissures and alternating courses of dark slate.
+        float joint=noise2(vec2(pos.x*.67+pos.z*.72+patina*.102,shelf*2.764));
+        float fissure=1.-smoothstep(.009,.097,abs(fract(shelf*3.447+joint*.763)-.5));
+        float wet=smoothstep(.73,1.16,.611*patina+.47*detail+.45*(1.-abs(n.y)));
+        vec3 shale=mix(vec3(.014,.021,.026),vec3(.236,.194,.146),smoothstep(.129,.83,joint));
+        shale*=.579+.597*erosion+.257*seams;
+        shale*=1.-.421*wet-.247*fissure;
         shale=mix(shale,vec3(.078,.13,.033),smoothstep(.46,.88,n.y)*smoothstep(.37,.74,patina));
+        vec3 face=normalize(cross(dFdx(pos),dFdy(pos)));
+        n=normalize(mix(n,face,mix(.37,.59,forest)));
         vec3 base=mix(red,shale,forest);
         base*=.409+.501*seams+.39*bands+.429*detail;
         n=normalize(n+vec3(.39*(ripple-.46),.89*(bands-.49),.38*(detail-.51)));
@@ -114,10 +169,20 @@ export function strata(u) {
         vec3 indirect=mix(vec3(.425,.392,.518),vec3(.523,.692,.797),forest);
         vec3 color=base*(indirect*sky+lit*vec3(1.884,1.258,.76));
         color+=vec3(1.,.526,.255)*toward*(.043+.41*edge);
-        color+=mix(vec3(.023,.011,.034),vec3(.005,.019,.024),forest)*(1.-lit);
+        color+=mix(vec3(.023,.011,.034),vec3(.004,.006,.009),forest)*(1.-lit);
+        color+=forest*wet*smoothstep(.063,.799,n.y)*vec3(.023,.047,.076);
         vec3 moon=base*(sky*vec3(.061,.126,.291)+lit*vec3(.235,.381,.587))+
           vec3(.009,.017,.045)*(1.+edge*toward);
         color=mix(color,moon,night);
+        if(desert>.5){
+          // Project the long evening shadows of the piers across the bench.
+          float leftBeam=pos.x+(pos.z+16.54)*sun.x;
+          float rightBeam=pos.x+(pos.z+14.51)*sun.x;
+          float a=(1.-smoothstep(.55,.941,abs(leftBeam+5.493)))*smoothstep(-16.56,-15.62,pos.z);
+          float b=(1.-smoothstep(1.37,1.842,abs(rightBeam-.521)))*smoothstep(-14.65,-13.05,pos.z);
+          float footShadow=max(a,b)*(1.-smoothstep(-8.481,-5.012,pos.z))*(1.-smoothstep(1.573,1.943,pos.y));
+          color*=1.-footShadow*vec3(.59,.522,.373);
+        }
         float dust=1.-exp(-max(0.,distanceToStone-11.)*.0042);
         color=mix(color,haze(d),dust*.532);
         gl_FragColor=vec4(color,1.);

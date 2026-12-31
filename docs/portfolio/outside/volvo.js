@@ -8,12 +8,14 @@ import {
   group,
   half,
   hose,
+  mesh,
   plane,
   ring,
   rod,
   shadow,
   turn,
 } from "../arcade/parts.js";
+import { BoxGeometry } from "../../web/vendor/three.module.min.js";
 import { car } from "../arcade/cars.js";
 import { redblock } from "./redblock.js";
 import { vehicle } from "./notes.js";
@@ -49,6 +51,18 @@ function shell(root, m) {
     box(parts, enamel, 0.683 * s, 0.686, 1.602, 0.191, 0.364, 1.272, 0.045);
     const rail = box(parts, enamel, 0.758 * s, 0.873, 1.599, 0.199, 0.036, 1.327, 0.017);
     rail.rotation.x = 0.05;
+    // Folded lips along the joint, narrow seams and the fasteners holding
+    // each fender to its inner wing. Seat every washer on the sloping flange.
+    const wing = group(parts, 0.63 * s, 0.858, 1.603);
+    wing.rotation.x = 0.05;
+    box(wing, enamel, 0, 0, 0, 0.114, 0.012, 1.19, 0.004);
+    box(wing, wire, 0.029 * s, 0.008, 0, 0.006, 0.007, 1.19);
+    box(wing, steel, -0.046 * s, -0.008, 0, 0.007, 0.029, 1.17, 0.003);
+    for (let i = 0; i < 7; i++) {
+      const along = -0.5 + i * 0.168;
+      cylinder(wing, steel, 0, 0.006, along, 0.013, 0.003, 16);
+      cylinder(wing, alloy, 0, 0.011, along, 0.008, 0.008, 6);
+    }
     // Strut towers rise out of the inner wings, each with three studs.
     cylinder(parts, enamel, s * 0.518, 0.59, 1.366, 0.213, 0.502, 28, 0.145);
     cylinder(parts, steel, s * 0.518, 0.851, 1.366, 0.077, 0.017);
@@ -60,8 +74,11 @@ function shell(root, m) {
       cylinder(parts, steel, x, 0.852, z, 0.017, 0.021, 6);
       cylinder(parts, black, x, 0.865, z, 0.009, 0.012, 10);
     }
-    for (let j = 0; j < 7; j++)
-      cylinder(parts, alloy, 0.704 * s, 0.916 - j * 0.009, 1.118 + 0.17 * j, 0.012, 0.009, 6);
+    ring(parts, wire, s * 0.518, 0.858, 1.366, 0.066, 0.006, 32, 6).rotation.x = half;
+    ring(parts, steel, s * 0.518, 0.839, 1.366, 0.145, 0.0025, 38, 6).rotation.x = half;
+    const lugs = group(parts, s * 0.493, 0.778, 1.12);
+    rod(lugs, steel, [0, 0, 0], [0.06 * s, 0, 0.048], 0.014, 12);
+    for (const t of [0, 0.034]) disc(lugs, black, t * s, 0, 0.021, 0.022, 0.018, 14);
     hose(
       parts,
       wire,
@@ -132,10 +149,33 @@ function shell(root, m) {
   batch(parts);
 }
 
+export function hoodPanel() {
+  // Crown the long hood to meet the level of the fenders. Its front edge
+  // follows the grille and clears the surround as it swings up.
+  const sheet = new BoxGeometry(1.378, 0.032, 1.302, 30, 1, 24);
+  const positions = sheet.attributes.position;
+  for (let i = 0; i < positions.count; i++) {
+    const u = positions.getX(i) / 0.689,
+      v = Math.max(0, Math.min(1, positions.getZ(i) / 1.302 + 0.5));
+    const crease = 0.004 * Math.exp(-Math.pow((Math.abs(u) - 0.74) / 0.062, 2));
+    const offset = 0.018 * u * u + 0.064 * Math.pow(v, 1.38);
+    positions.setY(i, positions.getY(i) - offset + crease);
+  }
+  sheet.computeVertexNormals();
+  return sheet;
+}
 function hood(root, m) {
   const lid = group(root, 0, 0.938, 1.021);
   const { alloy, enamel, steel, black } = m;
-  box(lid, enamel, 0, -0.018, 0.638, 1.39, 0.042, 1.296, 0.024).rotation.x = 0.048;
+  mesh(lid, enamel, hoodPanel(), 0, -0.011, 0.643);
+  for (const s of [-1, 1]) {
+    const lip = [];
+    for (let i = 0; i < 14; i++) {
+      const v = i / 13;
+      lip.push([s * 0.689, -0.028 - 0.064 * Math.pow(v, 1.38), 1.302 * v - 0.008]);
+    }
+    hose(lid, black, lip, 0.0034, false, 26, 6);
+  }
   box(lid, finish(0xc0bdb0, 0.5, 0.14), 0, -0.061, 0.61, 1.25, 0.03, 1.081, 0.021).rotation.x = 0.048;
   const insulation = finish(0x26282a, 0.92, 0.05);
   box(lid, insulation, 0, -0.075, 0.603, 1.119, 0.023, 0.872, 0.011).rotation.x = 0.048;
@@ -167,7 +207,14 @@ function hood(root, m) {
     box(lid, steel, 0.609 * s, -0.046, 0.137, 0.048, 0.035, 0.268, 0.016);
     for (let j = 0; j < 3; j++) cylinder(lid, black, s * 0.615, -0.071, 0.06 + 0.067 * j, 0.012, 0.031, 6);
     cylinder(lid, black, 0.496 * s, -0.123, 1.217, 0.021, 0.024);
-    for (let j = 0; j < 3; j++) cylinder(lid, steel, s * (0.496 - 0.196 * j), -0.101, 0.567, 0.013, 0.025);
+    for (const z of [0.258, 0.56, 0.946])
+      for (const x of [0.474, 0.174]) {
+        const y = -0.088 - (z - 0.603) * 0.048;
+        cylinder(lid, black, s * x, y, z, 0.017, 0.007, 18);
+        cylinder(lid, steel, s * x, y - 0.004, z, 0.0065, 0.009, 8);
+      }
+    box(lid, steel, s * 0.604, -0.057, 0.088, 0.031, 0.047, 0.15, 0.007);
+    disc(lid, black, s * 0.607, -0.072, 0.129, 0.012, 0.04, 10);
   }
   box(lid, enamel, 0, -0.056, 0.092, 1.25, 0.048, 0.11, 0.024);
   box(lid, enamel, 0, -0.113, 1.161, 1.23, 0.045, 0.102, 0.018);
@@ -175,6 +222,36 @@ function hood(root, m) {
   cylinder(lid, alloy, 0, -0.194, 1.207, 0.012, 0.113);
   cylinder(lid, black, 0, -0.24, 1.207, 0.021, 0.028);
   for (let i = 0; i < 6; i++) cylinder(lid, steel, 0, -0.15 - 0.011 * i, 1.207, 0.019, 0.005, 12);
+  hose(
+    lid,
+    black,
+    [
+      [-0.57, -0.046, 0],
+      [-0.559, -0.058, 0.111],
+      [-0.367, -0.07, 0.131],
+      [0.13, -0.07, 0.129],
+      [0.32, -0.069, 0.133],
+      [0.335, -0.03, 0.135],
+    ],
+    0.004,
+  );
+  for (const x of [-0.476, -0.186, 0.167, 0.32]) box(lid, steel, x, -0.07, 0.13, 0.012, 0.014, 0.023, 0.003);
+  for (const x of [-0.335, 0.335]) {
+    box(lid, black, x, -0.002, 0.135, 0.026, 0.012, 0.017, 0.005);
+    cylinder(lid, black, x, -0.042, 0.134, 0.008, 0.06, 10);
+  }
+  const sticker = tag(
+    lid,
+    -0.285,
+    -0.138,
+    1.162,
+    0.21,
+    0.071,
+    ["B230F", "2.3 L    •    1  3  4  2"],
+    "#303440",
+    "#c0c4bc",
+  );
+  sticker.rotation.x = half;
   return batch(lid);
 }
 
@@ -205,11 +282,40 @@ function accessories(root, m) {
   // Tinted screen-wash bottle, coolant tank and windscreen wiper drive.
   box(p, finish(0x88a7b5, 0.42), -0.513, 0.586, 1.933, 0.177, 0.29, 0.241, 0.036);
   box(p, finish(0xcfd4c4), -0.513, 0.729, 1.933, 0.174, 0.046, 0.24, 0.019);
-  cylinder(p, cap, -0.513, 0.761, 1.966, 0.046, 0.026, 24);
+  const washer = finish(0x88aabd, 0.49);
+  cylinder(p, washer, -0.513, 0.763, 1.966, 0.046, 0.027, 36);
+  ring(p, black, -0.513, 0.752, 1.966, 0.046, 0.003, 24, 5).rotation.x = half;
+  box(p, washer, -0.513, 0.776, 2.009, 0.026, 0.01, 0.022, 0.003);
+  cylinder(p, black, -0.447, 0.64, 2.032, 0.019, 0.098, 12);
+  hose(
+    p,
+    wire,
+    [
+      [-0.447, 0.659, 2.032],
+      [-0.417, 0.693, 1.967],
+      [-0.416, 0.732, 1.931],
+      [-0.493, 0.752, 1.844],
+      [-0.561, 0.746, 1.802],
+      [-0.581, 0.759, 1.481],
+      [-0.571, 0.811, 1.154],
+    ],
+    0.005,
+  );
   box(p, cap, -0.448, 0.74, 1.641, 0.181, 0.131, 0.215, 0.029);
   box(p, finish(0xbb9340), -0.448, 0.698, 1.642, 0.184, 0.048, 0.216, 0.023);
   box(p, steel, -0.448, 0.809, 1.69, 0.19, 0.009, 0.027, 0.003);
   cylinder(p, black, -0.447, 0.82, 1.598, 0.041, 0.035);
+  ring(p, steel, -0.447, 0.839, 1.598, 0.031, 0.0015, 32, 5).rotation.x = half;
+  for (const side of [-1, 1]) {
+    const x = -0.448 + side * 0.093;
+    box(p, steel, x, 0.748, 1.69, 0.006, 0.134, 0.026, 0.003);
+    rod(p, steel, [x, 0.682, 1.69], [x + side * 0.018, 0.65, 1.654], 0.006);
+    cylinder(p, alloy, x, 0.816, 1.69, 0.008, 0.009, 6);
+  }
+  // Tank mould seams and fluid-level marks.
+  for (let k = 0; k < 4; k++)
+    box(p, steel, -0.41, 0.714 + 0.012 * k, 1.749, k === 0 || k === 3 ? 0.039 : 0.023, 0.003, 0.003);
+  box(p, cap, -0.45, 0.728, 1.749, 0.042, 0.004, 0.003);
   for (let i = 0; i < 12; i++) {
     const a = (i * turn) / 12;
     cylinder(p, black, -0.447 + 0.041 * Math.sin(a), 0.819, 1.598 + 0.041 * Math.cos(a), 0.004, 0.023, 6);
@@ -249,7 +355,19 @@ function accessories(root, m) {
       0.009,
     );
   }
-  tag(p, 0.485, 0.715, 1.955, 0.113, 0.062, ["12V", "BATTERY"], "#fff", "#283452");
+  tag(p, 0.504, 0.713, 1.965, 0.106, 0.079, ["12V", "BATTERY"], "#efeee8", "#25324a");
+  tag(p, 0.49, 0.713, 1.85, 0.071, 0.036, ["Pb", "RECYCLE"], "#101d28", "#c1bcb1");
+  box(p, steel, 0.487, 0.445, 1.92, 0.259, 0.018, 0.342, 0.009);
+  for (const s of [-1, 1]) {
+    const x = 0.487 + s * 0.122;
+    cylinder(p, steel, x, 0.581, 1.894, 0.004, 0.29, 10);
+    cylinder(p, alloy, x, 0.724, 1.894, 0.0085, 0.012, 6);
+    const z = 1.92 + s * 0.117;
+    cylinder(p, steel, 0.573, 0.751, z, 0.012, 0.007, 6);
+    box(p, s < 0 ? scarlet : alloy, 0.53, 0.744, z, 0.038, 0.017, 0.04, 0.005);
+    box(p, black, 0.53, 0.754, z, 0.021, 0.002, 0.005);
+    if (s < 0) box(p, black, 0.53, 0.754, z, 0.005, 0.002, 0.021);
+  }
   box(p, black, 0.515, 0.638, 1.66, 0.151, 0.187, 0.151, 0.024);
   cylinder(p, wire, 0.515, 0.741, 1.649, 0.039, 0.03, 14);
   for (let i = 0; i < 5; i++) {
@@ -298,8 +416,14 @@ function accessories(root, m) {
       ],
       0.011,
     );
-    for (const z of [1.236, 1.413, 1.568])
-      rod(p, steel, [0.344 * s, 0.677, z], [0.345 * s, 0.71, z], 0.006, 8);
+    for (const [z, x, y] of [
+      [1.236, 0.379, 0.717],
+      [1.413, 0.339, 0.682],
+      [1.568, 0.366, 0.7],
+    ]) {
+      box(p, black, x * s, y, z, 0.029, 0.03, 0.018, 0.005);
+      box(p, steel, (x + 0.026) * s, y - 0.013, z, 0.065, 0.006, 0.016);
+    }
   }
   box(p, black, 0.574, 0.758, 1.52, 0.091, 0.135, 0.166, 0.012);
   box(p, wire, 0.574, 0.829, 1.52, 0.099, 0.017, 0.161, 0.004);

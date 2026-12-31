@@ -27,18 +27,24 @@ export function mesh(parent, material, geometry, x = 0, y = 0, z = 0) {
 
 // Project vertices on the edges of a subdivided cuboid onto a rolling
 // sphere. Flat faces keep their own UVs and blend smoothly into the fillet.
-function rounded(w, h, d, r, steps) {
+function rounded(w, h, d, r, steps, across, along) {
   r = Math.min(r, w / 2, h / 2, d / 2);
-  const n = steps * 2 + 1;
-  const g = new T.BoxGeometry(2, 2, 2, n, n, n);
+  const n = new T.Vector3(across, 1, along);
+  const scale = n.clone().addScalar(steps * 2);
+  const g = new T.BoxGeometry(2, 2, 2, scale.x, scale.y, scale.z);
   const { position, normal } = g.attributes;
   const center = vec(),
     v = vec();
   const extents = vec(w / 2 - r, h / 2 - r, d / 2 - r);
   for (let i = 0; i < position.count; ++i) {
-    v.fromBufferAttribute(position, i);
-    center.copy(v).set(Math.sign(v.x), Math.sign(v.y), Math.sign(v.z));
-    v.sub(center.clone().multiplyScalar(1 / n)).normalize();
+    v.fromBufferAttribute(position, i).multiply(scale);
+    center.copy(v).divide(n).clampScalar(-1, 1);
+    // Each fillet step is one interval regardless of the subdivision
+    // count on the flat portion of that axis.
+    v.x -= center.x * n.x;
+    v.y -= center.y * n.y;
+    v.z -= center.z * n.z;
+    v.normalize();
     normal.setXYZ(i, v.x, v.y, v.z);
     v.multiplyScalar(r).add(center.multiply(extents));
     position.setXYZ(i, v.x, v.y, v.z);
@@ -46,8 +52,11 @@ function rounded(w, h, d, r, steps) {
   return g;
 }
 
-export function box(parent, m, x, y, z, w, h, d, r = 0, steps = 2) {
-  return mesh(parent, m, r ? rounded(w, h, d, r, steps) : new T.BoxGeometry(w, h, d), x, y, z);
+export function box(parent, m, x, y, z, w, h, d, r = 0, steps = 2, spacing = 0) {
+  const across = spacing ? Math.max(1, Math.ceil((w - 2 * r) / spacing)) : 1;
+  const along = spacing ? Math.max(1, Math.ceil((d - 2 * r) / spacing)) : 1;
+  const shape = r ? rounded(w, h, d, r, steps, across, along) : new T.BoxGeometry(w, h, d, across, 1, along);
+  return mesh(parent, m, shape, x, y, z);
 }
 export function cylinder(parent, m, x, y, z, r, length, sides = 32, top = r) {
   return mesh(parent, m, new T.CylinderGeometry(top, r, length, sides), x, y, z);
@@ -107,8 +116,8 @@ export function extrude(parent, m, outline, depth, bevel = 0) {
   geometry.translate(0, 0, -depth / 2);
   return mesh(parent, m, geometry);
 }
-export function plane(parent, m, x, y, z, w, h) {
-  return mesh(parent, m, new T.PlaneGeometry(w, h), x, y, z);
+export function plane(parent, m, x, y, z, w, h, columns = 1) {
+  return mesh(parent, m, new T.PlaneGeometry(w, h, columns), x, y, z);
 }
 
 // Combine static parts that share a finish. This leaves moving controls,
@@ -133,11 +142,12 @@ export function batch(root, id) {
     const pos = new T.BufferAttribute(new Float32Array(vertices * 3), 3);
     const nor = new T.BufferAttribute(new Float32Array(vertices * 3), 3);
     const uv = new T.BufferAttribute(new Float32Array(vertices * 2), 2);
+    const colors = material.vertexColors ? new T.BufferAttribute(new Float32Array(vertices * 3), 3) : null;
     const index = vertices < 65536 ? new Uint16Array(indices) : new Uint32Array(indices);
     let base = 0,
       offset = 0;
     for (const [geometry, matrix] of items) {
-      const { position, normal, uv: st } = geometry.attributes;
+      const { position, normal, uv: st, color } = geometry.attributes;
       const normalMatrix = new T.Matrix3().getNormalMatrix(matrix);
       for (let i = 0; i < position.count; ++i) {
         v.fromBufferAttribute(position, i).applyMatrix4(matrix);
@@ -145,6 +155,10 @@ export function batch(root, id) {
         v.fromBufferAttribute(normal, i).applyNormalMatrix(normalMatrix);
         nor.setXYZ(base + i, v.x, v.y, v.z);
         if (st) uv.setXY(base + i, st.getX(i), st.getY(i));
+        if (colors) {
+          if (color) colors.setXYZ(base + i, color.getX(i), color.getY(i), color.getZ(i));
+          else colors.setXYZ(base + i, 1, 1, 1);
+        }
       }
       const n = geometry.index?.count ?? position.count;
       for (let i = 0; i < n; ++i) index[offset++] = base + (geometry.index?.getX(i) ?? i);
@@ -154,6 +168,7 @@ export function batch(root, id) {
     result.setAttribute("position", pos);
     result.setAttribute("normal", nor);
     result.setAttribute("uv", uv);
+    if (colors) result.setAttribute("color", colors);
     result.setIndex(new T.BufferAttribute(index, 1));
     mesh(root, material, result).userData.part = id;
   }

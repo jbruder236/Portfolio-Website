@@ -9,6 +9,7 @@
 *.svg text eol=lf
 *.txt text eol=lf
 *.xml text eol=lf
+*.vcf -text whitespace=cr-at-eol
 CNAME text eol=lf
 *.bin binary
 *.jpg binary

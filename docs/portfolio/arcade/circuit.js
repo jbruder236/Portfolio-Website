@@ -3,7 +3,14 @@
 import { CatmullRomCurve3, Vector3, MathUtils } from "../../web/vendor/three.module.min.js";
 
 export const HALF_ROAD = 6.65,
+  KERB = 0.69,
   RAIL = 9.9;
+export const capeDeck = { start: 1779, end: 2074 };
+export function bridgeDeck(circuit, s) {
+  if (circuit.id !== "cape") return false;
+  const station = circuit.wrap(s);
+  return station >= capeDeck.start && station < capeDeck.end;
+}
 const { lerp, clamp } = MathUtils;
 const cape = [
   [0, 9, 150],
@@ -133,9 +140,15 @@ const orchard = [
   [0, 9, 211],
 ];
 
+// Signed distance to the closest copy of another vehicle on a closed lap.
+export function raceGap(lead, follow, length) {
+  const gap = lead - follow;
+  return length ? gap - Math.round(gap / length) * length : gap;
+}
+
 export const angle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
-function circuit(id, name, region, points, scale = 1) {
+function circuit(id, name, region, points, gates, scale = 1) {
   const line = new CatmullRomCurve3(
     points.map((p) => new Vector3(p[0] * scale, p[1], p[2] * scale)),
     true,
@@ -159,7 +172,7 @@ function circuit(id, name, region, points, scale = 1) {
     const bend = angle(direction(s + 7), direction(s - 7)) / 14;
     const slope = (point(s + 2).y - point(s - 2).y) / 4;
     const bank = -clamp(bend * 2.96, -0.078, 0.078);
-    return { x: p.x, y: p.y, z: p.z, yaw, bend, slope, bank };
+    return { x: p.x, y: p.y, z: p.z, yaw, bend, slope, bank, station: s };
   });
   function road(distance, offset = 0) {
     const u = (wrap(distance) * count) / length,
@@ -184,8 +197,8 @@ function circuit(id, name, region, points, scale = 1) {
     };
   }
 
-  // A braking envelope. Rivals and the driver's warning both look beyond
-  // the next bend and budget the speed they can lose before reaching it.
+  // A braking envelope for rivals only. Integrate backwards to allow
+  // each driver time to slow down before the apex.
   const pace = new Float32Array(count);
   for (let i = 2 * count - 1; i >= 0; i--) {
     const j = i % count;
@@ -204,10 +217,33 @@ function circuit(id, name, region, points, scale = 1) {
       max = Math.max(...values);
     bounds[key] = { min, max, mid: (min + max) / 2, span: max - min };
   }
-  return { id, name, region, length, road, safeSpeed, wrap, mapPoints, bounds };
+  return { id, name, region, gates, length, road, safeSpeed, wrap, mapPoints, bounds };
 }
 
-export const meridian = circuit("cape", "Cape Meridian", "Coast", cape);
-export const ridge = circuit("ridge", "Monterey Ridge", "Corkscrew", monterey, 1.0847);
-export const hills = circuit("hills", "Orchard Hills", "Lakeside", orchard, 1.18);
+export const meridian = circuit("cape", "Cape Meridian", "Coast", cape, [
+  [948, "GARAGE SEVEN"],
+  [1762, "CAPE MERIDIAN"],
+]);
+export const ridge = circuit(
+  "ridge",
+  "Monterey Ridge",
+  "Corkscrew",
+  monterey,
+  [
+    [1260, "GOLDEN VALLEY"],
+    [2346, "CORKSCREW"],
+  ],
+  1.0847,
+);
+export const hills = circuit(
+  "hills",
+  "Orchard Hills",
+  "Lakeside",
+  orchard,
+  [
+    [1212, "RIDGELINE"],
+    [3220, "LAKE RUN"],
+  ],
+  1.18,
+);
 export const circuits = [ridge, hills, meridian];

@@ -1,4 +1,7 @@
 import { createModel, paint, PI, TAU, randomSequence } from "./model.js";
+import { rearStorage, inspectionLight } from "./storage.js";
+import { nameplate, topDrawer, desktop, lightPlot } from "./desk.js";
+import { helmet } from "./helmet.js";
 import { bikes } from "./bikes.js";
 import { neighborhood } from "./street.js";
 
@@ -33,6 +36,28 @@ export const route = [
 ];
 const light = 0xffc174;
 
+function reveal(m, x, y, z, h, w) {
+  const { box, rod } = m;
+  // The sash and returns bridge the thickness of the studs. Nothing spans
+  // the glass area. The view through it is part of the exterior mesh.
+  for (const s of [-1, 1]) {
+    box(x + 0.103, y, z + s * (w / 2 + 0.027), 0.278, h + 0.136, 0.059, stud, timber);
+    box(x + 0.101, y + s * (h / 2 + 0.028), z, 0.286, 0.061, w + 0.034, beam, timber);
+    box(x + 0.026, y, z + (s * w) / 2, 0.085, h + 0.122, 0.048, 0xbeb9ac, timber);
+    box(x + 0.025, y + (s * h) / 2, z, 0.086, 0.053, w + 0.088, 0xbeb9ae, timber);
+    box(x + 0.042, y, z + s * (w / 2 - 0.026), 0.018, h - 0.026, 0.012, iron, metal);
+    box(x + 0.043, y + s * (h / 2 - 0.028), z, 0.017, 0.012, w - 0.044, iron, metal);
+    box(x - 0.003, y, z + s * (w / 2 + 0.061), 0.047, h + 0.168, 0.081, stud, timber);
+  }
+  box(x + 0.021, y, z, 0.096, 0.043, w + 0.026, 0xb1afa6, timber);
+  box(x - 0.009, y - 0.019, z, 0.022, 0.014, w + 0.006, iron, metal);
+  box(x - 0.015, y + 0.029, z, 0.037, 0.021, 0.084, iron, metal, [], 0.006);
+  rod([x - 0.016, y + 0.041, z - 0.017], [x - 0.016, y + 0.047, z - 0.017], 0.016, rawSilver, metal, 12);
+  box(x - 0.016, y + 0.051, z + 0.007, 0.019, 0.01, 0.052, rawSilver, metal);
+  box(x - 0.021, y - h / 2 - 0.043, z, 0.243, 0.053, w + 0.221, stud, timber, [], 0.008);
+  box(x + 0.018, y - h / 2 - 0.105, z, 0.076, 0.084, w + 0.116, beam, timber);
+}
+
 function framing(m) {
   const { box, rod, pipe, oval } = m;
   const rng = randomSequence(872);
@@ -40,16 +65,42 @@ function framing(m) {
   box(0, 2.611, 0.48, 4.3 + 2 * wallOffset, 0.079, 7.84, 0x875c49, paint.ply);
   for (const side of [-1, 1]) {
     m.group([side * wallOffset, 0, 0], [], () => {
-      box(side * 2.085, 1.28, 0.5, 0.062, 2.57, 7.88, 0x985236, paint.ply);
+      if (side < 0) box(side * 2.085, 1.28, 0.5, 0.062, 2.57, 7.88, 0x985236, paint.ply);
+      else {
+        const sheet = (from, to, bottom = 0, top = 2.565) =>
+          box(
+            2.085,
+            (bottom + top) * 0.5,
+            (from + to) * 0.5,
+            0.062,
+            top - bottom,
+            to - from,
+            0x985236,
+            paint.ply,
+          );
+        sheet(-3.44, -2.205);
+        sheet(-2.205, -1.459, 0, 0.908);
+        sheet(-2.205, -1.459, 2.08);
+        sheet(-1.459, 1.75);
+        sheet(1.75, 2.5, 0, 0.915);
+        sheet(1.75, 2.5, 1.93);
+        sheet(2.5, 4.44);
+      }
       box(side * 2.014, 0.047, 0.5, 0.115, 0.092, 7.88, beam, timber);
       box(side * 2.015, 2.388, 0.5, 0.117, 0.16, 7.88, stud, timber);
       for (let i = 0; i < 16; i++) {
         const z = -3.25 + i * 0.478;
-        if ((side === 1 && z > -2.15 && z < -1.13) || (side === -1 && z > 0.507 && z < 1.483)) continue;
+        if (
+          (side === 1 && ((z > -2.24 && z < -1.403) || (z > 1.694 && z < 2.561))) ||
+          (side === -1 && z > 0.507 && z < 1.483)
+        )
+          continue;
         box(side * 2.01, 1.2, z, 0.101, 2.25, 0.045, i % 4 === 2 ? beam : stud, timber);
         for (const y of [0.26, 1.22, 2.219])
           rod([side * 1.951, y, z], [side * 1.967, y, z], 0.0051, iron, metal, 5);
-        if (rng() < 0.65)
+        const spansGlass =
+          side === 1 && ((z < -1.459 && z + 0.478 > -2.205) || (z < 2.5 && z + 0.478 > 1.75));
+        if (rng() < 0.65 && !spansGlass)
           box(side * 2.023, 0.543 + rng() * 0.73, z + 0.239, 0.062, 0.043, 0.44, beam, timber);
       }
     });
@@ -136,15 +187,18 @@ function framing(m) {
   // Planked sill and pulled blinds on the bike side, shorter bench window.
   function windowUnit(side, z, w) {
     const x = side * (1.981 + wallOffset);
-    box(x, 1.494, z, 0.047, 1.273, w + 0.102, beam, timber);
-    box(x - side * 0.027, 1.494, z, 0.025, 1.155, w, 0x425570, glass);
-    for (const j of [-1, 1]) {
-      box(x - side * 0.039, 1.494, z + j * w * 0.5, 0.066, 1.192, 0.055, white, metal);
-      box(x - side * 0.051, 1.494 + j * 0.586, z, 0.039, 0.047, w + 0.05, white, metal);
-      box(x, 1.492, z + j * (w * 0.5 + 0.087), 0.148, 1.357, 0.065, stud, timber);
+    if (side === 1) reveal(m, x - 0.07, 1.494, z, 1.172, w);
+    else {
+      box(x, 1.494, z, 0.047, 1.273, w + 0.102, beam, timber);
+      box(x - side * 0.027, 1.494, z, 0.025, 1.155, w, 0x425570, glass);
+      for (const j of [-1, 1]) {
+        box(x - side * 0.039, 1.494, z + j * w * 0.5, 0.066, 1.192, 0.055, white, metal);
+        box(x - side * 0.051, 1.494 + j * 0.586, z, 0.039, 0.047, w + 0.05, white, metal);
+        box(x, 1.492, z + j * (w * 0.5 + 0.087), 0.148, 1.357, 0.065, stud, timber);
+      }
+      box(x - side * 0.055, 1.484, z, 0.072, 0.051, w, white, metal);
+      box(x - side * 0.072, 0.875, z, 0.18, 0.064, w + 0.223, stud, timber);
     }
-    box(x - side * 0.055, 1.484, z, 0.072, 0.051, w, white, metal);
-    box(x - side * 0.072, 0.875, z, 0.18, 0.064, w + 0.223, stud, timber);
     box(x - side * 0.078, 2.102, z, 0.084, 0.079, w + 0.119, 0xc4b3a0, metal);
     for (let i = 0; i < (side < 0 ? 26 : 9); i++)
       box(
@@ -227,79 +281,28 @@ function rearWall(m) {
       box(-1.665, y + 0.289, 0.256, 0.398, 0.036, 0.329, iron);
       box(-1.634, y + 0.159, 0.407, 0.133, 0.047, 0.004, 0x9b9486);
     }
-    // Spare rim, hanging cover and a coiled lead on the open stud bays.
-    box(1.074, 1.219, 0.129, 0.625, 1.054, 0.026, 0x937e6b, paint.ply);
-    ring(0.346, 1.856, 0.209, 0.272, 0.068, black, rubber);
-    ring(0.346, 1.856, 0.206, 0.211, 0.015, iron, metal);
-    for (let i = 0; i < 5; i++)
-      rod(
-        [0.346, 1.856, 0.201],
-        [0.346 + 0.211 * Math.cos((i * TAU) / 5), 1.856 + 0.211 * Math.sin((i * TAU) / 5), 0.201],
-        0.018,
-        iron,
-      );
-    rod([0.346, 1.856, 0.187], [0.346, 1.856, 0.271], 0.044, steel);
-    for (let i = 0; i < 4; i++)
-      ring(0.582, 1.194, 0.182 + i * 0.013, 0.158 - 0.008 * i, 0.009, black, rubber);
-    for (const x of [0.139, 1.56]) {
-      pipe(
-        [
-          [x - 0.13, 1.697, 0.137],
-          [x, 1.86, 0.143],
-          [x + 0.202, 1.696, 0.161],
-        ],
-        0.016,
-        iron,
-      );
-      m.surface(
-        20,
-        16,
-        (u, v) => {
-          const a = u * TAU,
-            s = 0.1 + 0.109 * Math.sin(v * 2.456) + 0.029 * Math.sin(a * 5 + v * 2.5);
-          return [
-            x + s * Math.cos(a),
-            1.771 - v * 1.286 + 0.072 * Math.cos(a * 3.5),
-            0.177 + 0.758 * s * Math.sin(a),
-          ];
-        },
-        x > 1 ? 0x333138 : 0x332e2f,
-        cloth,
-      );
-    }
-    panel(1.096, 1.323, 0.146, 0.425, 0.544, paint.poster);
+    rearStorage(m);
   });
   m.group([wallOffset, 0, 0], [], () => {
     // Extra return wall is visible past the edge of the electronics bench.
-    box(1.977, 1.427, 2.128, 0.097, 1.167, 0.848, stud, timber);
-    box(1.921, 1.422, 2.125, 0.029, 1.072, 0.769, 0x8e9595);
-    box(1.896, 1.422, 2.125, 0.021, 0.988, 0.708, 0x23304b, glass);
-    for (const y of [0.915, 1.423, 1.93]) box(1.887, y, 2.125, 0.039, 0.038, 0.763, white);
-    for (const z of [1.75, 2.5]) box(1.887, 1.426, z, 0.049, 1.068, 0.037, white);
+    reveal(m, 1.887, 1.4225, 2.125, 1.015, 0.75);
+    box(1.908, 2.004, 2.125, 0.108, 0.094, 0.936, stud, timber);
+    for (let i = 0; i < 6; i++)
+      box(1.853, 1.918 - 0.028 * i, 2.125, 0.054, 0.016, 0.733, 0xbab4a2, metal, [0, 0, 0.319]);
+    for (const z of [1.899, 2.351]) rod([1.832, 1.999, z], [1.832, 1.773, z], 0.0031, white, cloth, 5);
     pipe(
       [
-        [1.913, 1.902, 1.559],
-        [1.844, 1.967, 1.58],
-        [1.782, 1.879, 1.579],
+        [1.881, 1.989, 2.468],
+        [1.836, 1.906, 2.467],
+        [1.84, 1.492, 2.473],
+        [1.84, 1.454, 2.456],
       ],
-      0.009,
-      steel,
-    );
-    m.surface(
-      30,
-      24,
-      (u, v) => {
-        const a = TAU * u,
-          radius = 0.061 + 0.087 * Math.sin(v * 2.592) + 0.009 * Math.sin(7 * a + v * 5);
-        return [
-          1.822 + radius * 0.673 * Math.sin(a),
-          1.903 - v + 0.047 * Math.cos(a * 3),
-          1.585 + radius * Math.cos(a),
-        ];
-      },
-      0x23242b,
+      0.0028,
+      white,
       cloth,
+      9,
     );
+    oval(1.84, 1.451, 2.456, 0.007, 0.022, 0.007, stud, timber);
   });
 }
 
@@ -457,10 +460,7 @@ function bench(m, drawNotes) {
       }
       if (main) {
         box(x, 0.781, 0.72, w - 0.094, 0.034, 0.192, iron, metal);
-        box(x + 0.146, 0.808, 0.713, 0.458, 0.023, 0.128, black, metal, [0, 0.028, 0], 0.006);
-        for (let j = 0; j < 5; j++)
-          for (let i = 0; i < 17; i++)
-            box(x - 0.058 + i * 0.024, 0.825, 0.668 + j * 0.021, 0.02, 0.009, 0.017, 0x313037);
+        topDrawer(m);
         for (const s of [-1, 1]) box(x + s * (w / 2 - 0.04), 0.811, 0.702, 0.026, 0.081, 0.168, black, metal);
       }
       box(
@@ -475,13 +475,20 @@ function bench(m, drawNotes) {
         [],
         0.009,
       );
-      panel(x + w * 0.373, y - 0.056, depth + 0.04, 0.152, 0.032, paint.tools);
+      nameplate(m, x + w * 0.373, y - 0.124, depth + (main ? 0.217 : 0.04));
     }
     chest(-0.988, 1.526, 0.592, false);
     chest(0.594, 1.525, 0.601, true);
+    inspectionLight(m);
     // Second bench's high shelf, backboard, tools and cans.
     box(-0.731, 1.316, 0.061, 1.071, 0.705, 0.052, 0x242529, paint.peg);
     box(-0.72, 1.556, 0.169, 1.098, 0.056, 0.276, black, metal);
+    box(-0.746, 1.516, 0.228, 0.903, 0.026, 0.055, 0x20232b, metal, [], 0.006);
+    box(-0.746, 1.499, 0.232, 0.858, 0.009, 0.047, 0xffd79e, paint.light);
+    for (const x of [-1.233, -0.234]) {
+      box(x, 1.471, 0.114, 0.027, 0.141, 0.037, iron, metal);
+      rod([x, 1.416, 0.121], [x, 1.533, 0.277], 0.009, iron, metal, 7);
+    }
     for (let i = 0; i < 11; i++) {
       const x = -1.183 + i * 0.09,
         r = 0.023 + rand() * 0.013;
@@ -503,9 +510,20 @@ function bench(m, drawNotes) {
       rod([x, 1.351, 0.118], [x, 1.374 + j * 0.002, 0.159], 0.014, rawSilver);
       rod([x, 1.371 + j * 0.002, 0.156], [x, 1.378 + j * 0.002, 0.164], 0.011, black, 0, 6);
     }
-    for (const x of [-1.134, -0.991, -0.816, 0.077]) {
+    // Plier jaws straddle the pins. The tape rolls hang by their cores.
+    for (const [x, y] of [
+      [-0.671, 1.417],
+      [-0.538, 1.442],
+    ]) {
+      rod([x, y, 0.082], [x, y, 0.158], 0.0065, steel, metal, 8);
+      rod([x, y, 0.149], [x, y + 0.02, 0.157], 0.006, steel, metal, 8);
+    }
+    for (const x of [-1.134, -0.991, -0.816, -0.661]) {
+      rod([x, 1.246, 0.08], [x, 1.246, 0.135], 0.006, steel, metal, 8);
+      rod([x, 1.245, 0.133], [x, 1.248, 0.143], 0.01, black, metal, 9);
+      rod([x, 1.248, 0.142], [x, 1.248, 0.146], 0.0046, steel, metal, 6);
       for (const s of [-1, 1]) {
-        const y = x > 0 ? 1.346 : 1.233;
+        const y = 1.233;
         rod([x - 0.016 * s, y + 0.061, 0.119], [x + s * 0.024, y - 0.046, 0.128], 0.006, rawSilver);
         pipe(
           [
@@ -571,36 +589,66 @@ function bench(m, drawNotes) {
       panel(0, 0.47, -0.062, 0.385, 0.267, paint.stickers, [0.06, 0, 0]);
     });
     box(0.519, 1.456, 0.065, 0.118, 0.225, 0.173, iron, metal);
+    // A set of combination wrenches, hung by the closed ends.
+    box(0.038, 1.637, 0.036, 0.431, 0.034, 0.024, 0x434c58, metal, [], 0.003);
     for (let i = 0; i < 7; i++) {
-      const x = 0.288 - i * 0.067,
-        y = 1.637 - 0.009 * i;
-      const length = 0.183 + 0.011 * i;
-      rod([x, y, 0.081], [x, y - length, 0.081], 0.008, steel);
-      ring(x, y, 0.081, 0.02, 0.005, steel, metal, [0, 0, 2.39], 4.759, 12);
-      ring(x, y - length, 0.081, 0.016, 0.005, steel, metal, [], TAU, 12);
+      const x = 0.213 - i * 0.059,
+        y = 1.629;
+      const length = 0.142 + i * 0.019,
+        r = 0.011 + i * 0.00163;
+      rod([x, 1.637, 0.044], [x, 1.637, 0.088], 0.0046, steel, metal);
+      rod([x, 1.637, 0.086], [x, 1.637, 0.092], 0.0063, orange, rubber, 10);
+      ring(x, y, 0.068, 0.013, 0.0049, rawSilver, metal, [], TAU, 18);
+      const stem = length - 0.015;
+      box(x, y - stem * 0.5 - 0.011, 0.068, 0.012 + i * 0.00094, stem, 0.009, steel, metal, [], 0.0038);
+      if (!m.draft)
+        box(x, y - length * 0.53, 0.0726, 0.006 + i * 0.00081, length * 0.648, 0.001, 0x586575, metal);
+      group([x, y - length, 0.068], [0, 0, 0.215], () => {
+        ring(0, 0, 0, r, 0.0054, rawSilver, metal, [0, 0, -0.76], PI + 1.52, 19);
+        for (const side of [-1, 1])
+          box(side * r * 0.72, -r * 0.76, 0, 0.0094, 0.011 + r * 0.46, 0.0099, steel, metal, [], 0.002);
+      });
     }
     // Coiled orange lead, mallet and blue rafter square.
+    box(0.845, 1.779, 0.025, 0.099, 0.096, 0.039, 0x443d38, metal, [], 0.009);
+    rod([0.845, 1.776, 0.04], [0.845, 1.776, 0.134], 0.012, steel, metal, 12);
+    rod([0.845, 1.776, 0.13], [0.845, 1.82, 0.134], 0.008, black, rubber, 10);
     for (let i = 0; i < 6; i++) {
-      const z = 0.071 + i * 0.008;
+      const z = 0.062 + i * 0.009;
       pipe(
         [
           [0.843, 1.321, z],
           [0.809 - i * 0.008, 1.384, z],
-          [0.848, 1.563, z],
+          [0.842, 1.552, z],
           [0.801 - i * 0.006, 1.748, z],
-          [0.845, 1.792 + i * 0.004, z],
+          [0.845, 1.796 + 0.009 * Math.sin(i * 2.09), z],
           [0.901 + i * 0.006, 1.732, z],
           [0.868, 1.531, z],
           [0.923 + i * 0.007, 1.386, z],
           [0.843, 1.321, z],
         ],
-        0.0059,
-        orange,
+        0.0052,
+        i % 2 ? 0xd74718 : orange,
         rubber,
-        29,
+        56,
       );
     }
-    box(0.854, 1.548, 0.105, 0.089, 0.029, 0.063, black, rubber);
+    box(0.854, 1.548, 0.087, 0.077, 0.029, 0.069, black, rubber, [], 0.006);
+    box(0.86, 1.548, 0.122, 0.023, 0.015, 0.006, 0x525261, metal);
+    pipe(
+      [
+        [0.843, 1.322, 0.064],
+        [0.799, 1.278, 0.064],
+        [0.804, 1.225, 0.089],
+      ],
+      0.0057,
+      orange,
+      rubber,
+      12,
+    );
+    rod([0.804, 1.243, 0.086], [0.804, 1.193, 0.089], 0.018, 0x343237, rubber, 14);
+    for (const s of [-1, 1]) box(0.804 + 0.006 * s, 1.186, 0.089, 0.0016, 0.018, 0.007, 0xcaa765, metal);
+    rod([0.804, 1.199, 0.08], [0.804, 1.178, 0.08], 0.0027, 0xd1a969, metal, 8);
     pipe(
       [
         [0.834, 1.334, 0.119],
@@ -611,7 +659,13 @@ function bench(m, drawNotes) {
       orange,
       rubber,
     );
-    box(0.88, 1.214, 0.165, 0.03, 0.061, 0.035, 0x252137);
+    box(0.88, 1.214, 0.165, 0.037, 0.061, 0.038, 0x302c31, rubber, [], 0.008);
+    for (const dy of [-0.017, -0.012, 0.012, 0.017])
+      box(0.88, 1.214 + dy, 0.166, 0.039, 0.0028, 0.039, 0x474343);
+    for (const s of [-1, 1]) {
+      rod([0.287 + s * 0.038, 1.653, 0.02], [0.287 + s * 0.038, 1.653, 0.148], 0.0068, steel, metal, 8);
+      rod([0.287 + s * 0.038, 1.653, 0.146], [0.287 + s * 0.038, 1.676, 0.147], 0.0059, steel, metal, 8);
+    }
     box(0.303, 1.517, 0.11, 0.032, 0.311, 0.032, 0xe46628, rubber, [0, 0, 0.058], 0.007);
     box(0.287, 1.678, 0.11, 0.119, 0.045, 0.05, orange, rubber, [], 0.009);
     for (const [x, y, a, b, r] of [
@@ -622,14 +676,10 @@ function bench(m, drawNotes) {
       box(x, y, 0.092, a, b, 0.021, blue, metal, [0, 0, r]);
     for (let j = 0; j < 16; j++)
       box(1.002 + j * 0.016, 1.706, 0.104, 0.003, j % 4 === 0 ? 0.016 : 0.008, 0.003, rawSilver);
-    for (const [x, y] of [
-      [0.132, 1.203],
-      [0.175, 1.145],
-      [0.09, 1.123],
-      [1.057, 1.267],
-    ]) {
-      ring(x, y, 0.084, 0.067, 0.007, iron, rubber, [0, 0.3, 0.1], TAU, 15);
-      rod([x + 0.044, y - 0.04, 0.079], [x + 0.056, y - 0.152, 0.091], 0.006, black, rubber);
+    box(1.117, 1.718, 0.093, 0.32, 0.012, 0.043, blue, metal);
+    for (const x of [1.022, 1.163]) {
+      rod([x, 1.684, 0.016], [x, 1.684, 0.119], 0.006, steel, metal);
+      rod([x, 1.684, 0.114], [x, 1.72, 0.114], 0.006, black, rubber);
     }
     // Skateboard above the divide, on a bracket.
     group([-0.243, 1.976, 0.143], [0, -0.086, 0.082], () => {
@@ -689,47 +739,58 @@ function bench(m, drawNotes) {
     );
     rod([0.246, 1.257, 0.277], [0.268, 1.194, 0.321], 0.044, black);
     rod([0.268, 1.193, 0.324], [0.272, 1.185, 0.333], 0.039, light, paint.light);
-    for (let i = 0; i < 4; i++)
+    if (drawNotes !== null) {
+      for (let i = 0; i < 4; i++)
+        pipe(
+          [
+            [0.442 + 0.041 * i, 1.231, 0.151],
+            [0.402 + 0.028 * i, 1.084, 0.187],
+            [0.458 + 0.05 * i, 0.943, 0.187],
+            [0.398 + i * 0.069, 0.934, 0.326],
+          ],
+          0.0036,
+          i === 2 ? white : iron,
+          rubber,
+          10,
+        );
+      box(0.554, 0.93, 0.351, 0.32, 0.023, 0.219, iron, metal, [0, -0.124, 0], 0.009);
+    }
+    if (drawNotes === null) {
+      desktop(m);
+      lightPlot(m);
+    } else {
+      rod([0.761, 0.919, 0.288], [0.761, 1.138, 0.288], 0.039, rawSilver, metal, 14);
+      rod([0.761, 1.136, 0.288], [0.761, 1.165, 0.288], 0.028, iron, metal, 14);
+      group([1.098, 0.924, 0.262], [0, -0.276, 0], () => {
+        box(0, 0, 0, 0.268, 0.01, 0.193, 0x724a2c, leather, [], 0.004);
+        for (const s of [-1, 1]) {
+          box(s * 0.066, 0.007, 0, 0.127, 0.009, 0.183, 0xccba91, paint.paper, [0, 0, -0.025 * s], 0.002);
+          if (!drawNotes) panel(s * 0.066, 0.013, 0, 0.127, 0.18, paint.note, [-PI / 2, 0, -0.025 * s]);
+        }
+        if (drawNotes) return drawNotes(m);
+        rod([-0.063, 0.021, -0.008], [0.083, 0.021, 0.006], 0.006, black);
+        rod([0.059, 0.022, 0.004], [0.077, 0.022, 0.006], 0.007, rawSilver);
+      });
+      oval(1.014, 0.942, 0.493, 0.034, 0.023, 0.055, black, rubber, [0, -0.218, 0]);
+      oval(1.016, 0.964, 0.477, 0.004, 0.004, 0.01, steel, metal);
       pipe(
         [
-          [0.442 + 0.041 * i, 1.231, 0.151],
-          [0.402 + 0.028 * i, 1.084, 0.187],
-          [0.458 + 0.05 * i, 0.943, 0.187],
-          [0.398 + i * 0.069, 0.934, 0.326],
+          [1.024, 0.937, 0.445],
+          [1.052, 0.924, 0.397],
+          [0.916, 0.928, 0.264],
+          [0.906, 0.928, 0.167],
+          [0.871, 0.926, 0.104],
+          [0.814, 0.921, 0.111],
+          [0.801, 0.918, 0.111],
         ],
-        0.0036,
-        i === 2 ? white : iron,
+        0.002,
+        black,
         rubber,
-        10,
       );
-    box(0.554, 0.93, 0.351, 0.32, 0.023, 0.219, iron, metal, [0, -0.124, 0], 0.009);
-    rod([0.761, 0.919, 0.288], [0.761, 1.138, 0.288], 0.039, rawSilver, metal, 14);
-    rod([0.761, 1.136, 0.288], [0.761, 1.165, 0.288], 0.028, iron, metal, 14);
-    if (drawNotes !== null) group([1.098, 0.924, 0.262], [0, -0.276, 0], () => {
-      box(0, 0, 0, 0.268, 0.01, 0.193, 0x724a2c, leather, [], 0.004);
-      for (const s of [-1, 1]) {
-        box(s * 0.066, 0.007, 0, 0.127, 0.009, 0.183, 0xccba91, paint.paper, [0, 0, -0.025 * s], 0.002);
-        if (!drawNotes) panel(s * 0.066, 0.013, 0, 0.127, 0.18, paint.note, [-PI / 2, 0, -0.025 * s]);
-      }
-      if (drawNotes) return drawNotes(m);
-      rod([-0.063, 0.021, -0.008], [0.083, 0.021, 0.006], 0.006, black);
-      rod([0.059, 0.022, 0.004], [0.077, 0.022, 0.006], 0.007, rawSilver);
-    });
-    oval(1.014, 0.942, 0.493, 0.034, 0.023, 0.055, black, rubber, [0, -0.218, 0]);
-    oval(1.016, 0.964, 0.477, 0.004, 0.004, 0.01, steel, metal);
-    pipe(
-      [
-        [1.024, 0.937, 0.445],
-        [1.052, 0.924, 0.397],
-        [0.916, 0.928, 0.264],
-        [0.934, 0.938, 0.074],
-        [0.957, 1.079, 0.044],
-      ],
-      0.002,
-      black,
-      rubber,
-    );
-    panel(1.194, 1.17, 0.039, 0.143, 0.198, paint.note, [0, 0, -0.07]);
+      rod([0.802, 0.918, 0.109], [0.802, 0.921, 0.109], 0.028, 0x363439, rubber, 18);
+      rod([0.802, 0.92, 0.109], [0.802, 0.922, 0.109], 0.016, black, rubber, 16);
+      panel(1.194, 1.17, 0.039, 0.143, 0.198, paint.note, [0, 0, -0.07]);
+    }
     rod([1.202, 1.253, 0.036], [1.202, 1.253, 0.053], 0.005, red);
     box(1.06, 1.154, 0.038, 0.077, 0.122, 0.036, white, 0, [], 0.005);
     for (const y of [1.127, 1.181]) {
@@ -739,9 +800,127 @@ function bench(m, drawNotes) {
   });
 }
 
+// Suspended over the chair. The band hugs the top of the backrest and the
+// ear pads bear against the two faces. The left and right cups share a yoke.
+function headphones(m) {
+  const { surface, pipe, ring, rod, box, group } = m;
+  const trim = 0x242633,
+    pad = 0x181921,
+    brushed = 0xa69070;
+  const path = (t, x, r) => [x, 0.033 + (0.106 + r) * Math.cos(t), (0.12 + r) * Math.sin(t)];
+  for (const side of [-1, 1]) {
+    const rail = Array.from({ length: 23 }, (_, i) => path(PI * (i / 22 - 0.5), 0.019 * side, 0));
+    pipe(rail, 0.0038, brushed, metal, 22);
+  }
+  surface(7, 23, (u, v) => path(PI * (v - 0.5), 0.042 * (u - 0.5), 0.004 * Math.sin(u * PI)), trim, leather);
+  surface(
+    7,
+    20,
+    (u, v) => path(2.59 * (v - 0.5), 0.039 * (u - 0.5), -0.008 * Math.sin(u * PI) - 0.003),
+    0x443530,
+    leather,
+  );
+  for (const s of [-1, 1]) {
+    group([0, 0, 0.12 * s], [0, s < 0 ? PI : 0, 0], () => {
+      const a = (z0, z1, r, c, k = metal, n = 24) => rod([0, 0, z0], [0, 0, z1], r, c, k, n);
+      a(-0.044, -0.023, 0.045, pad, cloth);
+      ring(0, 0, -0.047, 0.043, 0.015, pad, leather, [], TAU, 28);
+      a(-0.032, -0.014, 0.057, trim, rubber, 32);
+      a(-0.013, -0.007, 0.055, brushed);
+      a(-0.007, 0.003, 0.053, 0x25272b, metal);
+      a(0.003, 0.009, 0.044, 0x16181f, paint.peg);
+      ring(0, 0, 0.007, 0.042, 0.003, 0x695445, metal, [], TAU, 25);
+      ring(0, 0, 0.009, 0.024, 0.0012, 0xbc6b38, metal, [], TAU, 22);
+      for (let i = -2; i <= 2; i++) {
+        const x = 0.0053 * i,
+          h = 0.016 - 0.004 * Math.abs(i);
+        box(x, 0, 0.01, 0.0028, h * 1.6, 0.002, i === 0 ? orange : rawSilver, metal);
+      }
+      box(0, 0.067, -0.003, 0.041, 0.027, 0.019, trim, rubber, [], 0.004);
+      box(0, 0.081, -0.003, 0.039, 0.004, 0.019, orange);
+      for (const j of [-1, 1]) {
+        pipe(
+          [
+            [j * 0.016, 0.068, 0],
+            [j * 0.043, 0.053, -0.009],
+            [j * 0.064, 0.016, -0.016],
+            [j * 0.064, 0, -0.016],
+          ],
+          0.0031,
+          steel,
+          metal,
+          9,
+        );
+        rod([j * 0.054, 0, -0.016], [j * 0.069, 0, -0.016], 0.009, trim);
+      }
+    });
+  }
+}
+
+function upholsteredBack(m) {
+  const { box, rod, pipe, surface, group } = m;
+  const edge = 0x272833;
+  // One continuous shaped pad wraps back to a dark plastic spine.
+  const pad = (u, v, d = 0) => {
+    const t = u * 2 - 1,
+      k = Math.sin(v * PI);
+    const wide = 0.225 - 0.016 * Math.cos((v - 0.5) * 5.823) - 0.017 * Math.pow(Math.abs(2 * v - 1), 12);
+    const y = 0.512 + 0.52 * v - 0.021 * t ** 6 * Math.pow(2 * v - 1, 7);
+    return [wide * t, y, -0.241 - 0.049 * v + 0.047 * t * t + 0.033 * k + 0.013 * Math.sin(v * 5.78) + d];
+  };
+  surface(30, 20, pad, 0x424653, paint.quilt);
+  surface(25, 17, (u, v) => pad(u, v, -0.039), 0x363943, cloth);
+  for (const s of [-1, 1]) {
+    const limit = s === 1 ? 1 : 0;
+    surface(6, 18, (u, v) => pad(limit, v, -0.039 * u), edge, leather);
+    surface(23, 5, (u, v) => pad(u, limit, -0.039 * v), edge, leather);
+    const line = (d, z) => Array.from({ length: 17 }, (_, i) => pad(0.5 + s * d, i / 16, z));
+    pipe(line(0.489, -0.035), 0.009, edge, leather, 20);
+    pipe(line(0.459, -0.039), 0.0025, 0xb17149, cloth, 20);
+    pipe(line(0.498, 0), 0.006, edge, leather, 20);
+    pipe(
+      [
+        [0.067 * s, 0.401, -0.131],
+        [0.092 * s, 0.434, -0.271],
+        [0.113 * s, 0.53, -0.286],
+        [0.132 * s, 0.607, -0.253],
+        [0.119 * s, 0.729, -0.229],
+      ],
+      0.018,
+      0x252834,
+      metal,
+      16,
+    );
+    for (const v of [0.184, 0.353]) {
+      const [x, y, z] = pad(0.5 + 0.29 * s, v, -0.039);
+      rod([x, y, z - 0.017], [x, y, z + 0.002], 0.012, iron, metal, 10);
+    }
+    pipe(
+      Array.from({ length: 21 }, (_, i) => pad(i / 20, limit, -0.029)),
+      0.01,
+      edge,
+      leather,
+      20,
+    );
+  }
+  pipe(
+    [
+      [-0.125, 0.61, -0.261],
+      [0, 0.608, -0.282],
+      [0.125, 0.61, -0.261],
+    ],
+    0.02,
+    edge,
+    metal,
+    8,
+  );
+  box(0, 0.605, -0.294, 0.078, 0.041, 0.012, 0x51473e, metal, [], 0.004);
+  group([0.079, 0.905, -0.285], [-0.117, 0.079, 0.046], () => headphones(m));
+}
+
 function chair(m) {
-  const { rod, box, oval, group, pipe, surface } = m;
-  box(0.855, 0.004, 0.888, 1.127, 0.008, 1.409, 0x403637, paint.mat, [0, 0.018, 0]);
+  const { rod, box, oval, group, pipe } = m;
+  box(0.855, 0.004, 0.888, 1.127, 0.008, 1.409, 0x333139, paint.mat, [0, 0.018, 0], 0.004);
   group([0.93, 0, 1.226], [0, 1.878, 0], () => {
     for (let i = 0; i < 5; i++) {
       group([0, 0, 0], [0, (TAU * i) / 5, 0], () => {
@@ -757,17 +936,22 @@ function chair(m) {
           rubber,
           8,
         );
-        rod([-0.029, 0.036, 0.32], [0.036, 0.036, 0.32], 0.036, black, rubber);
-        rod([0, 0.038, 0.32], [0, 0.101, 0.32], 0.013, steel);
+        for (const s of [-1, 1]) {
+          rod([s * 0.011, 0.043, 0.32], [s * 0.033, 0.043, 0.32], 0.035, black, rubber, 13);
+          rod([s * 0.031, 0.043, 0.32], [s * 0.035, 0.043, 0.32], 0.022, iron, metal, 9);
+        }
+        rod([0, 0.044, 0.32], [0, 0.097, 0.32], 0.012, steel);
+        rod([0, 0.076, 0.32], [0, 0.094, 0.32], 0.026, black, rubber, 10);
       });
     }
     rod([0, 0.121, 0], [0, 0.292, 0], 0.048, black, rubber);
     rod([0, 0.281, 0], [0, 0.43, 0], 0.031, steel);
     box(0, 0.434, 0, 0.514, 0.105, 0.466, 0x39363a, cloth, [], 0.052);
     oval(0, 0.474, 0, 0.25, 0.04, 0.232, 0x4c4640, cloth);
-    box(0, 0.763, -0.249, 0.469, 0.541, 0.097, 0x4a4548, cloth, [-0.145, 0, 0], 0.048);
-    for (let i = 0; i < 5; i++)
-      oval(0, 0.579 + i * 0.057, -0.188 - i * 0.009, 0.221, 0.054, 0.047, 0x554c49, cloth);
+    upholsteredBack(m);
+    box(0, 0.381, -0.041, 0.247, 0.049, 0.256, iron, metal, [], 0.012);
+    rod([0.041, 0.375, 0.017], [0.314, 0.349, 0.083], 0.008, steel, metal, 9);
+    box(0.304, 0.35, 0.081, 0.043, 0.024, 0.097, black, rubber, [], 0.006);
     for (const s of [-1, 1]) {
       pipe(
         [
@@ -782,162 +966,7 @@ function chair(m) {
       );
       box(s * 0.295, 0.647, -0.04, 0.076, 0.041, 0.292, black, leather, [], 0.022);
     }
-    // The quilted jacket drops over the backrest and spills around one
-    // arm. Its shoulder seam, hem and sleeve are all at different heights.
-    function fold(u, v) {
-      const a = u * 2 - 1,
-        t = (v - 0.45) * PI;
-      const f = Math.sin(t),
-        fall = 1 - Math.cos(t);
-      const seam = 0.005 * Math.cos(60 * v + 1.81 * Math.sin(3 * a + v * 7));
-      const ridge =
-        0.018 * Math.sin(13 * a + 4 * v) +
-        0.011 * Math.sin(a * 23 - v * 4) +
-        0.007 * Math.cos(v * 35 + a * 7);
-      const cuff = Math.max(0.0, -a - 0.54);
-      return [
-        0.333 * a + 0.042 * Math.sin(3.13 * v - 2.426) - 0.044 * fall + 0.012 * Math.cos(v * 16 + u * 4),
-        1.112 -
-          0.111 * a * a -
-          0.49 * fall +
-          0.062 * Math.sin(a * 4 + 3 * v) * fall +
-          0.042 * Math.cos(a * 5) -
-          cuff * 0.217 +
-          ridge * 0.47 +
-          seam,
-        -0.226 -
-          0.167 * Math.sign(f) * Math.abs(f) ** 0.649 +
-          0.028 * a +
-          0.048 * fall +
-          ridge +
-          seam +
-          cuff * 0.163,
-      ];
-    }
-    surface(46, 52, fold, 0x363748, paint.quilt);
-    for (const u of [0, 0.963])
-      pipe(
-        Array.from({ length: 21 }, (_, j) => fold(u, j / 20)),
-        0.0049,
-        0x505365,
-        cloth,
-        32,
-      );
-    pipe(
-      Array.from({ length: 24 }, (_, j) => fold(j / 23, 1)),
-      0.008,
-      0x242633,
-      cloth,
-      30,
-    );
-    m.sleeve(
-      [
-        [-0.072, 1.029, -0.318],
-        [-0.231, 0.944, -0.332],
-        [-0.321, 0.796, -0.277],
-        [-0.354, 0.754, -0.135],
-        [-0.364, 0.649, -0.058],
-        [-0.371, 0.417, -0.037],
-      ],
-      0.092,
-      0x353747,
-    );
-    m.sleeve(
-      [
-        [0.159, 1.015, -0.318],
-        [0.281, 0.89, -0.345],
-        [0.284, 0.763, -0.386],
-        [0.151, 0.656, -0.414],
-        [0.051, 0.5, -0.414],
-      ],
-      0.074,
-      0x282a38,
-    );
-    pipe(
-      [
-        [-0.231, 0.967, -0.357],
-        [-0.287, 0.863, -0.34],
-        [-0.382, 0.829, -0.261],
-        [-0.388, 0.775, -0.127],
-        [-0.393, 0.639, -0.01],
-      ],
-      0.003,
-      0x464a5a,
-      cloth,
-      13,
-    );
   });
-}
-
-function helmet(m, color, stripe) {
-  const { shell, rod, pipe, surface, box } = m;
-  const profile = shell(
-    [
-      [-0.172, 0.006, 0.011, 0.025],
-      [-0.119, 0.021, 0.121, 0.108, 0.133],
-      [-0.017, 0.017, 0.145, 0.136, 0.15],
-      [0.083, 0.019, 0.135, 0.111, 0.139],
-      [0.146, -0.016, 0.121, 0.065, 0.102],
-      [0.184, -0.076, 0.084, 0.035, 0.041],
-      [0.185, -0.091, 0.015, 0.012],
-    ],
-    color,
-    lacquer,
-    0.79,
-  );
-  const shield = (u, v) => {
-    const a = (2 * u - 1) * 1.32;
-    return [
-      0.149 * Math.sin(a),
-      -0.037 + 0.116 * v + 0.016 * Math.cos(a),
-      0.019 + (0.164 - 0.043 * v) * Math.cos(a),
-    ];
-  };
-  surface(22, 7, shield, 0x192638, glass);
-  for (const v of [0, 1])
-    pipe(
-      Array.from({ length: 14 }, (_, i) => shield(i / 13, v)),
-      0.006,
-      black,
-      rubber,
-      19,
-    );
-  for (const s of [-1, 1]) {
-    rod([0.139 * s, 0.034, 0.052], [0.153 * s, 0.034, 0.052], 0.025, black, rubber, 16);
-    rod([0.152 * s, 0.034, 0.052], [0.155 * s, 0.034, 0.052], 0.011, steel, metal, 8);
-    pipe(
-      Array.from({ length: 13 }, (_, i) => profile(PI / 2 + 0.288 * s, 0.037 + i * 0.042)),
-      0.008,
-      stripe,
-      lacquer,
-      18,
-    );
-    pipe(
-      [
-        [s * 0.086, -0.102, -0.042],
-        [s * 0.07, -0.236, 0.007],
-        [0.019, -0.246, 0.017],
-      ],
-      0.007,
-      black,
-      cloth,
-      11,
-    );
-    pipe(
-      [
-        [s * 0.029, -0.12, 0.175],
-        [s * 0.113, -0.113, 0.111],
-        [s * 0.134, -0.131, -0.032],
-        [s * 0.051, -0.092, -0.142],
-      ],
-      0.007,
-      black,
-      rubber,
-      10,
-    );
-  }
-  box(0, -0.073, 0.185, 0.083, 0.029, 0.014, black, rubber, [0.169, 0, 0], 0.006);
-  for (const y of [-0.069, -0.078]) box(0, y, 0.193, 0.068, 0.003, 0.001, iron, metal);
 }
 
 // In the wall frame, +z points into the aisle. The shoes sit flat on the
@@ -1194,7 +1223,7 @@ function gear(m) {
   });
 }
 
-export function buildWorkshop(draft = false, drawNotes, furnish) {
+export function buildWorkshop(draft = false, drawNotes, furnish, outdoors = true) {
   const m = createModel(draft);
   framing(m);
   rearWall(m);
@@ -1204,6 +1233,6 @@ export function buildWorkshop(draft = false, drawNotes, furnish) {
   m.group([wallOffset, 0, 0], [], () => chair(m));
   bikes(m, wallOffset);
   furnish?.(m);
-  neighborhood(m);
+  if (outdoors) neighborhood(m);
   return m.finish();
 }

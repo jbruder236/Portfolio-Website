@@ -31,6 +31,51 @@ body[data-page="road"] main #road:not(#home) {
   letter-spacing: -0.072em;
   margin: 1px 0 0 -0.033em;
 }
+/* The print title works as a viewfinder, leaving the landscape clear. */
+#lookout {
+  display: inline-block;
+  gap: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-shadow: inherit;
+  background: none;
+  padding: 0;
+  border: 0;
+  line-height: inherit;
+  white-space: nowrap;
+}
+#lookout:disabled {
+  opacity: 1;
+  cursor: default;
+  pointer-events: none;
+}
+#lookout:not(:disabled)::after {
+  content: "";
+  display: inline-block;
+  width: 0.426em;
+  height: 0.354em;
+  margin-left: 0.171em;
+  vertical-align: 0.294em;
+  --corner: linear-gradient(currentColor, currentColor);
+  background:
+    var(--corner) left top / 38% 1.5px,
+    var(--corner) left top / 1.5px 42%,
+    var(--corner) right top / 38% 1.5px,
+    var(--corner) right top / 1.5px 42%,
+    var(--corner) left bottom / 38% 1.5px,
+    var(--corner) left bottom / 1.5px 42%,
+    var(--corner) right bottom / 38% 1.5px,
+    var(--corner) right bottom / 1.5px 42%;
+  background-repeat: no-repeat;
+  color: #fff4dc;
+  opacity: 0.79;
+}
+#lookout:is(:hover, :focus-visible, [aria-pressed="true"])::after {
+  color: var(--accent);
+  opacity: 1;
+}
+
 .print-controls {
   display: flex;
   align-items: center;
@@ -121,13 +166,13 @@ body[data-page="road"]:has(#road[data-view="pines"]) {
   --landscape: url("./pines.webp");
   --portrait: url("./pines-tall.webp");
 }
-body[data-page="road"]:is(:not(.outdoors), .yard-error) .stage {
+body[data-page="road"]:is(:not(.outdoors), .arriving, .yard-error) .stage {
   background:
     var(--landscape) 55% 50% / cover no-repeat,
     linear-gradient(#313a69, #ffb78e 43%, #363e55 54%, #101324);
 }
 @media (max-aspect-ratio: 83/100) {
-  body[data-page="road"]:is(:not(.outdoors), .yard-error) .stage {
+  body[data-page="road"]:is(:not(.outdoors), .arriving, .yard-error) .stage {
     background-image: var(--portrait);
     background-position: center;
   }

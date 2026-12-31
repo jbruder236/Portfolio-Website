@@ -15,6 +15,8 @@ from playwright.sync_api import expect, sync_playwright
 def listen(page):
     errors, requests = [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: errors.append(m.text)
+            if m.type == "error" and ("THREE." in m.text or "Shader Error" in m.text) else None)
     page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
     page.on("request", lambda r: requests.append(r.url))
     page.set_default_timeout(30000)
@@ -122,20 +124,66 @@ def phone(browser, url):
     pin("rv/frame").tap()
     stop(page, "frame")
     wood = page.locator("#garage").screenshot()
+    page.tap('#repair [data-layer="before"]')
+    expect(page.locator("#driveway p")).to_contain_text("Water got behind")
+    before = page.locator("#garage").screenshot()
+    assert image_change(page, wood, before) > 0.5
     page.tap("#cladding")
     expect(page.locator("#cladding")).to_have_attribute("aria-pressed", "true")
-    assert page.locator("#garage").screenshot() != wood
-    page.tap("#cladding")
+    assert image_change(page, page.locator("#garage").screenshot(), wood) > 0.5
+    page.tap('#repair [data-layer="frame"]')
+    expect(page.locator('#repair [aria-pressed="true"]')).to_have_count(1)
+    assert image_change(page, page.locator("#garage").screenshot(), wood) < 0.5
     page.tap("#next-stop")
     stop(page, "house")
     pin("rv/aisle").tap()
     stop(page, "aisle")
+    # Interior windows should reveal the actual street through every layer
+    # of the wall, including the tile over the sink.
+    view = page.evaluate("""async () => {
+      const {coachmen} = await import("./portfolio/outside/coach.js");
+      const {Raycaster, Vector3} = await import("./web/vendor/three.module.min.js");
+      const model = coachmen(), parts = [];
+      model.select("aisle");
+      model.root.updateMatrixWorld();
+      model.root.traverseVisible(o => { if(o.isMesh) parts.push(o); });
+      const rays = [
+        [[0,2.15,-0.39],[1,0,0]],
+        [[0,2.1,-0.27],[-1,0,0]],
+        [[0,2.22,0.83],[-1,0,0]],
+        [[0.1,2.1,-2.89],[0,0,-1]],
+      ];
+      return rays.map(([a,b])=>{
+        const hits = new Raycaster(new Vector3(...a),new Vector3(...b)).intersectObjects(parts,false);
+        return hits.map(hit=>hit.object.material.transparent?"glass":"wall");
+      });
+    }""")
+    assert view == [["glass"]] * 4, view
     page.tap("#cabin-light")
     expect(page.locator("#cabin-light")).to_have_attribute("aria-pressed", "false")
     pin("rv/galley").tap()
     stop(page, "galley")
     page.tap("#cabin-light")
     expect(page.locator("#cabin-light")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#repair")).to_have_accessible_name("Galley restoration stage")
+    expect(page.locator('#repair [aria-pressed="true"]')).to_have_text("Finish")
+    # Comparing stages must not reset the camera or leave two cases visible.
+    finger("Start", (174, 332))
+    finger("Move", (198, 337))
+    finger("End")
+    page.wait_for_timeout(200)
+    kitchen = page.locator("#garage").screenshot()
+    last = kitchen
+    for layer in ("stripped", "primer", "galley"):
+        button = page.locator(f'#repair [data-layer="{layer}"]')
+        button.tap()
+        expect(button).to_have_attribute("aria-pressed", "true")
+        expect(page.locator('#repair [aria-pressed="true"]')).to_have_count(1)
+        view = page.locator("#garage").screenshot()
+        assert image_change(page, last, view) > 1, layer
+        last = view
+    assert image_change(page, last, kitchen) < 0.5
+    page.tap('#repair [data-layer="primer"]')
     page.tap("#next-stop")
     stop(page, "power")
     expect(page.locator("#yard-pins a:visible")).to_have_count(4)
@@ -144,6 +192,12 @@ def phone(browser, url):
         pin("rv/" + key).tap()
         stop(page, key)
         if key == "monitor":
+            # Both sides of the panel drive the same samples. A finger
+            # can also hit just to the left of the tiny switch stem.
+            page.touchscreen.tap(163, 264)
+            expect(page.locator("#driveway p")).to_contain_text("grey water")
+            page.touchscreen.tap(154, 320)
+            expect(page.locator("#driveway p")).to_contain_text("charging")
             # The printed switches between the LEDs and the right bezel work too.
             page.touchscreen.tap(315, 318)
             expect(page.locator("#driveway p")).to_contain_text("fresh water")
@@ -159,14 +213,49 @@ def phone(browser, url):
         stop(page, key)
 
     # The entrance is also an object on the far side of the cars.
-    for _ in range(2):
+    for turn in range(2):
         finger("Start", (336, 265))
         finger("Move", (191, 265))
         finger("Move", (62, 265))
         finger("End")
+        if turn == 0:
+            # The Coachmen blocks the line of sight to the Volvo.
+            expect(pin("volvo")).to_be_hidden()
+            expect(pin("rv")).to_be_visible()
+    expect(pin("volvo")).to_be_visible()
+    page.screenshot(path=RESULTS / "driveway-return.png")
     page.tap("#yard-pins a[href='#home']")
     expect(door).to_be_visible(timeout=20000)
     expect(door).to_have_attribute("style", inside)
+
+    # The pair of drivers and the label printer share a shortcut to the
+    # wiring under the dinette. No extra marker floats above the worktop.
+    page.locator("#garage").press("Home")
+    finger("Start", (92, 402))
+    finger("Move", (141, 395))
+    finger("Move", (191, 387))
+    finger("End")
+    page.screenshot(path=RESULTS / "driveway-tools.png")
+    page.touchscreen.tap(186, 395)
+    stop(page, "power")
+    page.go_back()
+    expect(page.locator("#home")).to_be_visible()
+
+    # Turn to the car on the sill. A drag that starts on the miniature
+    # must keep exploring. A deliberate tap goes straight to the engine.
+    page.locator("#garage").press("Home")
+    finger("Start", (301, 397))
+    finger("Move", (204, 397))
+    finger("Move", (105, 397))
+    finger("End")
+    finger("Start", (195, 484))
+    finger("Move", (247, 484))
+    finger("Move", (195, 484))
+    finger("End")
+    assert not page.locator("body.outdoors").count()
+    page.screenshot(path=RESULTS / "driveway-miniature.png")
+    page.touchscreen.tap(195, 484)
+    stop(page, "volvo")
     assert all(r.startswith(url) for r in requests), requests
     assert not errors, errors
     page.close()
@@ -222,6 +311,55 @@ def desktop(browser, url):
     page.close()
 
 
+def nissan(browser, url):
+    page = browser.new_page(
+        viewport={"width": 390, "height": 844}, has_touch=True, reduced_motion="reduce"
+    )
+    errors, requests = listen(page)
+    page.goto(url + "#driveway")
+    stop(page, "driveway")
+    # A short turn toward the left reveals the third car behind the Volvo.
+    for _ in range(5):
+        page.locator("#garage").press("ArrowLeft")
+    marker = page.locator('#yard-pins a[href="#driveway/300zx"]')
+    expect(marker).to_be_visible()
+    marker.tap()
+    stop(page, "300zx")
+    page.evaluate("localStorage.setItem('garage-seven.v1.vehicle', JSON.stringify('ranger'))")
+    lights = page.locator("#popups")
+    expect(lights).to_have_attribute("aria-pressed", "false")
+    page.touchscreen.tap(261, 346)
+    expect(lights).to_have_attribute("aria-pressed", "true")
+    page.touchscreen.tap(330, 328)
+    expect(lights).to_have_attribute("aria-pressed", "false")
+    lights.tap()
+    expect(lights).to_have_attribute("aria-pressed", "true")
+    page.wait_for_timeout(350)
+    page.screenshot(path=RESULTS / "driveway-300zx.png")
+    assert any(r.endswith("actuator.mp3") for r in requests)
+    page.tap("#next-stop")
+    expect(page.locator("#game[open] .model")).to_have_text("300ZX", timeout=25000)
+    assert page.url.endswith("#arcade/drive/300zx")
+    expect(page.locator(".leave")).to_have_attribute("aria-label", "Back to driveway")
+    page.tap(".leave")
+    stop(page, "300zx")
+    expect(lights).to_have_attribute("aria-pressed", "true")
+    page.go_forward()
+    expect(page.locator("#game[open] .model")).to_have_text("300ZX")
+    page.go_back()
+    stop(page, "300zx")
+    page.click("#driveway .return")
+    stop(page, "driveway")
+    expect(marker).to_be_visible()
+    page.goto(url + "#arcade/drive")
+    expect(page.locator("#game[open] .model")).to_have_text("Ranger XLT")
+    page.keyboard.press("Escape")
+    expect(page.locator("#game")).to_be_hidden()
+    assert page.url.endswith("#arcade")
+    assert not errors, errors
+    page.close()
+
+
 def flat(browser, url):
     page = browser.new_page(viewport={"width": 320, "height": 568})
     errors, _ = listen(page)
@@ -233,11 +371,37 @@ def flat(browser, url):
     }""")
     page.goto(url + "#driveway")
     page.wait_for_selector("body.static")
+    expect(page.locator("#find-z")).to_be_in_viewport()
+    page.click("#find-z")
+    expect(page.locator("#driveway h2")).to_contain_text("Nissan 300ZX")
+    expect(page.locator("#popups")).to_be_hidden()
+    expect(page.locator("#next-stop")).to_be_hidden()
+    page.click("#driveway .return")
     page.click("#next-vehicle")
     expect(page.locator("#driveway h2")).to_contain_text("Freedom")
     page.click("#next-stop")
-    expect(page.locator("#cladding")).to_be_hidden()
+    expect(page.locator("#cladding")).to_be_visible()
     expect(page.locator("#driveway h2")).to_contain_text("Above the cab")
+    for layer in ("before", "skin", "frame"):
+        button = page.locator(f'#repair [data-layer="{layer}"]')
+        button.click()
+        expect(button).to_have_attribute("aria-pressed", "true")
+        backdrop = page.locator(".stage").evaluate("el => getComputedStyle(el).backgroundImage")
+        assert "/views/" + layer + "-tall.webp" in backdrop
+    page.set_viewport_size({"width": 1100, "height": 680})
+    backdrop = page.locator(".stage").evaluate("el => getComputedStyle(el).backgroundImage")
+    assert "/views/frame.webp" in backdrop
+    for key in ("house", "aisle", "galley"):
+        page.click("#next-stop")
+        expect(page.locator("#driveway")).to_have_attribute("data-stop", key)
+    for layer in ("stripped", "primer", "galley"):
+        page.click(f'#repair [data-layer="{layer}"]')
+        backdrop = page.locator(".stage").evaluate("el => getComputedStyle(el).backgroundImage")
+        assert "/views/" + layer + ".webp" in backdrop
+    expect(page.locator("#cabin-light")).to_be_hidden()
+    page.goto(url + "#driveway/rv/frame")
+    expect(page.locator('#repair [aria-pressed="true"]')).to_have_text("Frame")
+    expect(page.locator("#repair")).to_have_accessible_name("Cab-over repair stage")
     page.click(".brand")
     expect(page.locator("#home .flat")).to_be_visible()
     assert not errors, errors
@@ -280,6 +444,7 @@ def presentation(browser, url):
     page.evaluate("document.fonts.ready")
     last = None
     for path in (
+        "300zx",
         "volvo",
         "volvo/spark",
         "rv",
@@ -323,11 +488,12 @@ def main():
                         browser = playwright.webkit.launch()
                         presentation(browser, url)
                         browser.close()
-                        print("PASS: WebKit frame presentation at eight stops")
+                        print("PASS: WebKit frame presentation at nine stops")
                         return
                     browser = playwright.chromium.launch(args=["--enable-unsafe-swiftshader"])
                     phone(browser, url)
                     desktop(browser, url)
+                    nissan(browser, url)
                     flat(browser, url)
                     presentation(browser, url)
                     browser.close()

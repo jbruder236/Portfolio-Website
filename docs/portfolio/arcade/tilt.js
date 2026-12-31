@@ -39,6 +39,30 @@ export function swipe(from, to, height) {
   return Math.sign(dy);
 }
 
+// Rest your thumb on the pedal as long as you like. Start timing
+// when it leaves the row, then wait for it to return before rearming.
+// The return stroke can never undo a shift.
+export function barShift(press, height) {
+  const home = press.clientY;
+  const band = Math.min(16, Math.max(10, height * 0.021));
+  let start = null,
+    locked = false,
+    x = press.clientX;
+  return (e) => {
+    if (Math.abs(e.clientY - home) <= band) {
+      start = null;
+      locked = false;
+      x = e.clientX;
+      return 0;
+    }
+    if (locked) return 0;
+    start ??= { clientX: x, clientY: home, timeStamp: e.timeStamp };
+    const by = swipe(start, e, height);
+    if (by) locked = true;
+    return by;
+  };
+}
+
 const screenAngle = () => window.screen.orientation?.angle ?? window.orientation ?? 0;
 
 // The owner calls connect directly from a tap, while a permission request

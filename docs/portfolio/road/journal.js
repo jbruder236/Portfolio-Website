@@ -14,7 +14,7 @@ export function openPrint(section) {
   const next = prints[(index + 1) % prints.length];
   section.dataset.view = id;
   section
-    .querySelector("h2")
+    .querySelector("#lookout")
     .replaceChildren(
       prints[index].title,
       Object.assign(document.createElement("span"), { textContent: "." }),

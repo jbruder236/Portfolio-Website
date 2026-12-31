@@ -1,6 +1,7 @@
 // Standing conversion. Dimensions are in millimetres, estimated from the
 // side elevation, front and reverse views in the owner's conversion album.
 import * as T from "../../web/vendor/three.module.min.js";
+import { parkScene } from "../../web/resources.js";
 import {
   group,
   box,
@@ -27,7 +28,7 @@ import {
 import { graphics, vinyl, sign, dashboard, grille, gearGate, splash } from "./graphics.js";
 import { electronics } from "./electronics.js";
 
-export const placement = { x: 1.015, z: -2.43, yaw: -0.37 };
+import { placement } from "./upright.js";
 
 function finishes() {
   const grain = drawing(
@@ -120,6 +121,7 @@ function cheek(parent, m, s, art) {
   const inside = extrude(parent, m.black, path, 0.6);
   inside.rotation.y = -half;
   inside.position.x = s * 317;
+  if (!art) return;
   const outer = group(parent, s * 338, 0, 0);
   outer.rotation.y = s * half;
   vinyl(parent, s === 1 ? art.side : art.left, s === 1);
@@ -219,13 +221,13 @@ function shell(parent, m, art) {
   batch(parent, "shell");
 }
 
-function display(parent, m, art) {
+function display(parent, m, art, monitor) {
   const tv = group(parent, 0, 1241, 126);
   tv.rotation.x = -0.16;
   box(tv, m.black, 0, 0, -34, 590, 349, 65, 11);
   box(tv, m.charcoal, 0, 0, -9, 586, 344, 22, 5);
   box(tv, m.void, 0, 1, 1, 572, 325, 5, 2);
-  const screen = luminous(0xffffff, { map: splash() });
+  const screen = luminous(0xffffff, { map: monitor ?? splash() });
   screen.name = "Cabinet LCD";
   plane(tv, screen, 0, 1, 4, 565, 317.8);
   // Optical glass produces a restrained environment reflection over the LCD.
@@ -244,6 +246,7 @@ function display(parent, m, art) {
       ],
       2.4,
     );
+  if (!art) return batch(parent, "display");
   const card = group(parent, 0, 1440, 182);
   card.rotation.x = -0.09;
   box(card, m.steel, 0, 0, 0, 596, 44, 13, 3);
@@ -528,6 +531,20 @@ function controls(parent, m) {
   batch(stick, "controls");
 }
 
+// Visitors can arrive on the grid before they have entered the room.
+// Assemble the same visible parts without the case art or service bay.
+export function controlDeck(monitor) {
+  const root = new T.Group();
+  root.scale.setScalar(0.001);
+  const m = finishes();
+  shell(group(root), m);
+  pedals(group(root), m);
+  controls(group(root), m);
+  display(group(root), m, null, monitor);
+  weather(root, m);
+  return root;
+}
+
 export function makeCabinet({ scene, renderer, software, refresh }) {
   const root = group(scene, placement.x, 0, placement.z);
   root.rotation.y = placement.yaw;
@@ -631,6 +648,10 @@ export function makeCabinet({ scene, renderer, software, refresh }) {
     restore() {
       shadowReady = false;
     },
+    park() {
+      parkScene(root, key);
+      shadowReady = false;
+    },
   };
 }
 
@@ -682,6 +703,53 @@ function weather(root, m) {
   });
 }
 
+const steeringLock = 1.86; // radians from centre to either stop
+
+// Intersect the pointer ray with the sloping wheel plane, in the mount's
+// frame. Using the rotating wheel's own frame would feed our output back
+// into the drag. Track deltas so the grip stays under the same fingertip
+// through the bottom of the circle and unwinds immediately at either stop.
+export function gripWheel(wheel, camera, canvas, event) {
+  if (!wheel?.parent || !camera) return;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const inverse = wheel.parent.matrixWorld.clone().invert();
+  const plane = new T.Plane(new T.Vector3(0, 0, 1), -wheel.position.z);
+  const ray = new T.Raycaster(),
+    xy = new T.Vector2(),
+    hit = new T.Vector3();
+  function contact(e) {
+    xy.set(((e.clientX - rect.left) * 2) / rect.width - 1, 1 - ((e.clientY - rect.top) * 2) / rect.height);
+    ray.setFromCamera(xy, camera);
+    return ray.ray.applyMatrix4(inverse).intersectPlane(plane, hit)?.sub(wheel.position);
+  }
+  const first = contact(event);
+  if (!first || first.length() > 163) return;
+  const lock = (value) => T.MathUtils.clamp(value, -1, 1);
+  let steer = lock(-wheel.rotation.z / steeringLock);
+  // A horizontal push on the hub also works in the tight inspection view.
+  if (first.length() < 63) {
+    const x = first.x,
+      start = steer;
+    return (e) => lock(start + ((contact(e)?.x ?? x) - x) / 124);
+  }
+  let last = Math.atan2(first.x, first.y);
+  return (e) => {
+    const point = contact(e);
+    if (!point || point.length() < 46) {
+      last = null;
+      return steer;
+    }
+    const now = Math.atan2(point.x, point.y);
+    if (last !== null) {
+      const delta = now - last;
+      steer = lock(steer + Math.atan2(Math.sin(delta), Math.cos(delta)) / steeringLock);
+    }
+    last = now;
+    return steer;
+  };
+}
+
 // One set of linkages for the interactive inspection and driving cameras.
 export function operator(root) {
   const wheel = root.getObjectByName("Wheel"),
@@ -689,7 +757,7 @@ export function operator(root) {
   const gas = root.getObjectByName("Throttle"),
     brake = root.getObjectByName("Brake");
   return (steer = 0, shift = 0, throttle = 0, stop = 0) => {
-    wheel.rotation.z = -steer * 1.86;
+    wheel.rotation.z = -steer * steeringLock;
     stick.rotation.x = 0.53 + shift * 0.29;
     gas.rotation.x = -0.87 + throttle * 0.31;
     brake.rotation.x = -0.87 + stop * 0.3;
