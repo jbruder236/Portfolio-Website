@@ -1,7 +1,8 @@
 import { drivingView } from "./driving-view.js";
 import { buildDisplay } from "./display.js";
-import { fleet, Session, step, grid, changeGear, stopwatch } from "./simulation.js";
-import { engine } from "./engine.js";
+import { fleet, driver, Session, step, grid, changeGear, stopwatch } from "./simulation.js";
+import { engine, freeRev } from "./engine.js";
+import { inspection } from "./vehicle-camera.js";
 import { speedScale } from "./readouts.js";
 import { Recording } from "./replay.js";
 import { pollController } from "./controller.js";
@@ -144,10 +145,7 @@ export function createGame(dialog, exit, cabinet) {
     fromReplay,
     reviewed;
   let stamp, accumulator, frame, lastDraw, toastUntil, previousCount;
-  let yaw = 0.96,
-    pitch = 0.223,
-    drag,
-    touched,
+  let touched,
     dirty,
     contextLost = false;
   let quality = 1,
@@ -155,14 +153,123 @@ export function createGame(dialog, exit, cabinet) {
     adjusted = 0,
     ticket = 0;
 
+  const studio = inspection(ui.canvas, {
+    expanded: () => state === "inspect",
+    enter: inspect,
+    repaint() {
+      touched = performance.now();
+      dirty = true;
+      request();
+    },
+  });
+  let blip = null;
+  function inspect() {
+    if (state !== "select") return;
+    studio.reset();
+    stateTo("inspect");
+    ui.inspect(1);
+  }
+  function closeInspect() {
+    if (state !== "inspect") return;
+    studio.reset();
+    studio.view.pitch = Math.min(studio.view.pitch, 0.51);
+    touched = performance.now();
+    stateTo("select");
+    ui.select(index, mode, automatic, bests[index], course);
+  }
+  function changeModel(next) {
+    const { pitch, yaw } = studio.view;
+    choose(next);
+    Object.assign(studio.view, { pitch, yaw });
+    inspect();
+  }
+  function stopRev() {
+    if (!blip) return;
+    blip = null;
+    motor.quiet();
+    ui.rev();
+  }
+  function rev(source, hold = 0) {
+    if (state !== "inspect") return;
+    const now = performance.now();
+    if (!blip) {
+      motor.enable();
+      ui.sound(motor.on);
+      blip = { player: driver(fleet[index]), since: now };
+    }
+    // A quick tap is a short blip. Longer presses sustain the throttle
+    // up to the limiter. A forgotten touch cannot leave the motor running.
+    blip.source = source;
+    blip.down = now;
+    blip.until = now + (hold || 165);
+    request();
+  }
+  function releaseRev(id) {
+    if (blip?.source === id) blip.source = null;
+  }
+  function runMotor(now) {
+    if (!blip) return;
+    const { player, source, down, since, until } = blip;
+    const held = source != null && now - down < 3100;
+    const gas = held || now < until;
+    const rpm = freeRev(player, gas, (now - since) * 0.001);
+    blip.since = now;
+    if (!gas && player.revs < 0.14) return stopRev();
+    // The outlet moves to the other side as the visitor walks around.
+    const yaw = studio.view.yaw;
+    motor.update(player, [], false, 0, () => ({
+      pan: 0.48 * Math.sin(yaw),
+      ratio: 1,
+      range: 14 + 6 * Math.cos(yaw),
+    }));
+    ui.rev(rpm, player.revs);
+    request();
+  }
+  function inspectKey(k) {
+    switch (k) {
+      case "Escape":
+      case "KeyI":
+        return closeInspect();
+      case "ArrowLeft":
+      case "KeyA":
+        return studio.orbit(-0.12, 0);
+      case "ArrowRight":
+      case "KeyD":
+        return studio.orbit(0.12, 0);
+      case "ArrowUp":
+      case "KeyW":
+        return studio.orbit(0, 0.074);
+      case "ArrowDown":
+      case "KeyS":
+        return studio.orbit(0, -0.074);
+      case "Minus":
+      case "NumpadSubtract":
+        return action("reduce");
+      case "Equal":
+      case "NumpadAdd":
+        return action("enlarge");
+      case "Home":
+      case "Digit0":
+        return action("fit");
+      case "BracketLeft":
+        return changeModel(index - 1);
+      case "BracketRight":
+        return changeModel(index + 1);
+      case "Space":
+        return rev("key");
+    }
+    if (/^Digit[1-7]$/.test(k)) changeModel(Number(k.at(-1)) - 1);
+  }
+
   function request() {
     if (dialog.open && !document.hidden && !frame && !contextLost) frame = requestAnimationFrame(draw);
   }
-  function cancel() {
+  function cancel(keepGesture = false) {
     cancelAnimationFrame(frame);
     frame = 0;
     stamp = lastDraw = 0;
-    drag = null;
+    if (!keepGesture) studio.clear();
+    stopRev();
     held.clear();
     strokes.clear();
     pads.clear();
@@ -171,14 +278,14 @@ export function createGame(dialog, exit, cabinet) {
     for (const el of dialog.querySelectorAll(".pressed")) el.classList.remove("pressed");
   }
   function stateTo(next) {
-    cancel();
+    cancel(next === "inspect" && state === "select");
     const changed = state !== next;
     state = next;
     ui.state(next);
     // A start, resume or back button disappears when it is activated.
     // Keep the next Tab inside the dialog without stealing focus when a
     // keyboard user is still working down the vehicle list.
-    if (changed && (next === "drive" || next === "select" || next === "load"))
+    if (changed && ["drive", "select", "load", "inspect"].includes(next))
       dialog.focus({ preventScroll: true });
     if (state !== "drive") motor.quiet();
     if (["pause", "help", "finish", "tracks", "tilt"].includes(next))
@@ -198,8 +305,7 @@ export function createGame(dialog, exit, cabinet) {
     save("track", course.id);
     stateTo("select");
     display.choose(index);
-    yaw = 0.96;
-    pitch = 0.223;
+    studio.home();
     touched = performance.now();
     ui.select(index, mode, automatic, bests[index], course);
   }
@@ -214,7 +320,7 @@ export function createGame(dialog, exit, cabinet) {
     toastUntil = session.time + 1.46;
   }
   function sound() {
-    motor.toggle(state === "drive" || (state === "replay" && playing));
+    motor.toggle(state === "drive" || (state === "replay" && playing) || (state === "inspect" && !!blip));
     ui.sound(motor.on);
     save("mute", !motor.on);
   }
@@ -384,12 +490,19 @@ export function createGame(dialog, exit, cabinet) {
       if (motion.ready) request();
       return;
     }
-    if (state === "select") {
-      const still = reduce.matches || display.software;
-      const auto = !still && !drag && now - touched > 2500;
-      if (auto) yaw += elapsed * 0.143;
+    if (state === "select" || state === "inspect") {
+      const expanded = state === "inspect";
+      const still = expanded || reduce.matches || display.software;
+      const { view, dragging } = studio;
+      const auto = !still && !dragging && now - touched > 2500;
+      if (expanded) {
+        if (pad?.input.steer && document.hasFocus()) studio.orbit(1.68 * pad.input.steer * elapsed, 0);
+        runMotor(now);
+        ui.inspect(view.zoom);
+      }
+      if (auto) view.yaw += elapsed * 0.143;
       if ((dirty || auto) && display.ready()) {
-        display.showcase(yaw, pitch, still && !drag);
+        display.showcase(view.yaw, Math.tan(view.pitch), still && !dragging, view, !expanded);
         dirty = false;
       }
       if (!still || dirty) request();
@@ -446,6 +559,21 @@ export function createGame(dialog, exit, cabinet) {
       case "center":
         if (tilt && state === "drive" && motion.center()) flash("Tilt centered");
         break;
+      case "inspect":
+        return inspect();
+      case "closeInspect":
+        return closeInspect();
+      case "priorModel":
+        return changeModel(index - 1);
+      case "laterModel":
+        return changeModel(index + 1);
+      case "fit":
+        studio.home();
+        return studio.orbit(0, 0);
+      case "enlarge":
+        return studio.zoom(1.38);
+      case "reduce":
+        return studio.zoom(1 / 1.38);
       case "tracks":
         stateTo("tracks");
         break;
@@ -546,6 +674,11 @@ export function createGame(dialog, exit, cabinet) {
     const button = e.target.closest("button");
     if (!button) return;
     const { index: i, mode: gameMode, action: key } = button.dataset;
+    if (key === "rev") {
+      // A keyboard or assistive-tech activation has no pointer press.
+      if (e.detail === 0) rev(null, 485);
+      return;
+    }
     if (button.dataset.filmStart != null) watch(Number(button.dataset.filmStart));
     else if (button.dataset.track) {
       course = circuits.find((c) => c.id === button.dataset.track);
@@ -572,6 +705,10 @@ export function createGame(dialog, exit, cabinet) {
     if (k === "F5") return;
     e.preventDefault();
     e.stopPropagation();
+    if (state === "inspect" && k !== "KeyM") {
+      if (!e.repeat || movement || /^(Equal|Minus|NumpadSubtract|NumpadAdd)$/.test(k)) inspectKey(k);
+      return;
+    }
     if (e.repeat) return;
     if (k === "KeyF" && pad) {
       action("pedals");
@@ -598,6 +735,7 @@ export function createGame(dialog, exit, cabinet) {
       else if (/^Digit[1-7]$/.test(k)) choose(Number(k.at(-1)) - 1);
       else if (k === "Enter" || k === "Space") start();
       else if (k === "KeyT") assist();
+      else if (k === "KeyI") inspect();
       else if (k === "KeyL") action("tracks");
       else if (k === "Slash" || k === "KeyH") stateTo("help");
       else if (k === "Escape") exit();
@@ -627,11 +765,13 @@ export function createGame(dialog, exit, cabinet) {
   window.addEventListener("keydown", press, true);
   window.addEventListener("keyup", (e) => {
     if (!dialog.open) return;
+    if (e.code === "Space") releaseRev("key");
     held.delete(e.code);
   });
   dialog.addEventListener("cancel", (e) => {
     e.preventDefault();
     if (state === "drive") stateTo("pause");
+    else if (state === "inspect") closeInspect();
     else if (state === "select") exit();
     else if (state === "replay") leaveReplay();
     else if (state === "tilt") doneTilt(false);
@@ -641,6 +781,15 @@ export function createGame(dialog, exit, cabinet) {
     if (state === "drive" && camera === 3 && !tilt && e.target === ui.canvas) return display.grip(e);
   }
   dialog.addEventListener("pointerdown", (e) => {
+    if (state === "inspect" || state === "select") {
+      const blip = e.target.closest('[data-action="rev"]');
+      if (blip && e.button === 0) {
+        blip.setPointerCapture(e.pointerId);
+        rev(e.pointerId);
+      }
+      if (e.target === ui.canvas) studio.down(e);
+      return;
+    }
     const button = e.target.closest("[data-input]");
     const turn = e.button === 0 && grab(e);
     if (turn) {
@@ -661,10 +810,17 @@ export function createGame(dialog, exit, cabinet) {
     } else if (state === "drive" && e.pointerType === "touch" && !e.target.closest("button")) {
       ui.canvas.setPointerCapture(e.pointerId);
       strokes.set(e.pointerId, e);
-    } else if (state === "select" && e.target === ui.canvas && e.isPrimary) {
-      ui.canvas.setPointerCapture(e.pointerId);
-      drag = e;
     }
+  });
+  ui.canvas.addEventListener(
+    "wheel",
+    (e) => {
+      if (state === "select" || state === "inspect") studio.wheel(e);
+    },
+    { passive: false },
+  );
+  ui.canvas.addEventListener("contextmenu", (e) => {
+    if (state === "inspect" || state === "select") e.preventDefault();
   });
   // Both touch bars are continuous axes. A tap on an arrow or a pedal
   // still reaches full lock or pressure. Slide across centre to feather
@@ -706,35 +862,29 @@ export function createGame(dialog, exit, cabinet) {
     e.target.classList.remove("pressed");
   }
   dialog.addEventListener("pointercancel", release);
-  dialog.addEventListener("pointerup", (e) => {
-    stroke(e);
+  function releasePointer(e) {
+    if (e.type === "pointerup") stroke(e);
+    releaseRev(e.pointerId);
+    studio.up(e);
     release(e);
-  });
+  }
+  for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
+    dialog.addEventListener(name, releasePointer);
   dialog.addEventListener("pointermove", (e) => {
     if (camera === 3 && e.pointerType === "mouse" && !e.buttons)
       dialog.classList.toggle("on-rim", Boolean(grab(e)));
     slidePad(e);
     stroke(e);
-    if (drag?.pointerId !== e.pointerId) return;
-    yaw += (drag.clientX - e.clientX) * 0.008;
-    pitch = Math.max(0.025, Math.min(0.64, pitch + (e.clientY - drag.clientY) * 0.003));
-    touched = performance.now();
-    drag = e;
-    dirty = true;
-    request();
-  });
-  dialog.addEventListener("lostpointercapture", (e) => {
-    release(e);
-    if (drag?.pointerId === e.pointerId) {
-      drag = null;
-      dirty = true;
-      request();
-    }
+    studio.move(e);
   });
   function hide() {
     if (!dialog.open) return;
     if (state === "drive") stateTo("pause");
     if (state === "replay") seek(position);
+    if (state === "inspect" || state === "select") {
+      studio.clear();
+      stopRev();
+    }
     if (document.hidden) cancel();
   }
   window.addEventListener("blur", hide);

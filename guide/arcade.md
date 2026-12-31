@@ -38,6 +38,20 @@ Tap the circuit name or press L to see the routes. Choose **Circuit race** for
 two laps or **Time trial** for a standing lap against your best ghost. Select
 **Start race** or **Start time trial**, or press Space.
 
+### Look around the vehicles
+
+Tap a vehicle or choose **Inspect** to clear the race controls. Drag to orbit.
+Tap a wheel or badge to zoom in, then tap again to pull back. Use the scroll
+wheel or pinch to zoom up to 4×. Pan with two fingers, Shift-drag or right-drag.
+**Hold to rev** runs the selected engine in neutral. A quick tap blips the
+throttle. The sound follows the exhaust as you turn the vehicle.
+
+On a keyboard, press I to enter, use the arrow keys to orbit, + or − to
+zoom, and Home to reframe. Hold Space to rev. Switch vehicles with the
+bracket keys or numbers 1–7. Press Esc to return to the same event setup.
+
+### Start a lap
+
 The 300ZX and motorcycles start in manual. The Volvo and Ranger start in
 automatic. Select **Shifts** to change the gearbox for this vehicle. In
 either mode you steer, brake and choose when to get back on the gas.

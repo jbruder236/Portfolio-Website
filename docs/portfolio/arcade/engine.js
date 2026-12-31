@@ -31,6 +31,34 @@ function firingWave(context, phases) {
   return context.createPeriodicWave(real, imag);
 }
 
+// A throttle blip in neutral never advances a live session or changes a
+// record. The lighter motorcycle engines spin up more quickly.
+export function freeRev(p, throttle, elapsed) {
+  const [idle, limit] = voices[p.spec.id];
+  const inertia = p.bike ? 0.31 : p.spec.kind === "pickup" ? 0.69 : 0.54;
+  const step = Math.min(0.12, Math.max(0, elapsed));
+  const before = bound((p.revs - 0.135) / 0.865);
+  // Let the engine fall off the limiter and catch again. On release
+  // the rpm drops quickly at first, then settles gently back to idle.
+  let level = before;
+  let cut = p.limiter && throttle;
+  for (let left = step; left > 0; left -= 1 / 240) {
+    const dt = Math.min(1 / 240, left);
+    if (!throttle) level *= Math.exp((-dt * (1.49 + 0.75 * level)) / inertia);
+    else if (cut) {
+      level -= dt * 0.61;
+      if (level < 0.948) cut = false;
+    } else {
+      level = Math.min(1, level + (dt * (1.36 - 0.91 * level)) / inertia);
+      if (level >= 1) cut = true;
+    }
+  }
+  p.gas = !!throttle;
+  p.limiter = !!cut;
+  p.revs = 0.135 + 0.865 * level;
+  return Math.round(idle + (limit - idle) * level);
+}
+
 export function engine() {
   let ctx, out, filter, exhaust, motor, inlet, rush, noise, rumble, curb, distant, other, pan;
   let crank, induction, vibration, takes, character, perspective, vehiclePan, shoulder, patches;

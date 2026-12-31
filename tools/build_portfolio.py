@@ -115,6 +115,7 @@ FILES = (
     "portfolio/arcade/corners.bin",
     "portfolio/arcade/display.js",
     "portfolio/arcade/driving-view.js",
+    "portfolio/arcade/vehicle-camera.js",
     "portfolio/arcade/electronics.js",
     "portfolio/arcade/engine.js",
     "portfolio/arcade/fallback.webp",

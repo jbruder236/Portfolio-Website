@@ -1,6 +1,19 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { parkScene, releaseScene } from "../../web/resources.js";
-import { box, group, shadow, ring, plane, drawing, lightRig, finish, luminous, half, turn } from "./parts.js";
+import {
+  box,
+  group,
+  shadow,
+  ring,
+  plane,
+  drawing,
+  lightRig,
+  finish,
+  luminous,
+  half,
+  turn,
+  batch,
+} from "./parts.js";
 import { tyreEffects } from "./traces.js";
 import { support, tyres } from "./tyres.js";
 import { fleet } from "./simulation.js";
@@ -13,6 +26,7 @@ import { instruments } from "./instruments.js";
 import { speedScale } from "./readouts.js";
 import { cockpit } from "./play-cabinet.js";
 import { drivingDetail } from "./lod.js";
+import { fitVehicle } from "./vehicle-camera.js";
 import { buildTrack } from "./track.js";
 
 const { clamp } = T.MathUtils;
@@ -26,7 +40,21 @@ function turntable(environment) {
   scene.environmentIntensity = 1.13;
   scene.fog = new T.FogExp2(0x232332, 0.037);
   const deck = group(scene);
-  const floor = finish(0x33313b, 0.5, 0.28, { transparent: true, opacity: 0.84 });
+  // A wide pool of light, with a gentle falloff outside the turntable.
+  const pool = drawing(384, 384, (g, w, h) => {
+    const light = g.createRadialGradient(w / 2, h / 2, 12, w / 2, h / 2, 93);
+    for (const [at, tone] of [
+      [0, "#45414d"],
+      [0.2, "#353240"],
+      [0.44, "#242330"],
+      [0.84, "#10121b"],
+      [1, "#090b11"],
+    ])
+      light.addColorStop(at, tone);
+    g.fillStyle = light;
+    g.fillRect(0, 0, w, h);
+  });
+  const floor = finish(0xffffff, 0.535, 0.21, { map: pool, transparent: true, opacity: 0.84 });
   const surface = plane(deck, floor, 0, -0.011, 0, 52, 52);
   surface.rotation.x = -half;
   surface.renderOrder = 2;
@@ -58,15 +86,17 @@ function turntable(environment) {
     );
     line.rotation.y = a;
   }
+  batch(scales);
+  const walls = group(deck);
   const wall = finish(0x242735, 0.68, 0.36),
     rim = finish(0x11141c, 0.51, 0.57);
   const glow = luminous(0xffbb6e);
   for (let i = 0; i < 28; i++) {
     const a = (i * turn) / 28;
-    const bay = group(scene, 11.2 * Math.sin(a), 0, 11.2 * Math.cos(a));
+    const bay = group(walls, 11.2 * Math.sin(a), 0, 11.2 * Math.cos(a));
     bay.rotation.y = a;
-    box(bay, wall, 0, 3, 0, 2.55, 7, 0.12);
-    box(bay, rim, 1.21, 3, -0.093, 0.108, 7, 0.16);
+    box(bay, wall, 0, 6, 0, 2.55, 13, 0.12);
+    box(bay, rim, 1.21, 6, -0.093, 0.108, 13, 0.16);
     for (let j = 0; j < 8; j++) box(bay, rim, 0, 1.6 + j * 0.342, -0.074, 2.45, 0.014, 0.047);
     box(bay, rim, 0, 0.37, -0.22, 2.563, 0.663, 0.32);
     box(bay, i % 4 ? accent : glow, 0, 0.85, -0.36, 2.5, 0.058, 0.073);
@@ -74,6 +104,7 @@ function turntable(environment) {
       for (const x of [-0.53, -0.25, 0.03])
         box(bay, accent, x, 2.61, -0.144, 0.151, 2.88, 0.049).rotation.z = 0.31;
   }
+  batch(walls);
   scene.add(new T.HemisphereLight(0xd8e2ff, 0x5a5966, 0.91));
   const key = new T.DirectionalLight(0xffe3c6, 2.52);
   key.position.set(5, 6, 2.8);
@@ -86,7 +117,7 @@ function turntable(environment) {
     fill.position.set(2 * s, 3, -3);
     scene.add(fill);
   }
-  return { scene, scales };
+  return { scene, scales, floor };
 }
 // Two small additive lamp haloes. Keep them off the cloned showroom car
 // and ghost, and depth-test against the car instead of drawing through it.
@@ -164,6 +195,7 @@ function place(model, p, circuit, player = false) {
   for (const [i, wheel] of wheels.entries()) {
     const path = patches[i];
     wheel.hub.position.y = wheel.radius + path.compression;
+    wheel.shadow.scale.setScalar(1);
     wheel.shadow.position.y = path.shadow + 0.018;
     wheel.shadow.rotation.y = wheel.front ? -p.wheel : 0;
     wheel.rotor.rotation.x = (player ? p.tyres[i].travel : p.travel) / wheel.radius;
@@ -265,7 +297,7 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
       gl.flush();
     }
   }
-  function resize(driving = false, still = false) {
+  function resize(driving = false, still = false, close = false) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
@@ -273,10 +305,12 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
       ? (software ? 200000 : 2100000) * videoQuality
       : software && !still
         ? 440000
-        : 2090000;
+        : close && !software
+          ? 3456000
+          : 2090000;
     const scale = Math.min(
       driving ? 1.5 : 2,
-      Math.max(software ? 1 : 1.35, devicePixelRatio),
+      Math.max(software ? 1 : close ? 1.8 : 1.35, devicePixelRatio),
       Math.sqrt(budget / (w * h)),
     );
     const width = Math.floor(w * scale),
@@ -309,30 +343,25 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
     for (const w of wheels) {
       w.hub.quaternion.identity();
       w.hub.position.y = w.radius;
+      w.shadow.scale.set(0.73, 0.719, 1);
       w.shadow.position.y = 0.002;
       w.shadow.rotation.y = 0;
       w.rotor.rotation.x = 0;
     }
     reflection = root.clone();
     reflection.scale.y = -1;
-    reflection.position.y = -0.015;
+    reflection.position.y = -0.022;
     showroom.scene.add(holder, reflection);
     showroom.scales.scale.setScalar(rider ? 0.548 : 1);
   }
-  function showcase(yaw, elevation, still) {
-    const size = resize(false, still);
+  function showcase(yaw, elevation, still, view = { yaw, pitch: Math.atan(elevation) }, picker = true) {
+    const size = resize(false, still, !picker);
     if (!size) return;
     const { w, h } = size;
     const cycle = !!selected.rider;
-    const vertical = w / h < 1.05;
-    const radius = cycle ? 4.69 : 9.31;
-    const height = cycle ? 0.624 : 0.683;
-    camera.position.set(radius * Math.sin(yaw), height + radius * elevation, radius * Math.cos(yaw));
-    camera.lookAt(0, height, 0);
     camera.fov = 31;
-    camera.zoom = vertical ? Math.min(0.61, (w / h) * 0.91) : Math.min(1.09, (w / h) * 0.641);
-    camera.setViewOffset(w, h, vertical ? 0 : -0.152 * w, (vertical ? 0.228 : 0.047) * h, w, h);
-    camera.updateMatrixWorld();
+    fitVehicle(camera, selected.root, cycle, view, w, h, picker);
+    showroom.floor.opacity = 0.756 + 0.167 * T.MathUtils.smoothstep(elevation, 0.035, 0.79);
     render(showroom.scene);
   }
   function clearField() {

@@ -53,6 +53,12 @@ export function buildDisplay(dialog, units) {
    <div class="wash"></div>
    <div class="game-top">
      ${button("exit", "Back to cabinet", icon("back") + "<span>Cabinet</span>", "leave")}
+     ${button("closeInspect", "Back to vehicle selection", icon("shrink") + "<span>My garage</span>", "return-garage")}
+     <div class="studio-title">
+       ${button("priorModel", "Inspect previous vehicle", icon("back"))}
+       <div aria-live="polite" aria-atomic="true"><small></small><strong></strong></div>
+       ${button("laterModel", "Inspect next vehicle", icon("forward"))}
+     </div>
      <div class="race-logo" aria-label="Garage Seven">GARAGE <b>7</b></div>
      <div class="film-heading"><b>Replay</b><span class="film-title"></span><span class="film-point"></span></div>
      <div class="game-tools">
@@ -88,11 +94,23 @@ export function buildDisplay(dialog, units) {
      </div>
      <div class="show-controls">
        ${button("prev", "Previous vehicle", icon("back"))}
-       <span>${icon("orbit")} Drag to rotate</span>
+       ${button("inspect", "Inspect vehicle (I)", icon("expand") + "Inspect", "inspect-vehicle")}
+       <span></span>
        ${button("next", "Next vehicle", icon("forward"))}
      </div>
      <div class="fleet" aria-label="Vehicles" role="group">
        ${fleet.map(({ year, make, name, color }, i) => `<button data-index="${i}" style="--paint:#${color.toString(16).padStart(6, "0")}" aria-label="${year} ${make} ${name}"><small>${make}</small><strong>${name}</strong></button>`).join("")}
+     </div>
+   </div>
+   <div class="studio">
+     <div class="studio-hint">${icon("orbit")}<span>Drag to rotate</span><i></i><span class="zoom-tip">Tap a detail to zoom</span></div>
+     <div class="studio-tools">
+       <div role="group" aria-label="Vehicle zoom">
+         ${button("reduce", "Zoom out", icon("minus"))}
+         ${button("fit", "Reset view (Home)", "1×")}
+         ${button("enlarge", "Zoom in", icon("plus"))}
+       </div>
+       ${button("rev", "Hold to rev engine (Space)", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18a10 10 0 1 1 18 0M5.8 7.2l1.5 1.5M12 4v2m6.4 1.2-1.6 1.5M3 14h2m14 0h2"/><path d="m12 15 4-5"/><circle cx="12" cy="15" r="1.5"/></svg><span>Hold to rev</span><i></i>', "blip")}
      </div>
    </div>
    <div class="race-hud">
@@ -186,14 +204,13 @@ export function buildDisplay(dialog, units) {
  `;
   const rotate = $(".show-controls span"),
     legend = $(".legend");
-  const defaultHint = rotate.innerHTML,
-    defaultLegend = legend.innerHTML;
+  const defaultLegend = legend.innerHTML;
   function controller(profile, swap) {
     const drive = profile === "drive";
     const padInfo = $(".pad-info");
     padInfo.hidden = !profile;
     if (!profile) {
-      rotate.innerHTML = defaultHint;
+      rotate.textContent = "";
       legend.innerHTML = defaultLegend;
       return;
     }
@@ -248,6 +265,8 @@ export function buildDisplay(dialog, units) {
     $(".index").textContent = "0" + (i + 1) + " / 07";
     $(".make").textContent = v.year + " " + v.make;
     $(".model").textContent = v.name;
+    $(".studio-title small").textContent = v.year + " " + v.make;
+    $(".studio-title strong").textContent = v.name;
     $(".build").textContent = v.detail;
     $(".driver").classList.toggle("long-name", v.name.length > 7);
     $(".circuit").setAttribute("aria-label", "Choose circuit, " + track.name);
@@ -467,8 +486,23 @@ export function buildDisplay(dialog, units) {
                 : "";
     drawMap(session);
   }
+  const rev = $(".blip"),
+    rpm = $(".blip span"),
+    tip = $(".zoom-tip"),
+    zoom = $('[data-action="fit"]');
   return {
     canvas: $(".video"),
+    inspect(scale) {
+      const amount = Number(scale.toFixed(1)) + "×";
+      if (zoom.textContent !== amount) zoom.textContent = amount;
+      const hint = scale > 1.12 ? "Tap to zoom out" : "Tap a detail to zoom";
+      if (tip.textContent !== hint) tip.textContent = hint;
+    },
+    rev(speed, level) {
+      rev.classList.toggle("revving", !!speed);
+      rev.style.setProperty("--revs", String(level || 0));
+      rpm.textContent = speed ? Math.round(speed / 10) * 10 + " rpm" : "Hold to rev";
+    },
     playback: playback(dialog, units),
     showUnits,
     select,
@@ -487,7 +521,8 @@ export function buildDisplay(dialog, units) {
     },
     state(value) {
       dialog.dataset.state = value;
-      $(".game-top").inert = !["drive", "select", "replay"].includes(value);
+      $(".game-top").inert = !["drive", "select", "replay", "inspect"].includes(value);
+      $(".studio").inert = value !== "inspect";
       $(".select").inert = value !== "select";
       $(".race-hud").inert = value !== "drive";
     },

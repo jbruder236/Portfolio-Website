@@ -17,6 +17,8 @@ import { tyreEffects } from "../docs/portfolio/arcade/traces.js";
 import { contact, tyres, treadHeight, support, ribbonSteps } from "../docs/portfolio/arcade/tyres.js";
 import { Recording, trackside } from "../docs/portfolio/arcade/replay.js";
 import { times, referenceClock, replayTiming } from "../docs/portfolio/arcade/timing.js";
+import { freeRev } from "../docs/portfolio/arcade/engine.js";
+import { magnify } from "../docs/portfolio/arcade/vehicle-camera.js";
 import { chasePose } from "../docs/portfolio/arcade/driving-view.js";
 import { brakingBoards, bridgeHangers, sweep } from "../docs/portfolio/arcade/track.js";
 import { sampleController } from "../docs/portfolio/arcade/controller.js";
@@ -1172,4 +1174,41 @@ test("gear swipes ignore taps, horizontal drags and long touches on either side"
     assert.equal(drag(0, 0), 0);
     assert.equal(drag(0, 36, 121, 360), -1);
   }
+});
+
+test("a model pinch keeps the detail under the fingers, bounds the pan and resets at 1×", () => {
+  const view = { x: 0, y: 0, zoom: 1, width: 440, height: 240 };
+  magnify(view, 2, [55, -24], [62, -20]);
+  assert.equal(view.zoom, 2);
+  assert.ok(Math.abs((55 - view.x * view.width) * view.zoom - 62) < 1e-7);
+  assert.ok(Math.abs((-24 - view.y * view.height) * view.zoom + 20) < 1e-7);
+  magnify(view, 10, [0, 0], [5000, -7000]);
+  assert.equal(view.zoom, 4);
+  assert.equal(view.x, -0.375);
+  assert.equal(view.y, 0.375);
+  magnify(view, 0.01);
+  assert.equal(view.zoom, 1);
+  assert.ok(!view.x && !view.y);
+});
+
+test("all seven showroom engines hit the limiter and settle to idle without travelling", () => {
+  const plateaus = new Set();
+  for (const spec of fleet) {
+    const p = driver(spec);
+    const idle = freeRev(p, false, 0);
+    let peak = 0, cuts = 0;
+    for (let n = 0; n < 120; ++n) {
+      const rpm = freeRev(p, true, 1 / 60);
+      peak = Math.max(peak, rpm);
+      if (p.limiter) ++cuts;
+    }
+    assert.ok(cuts > 0 && cuts < 120 && peak > 4 * idle, spec.id);
+    plateaus.add(peak);
+    for (let n = 0; n < 200; ++n) freeRev(p, false, 1 / 50);
+    assert.ok(freeRev(p, false, 0) <= idle + 1);
+    assert.equal(p.speed, 0);
+    assert.equal(p.travel, 0);
+    assert.equal(p.limiter, false);
+  }
+  assert.equal(plateaus.size, 7);
 });
