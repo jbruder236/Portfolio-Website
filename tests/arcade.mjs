@@ -1,6 +1,8 @@
 import test from "node:test";
+import { gripWheel } from "../docs/portfolio/arcade/cabinet.js";
 import { terrainGrid, terrainRuns } from "../docs/portfolio/arcade/scenery.js";
 import {
+  Group,
   PlaneGeometry,
   Vector3,
   Scene,
@@ -703,6 +705,49 @@ test("the three routes have unique lengths and the ridge has a steep left-right 
   }
   assert.ok(a.player.s < b.player.s);
 });
+test("the cabinet wheel follows the sloped rim past six o'clock and unwinds at both stops", () => {
+  const deck = new Group(),
+    rim = new Group();
+  deck.add(rim);
+  deck.rotation.set(-0.53, 0.29, 0.05);
+  deck.scale.setScalar(0.001);
+  rim.position.set(-12, 8, 86);
+  deck.updateMatrixWorld();
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [1440, 900],
+  ]) {
+    const canvas = { getBoundingClientRect: () => ({ left: 17, top: 23, width, height }) };
+    const cam = new PerspectiveCamera(44, width / height, 0.01, 6);
+    cam.position.set(0.08, 0.33, 0.69);
+    cam.lookAt(0, 0.14, 0.13);
+    cam.updateMatrixWorld();
+    const pt = (angle, radius = 120) => {
+      const p = new Vector3(radius * Math.sin(angle), radius * Math.cos(angle), 0)
+        .add(rim.position)
+        .applyMatrix4(deck.matrixWorld)
+        .project(cam);
+      return { clientX: 17 + (width * (1 + p.x)) / 2, clientY: 23 + (height * (1 - p.y)) / 2 };
+    };
+    rim.rotation.z = 0;
+    const turn = gripWheel(rim, cam, canvas, pt(3));
+    assert.ok(Math.abs(turn(pt(-3)) - (Math.PI * 2 - 6) / 1.86) < 1e-7);
+    rim.rotation.z = -0.52;
+    rim.updateMatrixWorld();
+    assert.equal(turn(pt(-1)), 1);
+    assert.equal(turn(pt(-0.9)), 1);
+    assert.ok(Math.abs(turn(pt(-1.3)) - (1 - 0.4 / 1.86)) < 1e-7);
+    turn(pt(-3));
+    assert.equal(turn(pt(1.34)), -1);
+    assert.ok(turn(pt(1.5)) > -0.95);
+    assert.equal(gripWheel(rim, cam, canvas, pt(0, 204)), undefined);
+    rim.rotation.z = 0;
+    const push = gripWheel(rim, cam, canvas, pt(0, 0));
+    assert.ok(Math.abs(push(pt(Math.PI / 2, 62)) - 0.5) < 1e-6);
+  }
+});
+
 test("screen-relative tilt axes work in portrait, inverted and both landscape directions", () => {
   const cases = [
     [0, [33, 0], [18, 0], [48, 0], [33, 13]],

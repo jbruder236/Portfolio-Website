@@ -698,6 +698,53 @@ function weather(root, m) {
   });
 }
 
+const steeringLock = 1.86; // radians from centre to either stop
+
+// Intersect the pointer ray with the sloping wheel plane, in the mount's
+// frame. Using the rotating wheel's own frame would feed our output back
+// into the drag. Track deltas so the grip stays under the same fingertip
+// through the bottom of the circle and unwinds immediately at either stop.
+export function gripWheel(wheel, camera, canvas, event) {
+  if (!wheel?.parent || !camera) return;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const inverse = wheel.parent.matrixWorld.clone().invert();
+  const plane = new T.Plane(new T.Vector3(0, 0, 1), -wheel.position.z);
+  const ray = new T.Raycaster(),
+    xy = new T.Vector2(),
+    hit = new T.Vector3();
+  function contact(e) {
+    xy.set(((e.clientX - rect.left) * 2) / rect.width - 1, 1 - ((e.clientY - rect.top) * 2) / rect.height);
+    ray.setFromCamera(xy, camera);
+    return ray.ray.applyMatrix4(inverse).intersectPlane(plane, hit)?.sub(wheel.position);
+  }
+  const first = contact(event);
+  if (!first || first.length() > 163) return;
+  const lock = (value) => T.MathUtils.clamp(value, -1, 1);
+  let steer = lock(-wheel.rotation.z / steeringLock);
+  // A horizontal push on the hub also works in the tight inspection view.
+  if (first.length() < 63) {
+    const x = first.x,
+      start = steer;
+    return (e) => lock(start + ((contact(e)?.x ?? x) - x) / 124);
+  }
+  let last = Math.atan2(first.x, first.y);
+  return (e) => {
+    const point = contact(e);
+    if (!point || point.length() < 46) {
+      last = null;
+      return steer;
+    }
+    const now = Math.atan2(point.x, point.y);
+    if (last !== null) {
+      const delta = now - last;
+      steer = lock(steer + Math.atan2(Math.sin(delta), Math.cos(delta)) / steeringLock);
+    }
+    last = now;
+    return steer;
+  };
+}
+
 // One set of linkages for the interactive inspection and driving cameras.
 export function operator(root) {
   const wheel = root.getObjectByName("Wheel"),
@@ -705,7 +752,7 @@ export function operator(root) {
   const gas = root.getObjectByName("Throttle"),
     brake = root.getObjectByName("Brake");
   return (steer = 0, shift = 0, throttle = 0, stop = 0) => {
-    wheel.rotation.z = -steer * 1.86;
+    wheel.rotation.z = -steer * steeringLock;
     stick.rotation.x = 0.53 + shift * 0.29;
     gas.rotation.x = -0.87 + throttle * 0.31;
     brake.rotation.x = -0.87 + stop * 0.3;

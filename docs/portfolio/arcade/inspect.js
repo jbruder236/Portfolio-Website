@@ -1,6 +1,6 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { applyOcclusion } from "./occlusion.js";
-import { makeCabinet } from "./cabinet.js";
+import { gripWheel, makeCabinet } from "./cabinet.js";
 import { placement } from "./upright.js";
 
 const { clamp, lerp } = T.MathUtils;
@@ -323,7 +323,9 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play, 
       // A second finger starts a pinch unless it is on the other pedal.
       release();
     } else if (grabbed) {
-      heldParts.set(e.pointerId, { part: grabbed, x: e.clientX, y: e.clientY, input: pedal ? 1 : 0 });
+      const turn =
+        grabbed === "Wheel" ? gripWheel(cabinet.root.getObjectByName("Wheel"), lens, canvas, e) : null;
+      heldParts.set(e.pointerId, { part: grabbed, turn, x: e.clientX, y: e.clientY, input: pedal ? 1 : 0 });
       if (pedal) {
         mechanical?.();
         linkage();
@@ -354,7 +356,7 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play, 
     const grip = heldParts.get(e.pointerId);
     if (grip) {
       const unit = clamp(Math.min(canvas.clientHeight, canvas.clientWidth) * 0.15, 46, 126);
-      if (grip.part === "Wheel") grip.input = clamp((e.clientX - grip.x) / unit, -1, 1);
+      if (grip.part === "Wheel") grip.input = grip.turn?.(e) ?? clamp((e.clientX - grip.x) / unit, -1, 1);
       if (grip.part === "Shifter") {
         const next = clamp((e.clientY - grip.y) / (unit * 0.55), -1, 1);
         if (Math.abs(next) > 0.83 && Math.abs(grip.input) <= 0.83) mechanical?.();

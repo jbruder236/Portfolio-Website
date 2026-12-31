@@ -163,6 +163,7 @@ export function createGame(dialog, exit, cabinet) {
     held.clear();
     strokes.clear();
     pads.clear();
+    dialog.classList.remove("on-rim", "turning");
     motion.clear();
     for (const el of dialog.querySelectorAll(".pressed")) el.classList.remove("pressed");
   }
@@ -489,7 +490,10 @@ export function createGame(dialog, exit, cabinet) {
         } else if (state === "drive") {
           camera = name === "cabinet" ? (camera === 3 ? 0 : 3) : (camera + 1) % cameras.length;
           dialog.classList.toggle("driver-view", camera === 1);
-          flash(["Chase view", "", "Far view", "Cabinet view"][camera]);
+          dialog.classList.toggle("cabinet-view", camera === 3);
+          for (const [id, pad] of pads) if (pad.turn) pads.delete(id);
+          dialog.classList.remove("on-rim", "turning");
+          flash(["Chase view", "", "Far view", tilt ? "Cabinet view" : "Drag the wheel to steer"][camera]);
           dialog.querySelector('[data-action="cabinet"]').setAttribute("aria-pressed", String(camera === 3));
         }
         break;
@@ -595,9 +599,19 @@ export function createGame(dialog, exit, cabinet) {
     else if (state === "tilt") doneTilt(false);
     else choose();
   });
+  function grab(e) {
+    if (state === "drive" && camera === 3 && !tilt && e.target === ui.canvas) return display.grip(e);
+  }
   dialog.addEventListener("pointerdown", (e) => {
     const button = e.target.closest("[data-input]");
-    if (state === "drive" && button) {
+    const turn = e.button === 0 && grab(e);
+    if (turn) {
+      if (Array.from(pads.values()).some((value) => value.axis === "steer")) return;
+      ui.canvas.setPointerCapture(e.pointerId);
+      pads.set(e.pointerId, { axis: "steer", turn, request: turn(e) });
+      dialog.classList.add("turning");
+      e.preventDefault();
+    } else if (state === "drive" && button) {
       const bar = button.parentElement;
       const axis = bar.dataset.axis;
       if (Array.from(pads.values()).some((value) => value.axis === axis)) return;
@@ -621,6 +635,10 @@ export function createGame(dialog, exit, cabinet) {
   function slidePad(e) {
     const pad = pads.get(e.pointerId);
     if (!pad) return;
+    if (pad.turn) {
+      pad.request = pad.turn(e);
+      return;
+    }
     const u = (e.clientX - pad.box.left) / pad.box.width - 0.5;
     const magnitude = Math.min(1, Math.max(0, (Math.abs(u) - 0.035) / 0.215));
     pad.request = Math.sign(u) * magnitude;
@@ -639,7 +657,8 @@ export function createGame(dialog, exit, cabinet) {
   function release(e) {
     strokes.delete(e.pointerId);
     const pad = pads.get(e.pointerId);
-    if (pad) for (const b of pad.bar.children) b.classList.remove("pressed");
+    if (pad?.turn) dialog.classList.remove("turning");
+    else if (pad) for (const b of pad.bar.children) b.classList.remove("pressed");
     pads.delete(e.pointerId);
     e.target.classList.remove("pressed");
   }
@@ -649,6 +668,8 @@ export function createGame(dialog, exit, cabinet) {
     release(e);
   });
   dialog.addEventListener("pointermove", (e) => {
+    if (camera === 3 && e.pointerType === "mouse" && !e.buttons)
+      dialog.classList.toggle("on-rim", Boolean(grab(e)));
     slidePad(e);
     stroke(e);
     if (drag?.pointerId !== e.pointerId) return;

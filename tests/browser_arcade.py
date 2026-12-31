@@ -772,10 +772,37 @@ def race_bookmark(browser, url):
     expect(page.locator('[data-action="cabinet"]')).to_have_attribute(
         "aria-pressed", "true"
     )
-    page.keyboard.down("ArrowUp")
+    client = page.context.new_cdp_session(page)
+    pedal = page.locator('[data-input="gas"]')
+    box = pedal.bounding_box()
+    touches = [{"x": box["x"] + box["width"] / 2, "y": box["y"] + 20, "id": 1}]
+    def dispatch(phase):
+        client.send("Input.dispatchTouchEvent", {"type": phase, "touchPoints": touches})
+    dispatch("touchStart")
     page.wait_for_function('Number(document.querySelector(".speed").textContent)>8', timeout=25000)
-    page.keyboard.up("ArrowUp")
+    # Pull the rim round to three o'clock. A vertical component to the
+    # stroke on this part of the canvas must not trigger a gear change.
+    touches.append({"x": 186, "y": 477, "id": 2})
+    dispatch("touchStart")
+    expect(page.locator("#game.turning")).to_be_visible()
+    for x, y in [(252, 503), (285, 571)]:
+        touches[1].update(x=x, y=y)
+        dispatch("touchMove")
+    expect(page.locator(".gear")).to_have_text("1")
+    expect(pedal).to_have_class("pressed")
     shot(page, "bookmark-cabinet")
+    touches.clear()
+    dispatch("touchCancel")
+    expect(page.locator("#game.turning, #game .touch .pressed")).to_have_count(0)
+    page.set_viewport_size({"width": 844, "height": 390})
+    page.wait_for_timeout(250)
+    touches.append({"x": 412, "y": 337, "id": 3})
+    dispatch("touchStart")
+    expect(page.locator("#game.turning")).to_be_visible()
+    page.keyboard.press("c")
+    expect(page.locator("#game.turning")).to_have_count(0)
+    touches.clear()
+    dispatch("touchEnd")
     assets = ("visibility.webp", "corners.bin", "side.webp", "bench.webp", "bench-tall.webp")
     assert not [file for file in requests if file.endswith(assets)]
     page.goto(url + "#arcade")

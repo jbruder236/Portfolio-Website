@@ -244,9 +244,11 @@ body.launching {
   touch-action: none;
   cursor: default;
 }
+#game[data-state="drive"].on-rim .video,
 #game[data-state="select"] .video {
   cursor: grab;
 }
+#game[data-state="drive"].turning .video,
 #game[data-state="select"] .video:active {
   cursor: grabbing;
 }
@@ -2180,6 +2182,24 @@ body.launching {
     left: 31%;
     bottom: 0;
   }
+  /* Leave the actual rim and spokes free for the steering hand. */
+  #game.cabinet-view:not(.tilting) .touch .motion-tools {
+    transform: none;
+    left: calc(clamp(48px, 9.76vw, 88px) * 2 + 1.35vw);
+  }
+  #game.cabinet-view .touch > div:nth-child(2) {
+    margin-left: auto;
+    margin-right: 1.35vw;
+  }
+  #game.cabinet-view .touch :is([data-action="down"],[data-action="up"]) {
+    width: clamp(40px, 6.1vw, 56px);
+    height: clamp(44px, 7.5vw, 64px);
+  }
+}
+@media (min-aspect-ratio: 1.05/1) and (max-aspect-ratio: 1.9/1) {
+  #game.cabinet-view .touch > div:nth-child(2) {
+    flex-direction: column-reverse;
+  }
 }
 @media (max-height: 580px) and (orientation: landscape) {
   #game.tilting .touch .motion-tools {
@@ -2351,11 +2371,11 @@ body.launching {
   #game .warning:not(:empty) { top: 26%; }
 }
 /* Let the physical dials and mirrors take centre stage in the driving seat. */
-#game.driver-view .speedometer :is(.gear-box span,.drive-mode,.rev),
-#game.driver-view .speedometer::before {
+#game:is(.driver-view, .cabinet-view) .speedometer :is(.gear-box span,.drive-mode,.rev),
+#game:is(.driver-view, .cabinet-view) .speedometer::before {
   display: none;
 }
-#game.driver-view .speedometer {
+#game:is(.driver-view, .cabinet-view) .speedometer {
   display: flex;
   flex-direction: row;
   gap: 0.4em;
@@ -2367,31 +2387,31 @@ body.launching {
   background: #090c19bd;
   font-size: clamp(11px,1.16vw,21px);
 }
-#game.driver-view .speedometer .gear-box {
+#game:is(.driver-view, .cabinet-view) .speedometer .gear-box {
   margin: 0;
   font-size: 1.36em;
 }
-#game.driver-view .speedometer .speed {
+#game:is(.driver-view, .cabinet-view) .speedometer .speed {
   margin: 0;
   min-width: 1.14em;
   text-align: end;
   font-size: 1.94em;
   letter-spacing: -0.05em;
 }
-#game.driver-view .speedometer small {
+#game:is(.driver-view, .cabinet-view) .speedometer small {
   margin: 0 0 -0.45em;
   font-size: max(9px, 0.74em);
   letter-spacing: 0.08em;
 }
-#game.driver-view .course-map {width:min(14vw,23vh)}
+#game:is(.driver-view, .cabinet-view) .course-map {width:min(14vw,23vh)}
 #game .legend {transition:opacity .32s}
 #game[data-state="drive"]:not(.grid) .legend {opacity:0}
 @media (max-aspect-ratio:1.05/1){
-  #game.driver-view .course-map {width:min(21vw,12vh);bottom:calc(16vw + 4.5vh)}
-  #game.driver-view .speedometer {bottom:calc(16vw + 5.3vh)}
+  #game:is(.driver-view, .cabinet-view) .course-map {width:min(21vw,12vh);bottom:calc(16vw + 4.5vh)}
+  #game:is(.driver-view, .cabinet-view) .speedometer {bottom:calc(16vw + 5.3vh)}
 }
 @media (max-height:580px) and (orientation:landscape){
-  #game.driver-view .speedometer {bottom:calc(clamp(53px,10.2vw,86px) + 6vh)}
+  #game:is(.driver-view, .cabinet-view) .speedometer {bottom:calc(clamp(53px,10.2vw,86px) + 6vh)}
 }
 
 /* Timing sheet and in-memory race replay */
@@ -2766,5 +2786,31 @@ body.launching {
   #game[data-state="finish"] .reference-time {
     margin-top: 6px;
     font-size: 12px;
+  }
+}
+@media (min-aspect-ratio: 1.05/1) and (max-width: 648px) {
+  #game.cabinet-view:not(.tilting) .touch button.quick-tilt {
+    min-width: 42px;
+    gap: 0;
+    font-size: 0;
+  }
+}
+@media (min-aspect-ratio: 0.64/1) and (max-aspect-ratio: 1.05/1) {
+  #game.cabinet-view:not(.tilting) .touch .motion-tools {
+    left: 0;
+    bottom: calc(100% + 7px);
+    transform: none;
+  }
+  #game.cabinet-view .touch > div:nth-child(2) {
+    position: absolute;
+    bottom: calc(100% + 7px);
+    right: 0;
+  }
+  #game.cabinet-view .touch :is([data-action="down"], [data-action="up"]) {
+    width: clamp(41px, 12vw, 76px);
+    height: clamp(40px, 9vw, 64px);
+  }
+  #game.cabinet-view:not(.tilting) :is(.speedometer, .course-map) {
+    bottom: calc(max(14px, 3vh, env(safe-area-inset-bottom)) + clamp(55px, 16vw, 91px) + clamp(40px, 9vw, 64px) + 14px);
   }
 }

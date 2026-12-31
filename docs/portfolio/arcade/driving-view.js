@@ -522,6 +522,9 @@ export function drivingView(canvas, cabinet) {
     stage,
     race,
     showcase,
+    grip(event) {
+      return controls?.grip(canvas, event);
+    },
     software,
     quality(ratio) {
       videoQuality = clamp(ratio, 0.48, 1);

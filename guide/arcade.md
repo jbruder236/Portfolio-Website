@@ -110,6 +110,12 @@ pedal pressure. Slide through the middle to reverse direction or change
 pedals. Swipe vertically to shift without letting go, or tap − and +.
 These controls also work without motion access. The camera icon cycles views, including the cabinet monitor.
 
+In **Cabinet view**, drag the rim in a circle or push the hub sideways
+to steer. You can keep your other thumb on the gas or brake. Let go to
+return to centre. A strip under the monitor shows engine speed. The last
+three lights turn red near the top of the rev range. With tilt enabled,
+the wheel follows the phone and the whole screen accepts shift gestures.
+
 ### Pick a course
 
 | Course | Distance | Driving line |
