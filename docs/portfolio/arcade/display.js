@@ -54,7 +54,7 @@ export function buildDisplay(dialog, units) {
    <div class="game-top">
      ${button("exit", "Back to cabinet", icon("back") + "<span>Cabinet</span>", "leave")}
      <div class="race-logo" aria-label="Garage Seven">GARAGE <b>7</b></div>
-     <div class="film-heading"><b>Replay</b><span class="film-title"></span></div>
+     <div class="film-heading"><b>Replay</b><span class="film-title"></span><span class="film-point"></span></div>
      <div class="game-tools">
        ${button("sound", "Engine sound", "<svg viewBox='0 0 24 24'><path d='M11 4 5.5 9H2v6h3.5L11 20Z'/><path class='off' d='m16 9 6 6m0-6-6 6'/><path class='on' d='M15 8q4 4 0 8m3-11q7 7 0 14'/></svg>")}
        ${button("help", "How to play", "<span>Controls</span><kbd>?</kbd>", "help")}
@@ -310,7 +310,7 @@ export function buildDisplay(dialog, units) {
     if (gauge.dataset.pedal !== type) gauge.dataset.pedal = type;
     if (out.textContent !== label) out.textContent = label;
   }
-  function overlay(state, session, best, reference) {
+  function overlay(state, session, best, reference, filmStart) {
     $("#sheet-title").textContent =
       state === "tilt"
         ? "Tilt driving"
@@ -347,7 +347,7 @@ export function buildDisplay(dialog, units) {
       $(".pause-status b").textContent = stopwatch(time - lapStart);
       $(".pause-status b").classList.toggle("invalid", !clean);
     }
-    if (state === "finish") $(".result").innerHTML = times(session, best, reference);
+    if (state === "finish") $(".result").innerHTML = times(session, best, reference, filmStart);
     if (state === "tracks") $(".venue").textContent = "Garage Seven";
     $(".overlay").scrollTop = 0;
     $("#sheet-title").focus({ preventScroll: true });

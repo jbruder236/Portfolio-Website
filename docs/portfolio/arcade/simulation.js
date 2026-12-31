@@ -556,6 +556,7 @@ export class Session {
     this.recovery = 0;
     this.place = this.rivals.length + 1;
     this.samples = [];
+    this.speeds = [];
     this.replay = null;
   }
   recover() {
@@ -571,7 +572,7 @@ export class Session {
   tick(input) {
     const p = this.player;
     if (p.finished) return;
-    const { s: before, offset, lean, heading } = p;
+    const { s: before, offset, lean, heading, speed } = p;
     this.time += step;
     const { length } = this.circuit;
     if (this.recovery > 0) {
@@ -636,18 +637,25 @@ export class Session {
     }
     // Store each 100 ms reading at its actual position, including
     // the first sample of a flying lap.
+    // Velocity in tenths of a metre per second, at each ghost sample
+    // and at the exact finish. A separate channel keeps older ghosts valid.
+    const paceAt = (t) =>
+      Math.round(10 * (p.speed + (speed - p.speed) * clamp((this.time - t) / step, 0, 1)));
     const next = this.lapStart + this.samples.length / 10;
     if (lapEnd + 1e-7 >= next) {
       this.samples.push(lapSample(p, before, offset, lean, heading, origin, this.time - next));
+      this.speeds.push(paceAt(next));
     }
     if (complete) {
       this.lastLap = this.replay = {
         time: elapsed,
         samples: this.samples,
+        speeds: [...this.speeds, paceAt(lapEnd)],
         sectors: this.sectors,
         clean: this.clean,
       };
       this.sectors = [];
+      this.speeds = [];
       this.clean = true;
       this.lapHistory.push({ time: elapsed, sectors: this.lastLap.sectors, clean: this.lastLap.clean });
       this.splits.push(elapsed);
@@ -657,6 +665,7 @@ export class Session {
         this.samples = [];
       } else {
         this.samples = [lapSample(p, before, offset, lean, heading, finish, this.time - lapEnd)];
+        this.speeds.push(paceAt(lapEnd));
       }
     }
     this.place =

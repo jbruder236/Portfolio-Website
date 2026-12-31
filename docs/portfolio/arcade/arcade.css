@@ -2485,11 +2485,30 @@ body.launching {
     sans-serif;
   color: #b9b9c8;
 }
-#game .sector-results div:nth-child(2) {
+#game .sector-results > * {
+  display: block;
   text-align: center;
+  min-height: 39px;
+  padding: 4px 1px;
+  line-height: 1.25;
 }
-#game .sector-results div:last-child {
-  text-align: right;
+#game .sector-results button {
+  border-radius: 8px;
+  background: #ebe9ff0d;
+  font: inherit;
+  touch-action: manipulation;
+}
+#game .sector-results button::before {
+  content: "";
+  display: inline-block;
+  border-left: .44em solid var(--accent);
+  border-block: .32em solid transparent;
+  margin-right: .48em;
+  vertical-align: .03em;
+}
+#game .sector-results button:is(:hover,:focus-visible) {
+  background: #fff5df20;
+  color: #fff4da;
 }
 #game .sector-results b {
   color: #fffaf1;
@@ -2603,7 +2622,24 @@ body.launching {
     sans-serif;
   color: #d9d9df;
 }
+#game .film-point {
+  color: #f4f1ec;
+  white-space: pre;
+  letter-spacing: .01em;
+  font: 680 13px DM, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#game .film-pace {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  white-space: nowrap;
+  color: #85e9ff;
+  font: 780 13px DM, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
 #game .film-speed {
+  position: relative;
   margin-left: auto;
   display: flex;
   gap: 5px;
@@ -2717,6 +2753,9 @@ body.launching {
     gap: 1px;
     align-items: start;
   }
+  #game .film-point, #game .film-pace {
+    font-size: 11px;
+  }
   #game .film-heading b {
     font-size: 11px;
   }
@@ -2753,6 +2792,15 @@ body.launching {
   }
   #game[data-state="finish"] .choices {
     gap: 4px 17px;
+  }
+}
+@media (max-width: 365px), (max-height: 440px) {
+  #game[data-state="finish"] .sector-results > * {
+    min-height: 32px;
+    padding: 1px;
+  }
+  #game .sector-results button::before {
+    margin-right: .3em;
   }
 }
 @media (max-width: 365px) {

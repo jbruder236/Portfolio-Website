@@ -734,6 +734,20 @@ def timed_lap(browser, url):
     expect(page.locator(".result")).to_contain_text("New best lap!")
     shot(page, "finish")
     expect(page.locator(".sector-results b")).to_have_count(3)
+    second = page.locator(".sector-results button").nth(1)
+    start = float(second.get_attribute("data-film-start"))
+    second.click()
+    state(page, "replay")
+    expect(page.locator(".film-point")).to_contain_text("S2")
+    assert abs(float(page.locator(".trace input").input_value()) - start) < 0.002
+    expect(page.locator(".film-pace")).to_be_hidden()
+    page.keyboard.press("Comma")
+    expect(page.locator(".film-point")).to_contain_text("S1")
+    page.keyboard.press("Period")
+    expect(page.locator(".film-point")).to_contain_text("S2")
+    click(page,"backToRace")
+    state(page,"finish")
+    expect(second).to_be_focused()
     click(page, "review")
     state(page,"replay")
     page.locator(".trace input").focus()
@@ -747,6 +761,8 @@ def timed_lap(browser, url):
     assert record["clean"] and len(record["sectors"]) == 3
     assert abs(record["time"] * 10 - len(record["samples"])) < 1.1
     assert record["samples"][-1][0] > 2645
+    assert len(record["speeds"]) == len(record["samples"]) + 1
+    assert record["speeds"][0] == 0 and record["speeds"][-1] > 0
     assert page.url.endswith("#arcade/drive")
     page.reload()
     expect(page.locator("#game")).to_be_visible(timeout=25000)
@@ -772,6 +788,12 @@ def timed_lap(browser, url):
     expect(page.locator(".speed")).to_have_text("0")
     expect(page.locator(".sectors .gap")).to_contain_text("PB +")
     click(page, "pause")
+    click(page, "review")
+    state(page, "replay")
+    expect(page.locator(".film-pace")).to_contain_text("PB  0")
+    expect(page.locator(".film-point")).to_contain_text("PB")
+    click(page, "backToRace")
+    state(page, "pause")
     click(page, "units")
     click(page, "resume")
     assert page.evaluate("JSON.parse(localStorage['garage-seven.v1.grip2.cape.trial.ktm'])") == record

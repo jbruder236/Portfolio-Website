@@ -79,12 +79,17 @@ From **Pause** or the finish sheet, choose **Replay** or press V. A replay
 from pause opens on the last 15 seconds. After the flag it starts at the
 beginning of the available recording. Drag the speed trace to find the
 braking zones in orange. Dashes mark sectors and a solid rule marks a lap.
-The two bars show gas and brake pressure.
+The two bars show gas and brake pressure. The white line is your speed.
+The dashed blue line follows your previous best at the same point on the
+circuit. Compare how fast you went into a corner with how much speed you
+carried out. **PB** in the top corner tells you how much time you gained or
+lost by that point.
 
 - Switch between trackside, chase and driver views with C or the camera.
   Trackside sound follows your position relative to the lens.
 - Use the play button or Space to play and pause. Skip five seconds with
-  the arrow keys. Close with Esc to return to the same race time.
+  the arrow keys. Use comma and period to step back and forward by 50 ms.
+  Close with Esc to return to the same race time.
 - On a standard controller, Y opens the replay or changes the camera.
   Start plays or pauses. The shift controls skip through the recording
   and the view button returns to the timing sheet or pause menu.
@@ -97,6 +102,8 @@ entered the game.
 At the flag the timing sheet includes each lap and its three sector times
 in seconds. With an existing best, the signed number below each sector
 shows how that part compares to the previous run. Green marks a gain.
+Select a sector with a play icon to jump to its start. The oldest sectors
+may have dropped out of the eight-minute recording.
 
 ![All seven vehicles are available in the selection screen](images/garage-seven.webp)
 
@@ -350,7 +357,9 @@ set the pose in the live view and at any point in a replay.
   longer on the straights. Each lens doubles as a listening position so
   the change in pitch follows the car past the camera.
 - The page saves the last vehicle, circuit, mode, pedal, sound and shifting
-  preferences, best laps and replay samples under `garage-seven.v1.`.
+  preferences, best laps and ghost samples under `garage-seven.v1.`.
+  Each new best includes speed at 10 Hz and at the finish. A best saved
+  without speed still supplies the ghost and time comparison.
   Each course, vehicle and event has a separate record. The new records use
   the `grip2.` subkey so old times stay separate. With storage disabled, best laps last for the
   session. Nothing is uploaded.

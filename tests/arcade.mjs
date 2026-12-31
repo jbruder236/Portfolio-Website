@@ -16,7 +16,7 @@ import {
 import { tyreEffects } from "../docs/portfolio/arcade/traces.js";
 import { contact, tyres, treadHeight, support, ribbonSteps } from "../docs/portfolio/arcade/tyres.js";
 import { Recording, trackside } from "../docs/portfolio/arcade/replay.js";
-import { times, referenceClock } from "../docs/portfolio/arcade/timing.js";
+import { times, referenceClock, replayTiming } from "../docs/portfolio/arcade/timing.js";
 import { chasePose } from "../docs/portfolio/arcade/driving-view.js";
 import { brakingBoards, bridgeHangers, sweep } from "../docs/portfolio/arcade/track.js";
 import { sampleController } from "../docs/portfolio/arcade/controller.js";
@@ -368,7 +368,11 @@ for (const circuit of circuits)
                 assert.ok(Math.abs(a.offset - b.offset) >= a.halfWidth + b.halfWidth);
             }
           if (s.replay) {
-            const { time, samples, sectors, clean } = s.replay;
+            const { time, samples, speeds, sectors, clean } = s.replay;
+            assert.equal(speeds.length, samples.length + 1);
+            assert.ok(speeds.every(Number.isInteger));
+            assert.ok(Math.abs(speeds.at(-1) * 0.1 - p.speed) < 0.5);
+            if (!p.finished) assert.equal(s.speeds[0], speeds.at(-1));
             assert.ok(clean);
             assert.equal(sectors.length, 3);
             assert.ok(sectors[0] < sectors[1] && sectors[1] < sectors[2]);
@@ -704,6 +708,41 @@ test("trackside lenses keep the driver in frame through spins, camera cuts and t
   }
 });
 
+test("replay compares speed by distance right through the partial last sample and across laps", () => {
+  const run = {
+    laps: 2,
+    circuit: { length: 10 },
+    lapHistory: [
+      { time: 0.5, sectors: [0.13, 0.33, 0.5] },
+      { time: 0.45, sectors: [0.1, 0.36, 0.45] },
+    ],
+  };
+  const best = { clean: true, time: 0.35, samples: [[0], [2], [5], [8]], speeds: [0, 250, 350, 450, 500] };
+  const compare = replayTiming(run, best);
+  assert.equal(compare(0.12999, 1).sector, 1);
+  assert.equal(compare(0.13, 2).sector, 2);
+  assert.equal(compare(0.33, 5).sector, 3);
+  assert.equal(compare(0.35, 3.5).pace, 30);
+  assert.equal(compare(0.44, 9).pace, 47.5);
+  assert.ok(Math.abs(compare(0.44, 9).delta - 0.115) < 1e-8);
+  assert.deepEqual(compare(0.5, 10), { lap: 2, sector: 1, delta: 0, pace: 0 });
+  assert.equal(compare(0.6, 12).sector, 2);
+  assert.equal(compare(0.85, 13.5).pace, compare(0.35, 3.5).pace);
+  assert.equal(compare(0.95, 20).pace, 50);
+  assert.equal(compare(0.95, 20).sector, 3);
+});
+
+test("paused replays can use a previous record without speeds or a new car with no times", () => {
+  const run = { laps: 1, circuit: { length: 10 }, lapHistory: [], sectors: [0.13] };
+  const old = { clean: true, time: 0.25, samples: [[0], [3], [9]] };
+  for (const speeds of [undefined, [], [0, 200, NaN, 250]]) {
+    const compare = replayTiming(run, { ...old, speeds });
+    assert.deepEqual(compare(0.3, 10), { lap: 1, sector: 2, delta: 0.3 - 0.25, pace: null });
+  }
+  assert.equal(replayTiming(run, old)(0, -3).delta, null);
+  assert.deepEqual(replayTiming(run, null)(0.1, 1), { lap: 1, sector: 1, delta: null, pace: null });
+});
+
 test("lap-by-lap splits compare to the incoming best, even if the last lap is invalid", () => {
   const s = new Session(1);
   const previous = { time: 110, sectors: [30, 75, 110], clean: true };
@@ -717,6 +756,14 @@ test("lap-by-lap splits compare to the incoming best, even if the last lap is in
   assert.match(result, /\+0.250/);
   assert.match(result, /−1.250/);
   assert.equal(result.match(/data-improved/g).length, 3);
+  assert.doesNotMatch(result, /data-film-start/);
+  const trimmed = times(s, best, previous, 34);
+  assert.deepEqual(
+    Array.from(trimmed.matchAll(/data-film-start="([\d.]+)"/g), (m) => +m[1]),
+    [74, 108, 140, 185],
+  );
+  assert.match(trimmed, /Replay lap 2, sector 2, 45.000 seconds/);
+  assert.equal(times(s, best, previous, 0).match(/data-film-start/g).length, 6);
 });
 
 test("the finish sheet names the leader or the next vehicle and gives a gap", () => {

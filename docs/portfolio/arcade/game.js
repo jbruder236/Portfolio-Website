@@ -141,7 +141,8 @@ export function createGame(dialog, exit, cabinet) {
   let lens = reduce.matches ? 1 : 0,
     playing = false,
     position = 0,
-    fromReplay;
+    fromReplay,
+    reviewed;
   let stamp, accumulator, frame, lastDraw, toastUntil, previousCount;
   let yaw = 0.96,
     pitch = 0.223,
@@ -175,7 +176,7 @@ export function createGame(dialog, exit, cabinet) {
     ui.state(next);
     if (state !== "drive") motor.quiet();
     if (["pause", "help", "finish", "tracks", "tilt"].includes(next))
-      ui.overlay(next, session, bests[index], ghost);
+      ui.overlay(next, session, bests[index], ghost, recording?.begin);
     dirty = true;
     request();
   }
@@ -306,18 +307,20 @@ export function createGame(dialog, exit, cabinet) {
     request();
   }
   ui.playback.range.addEventListener("input", (e) => seek(e.target.valueAsNumber));
-  function watch() {
+  function watch(gate) {
     if (!["pause", "finish"].includes(state) || !recording || recording.end < 0.45) return;
     fromReplay = state;
     stateTo("replay");
-    ui.playback.load(recording, session);
-    const start = fromReplay === "pause" ? recording.end - 15 : recording.begin;
+    reviewed = gate;
+    ui.playback.load(recording, session, ghost);
+    const start = gate ?? (fromReplay === "pause" ? recording.end - 15 : recording.begin);
     seek(start, !reduce.matches);
   }
   function leaveReplay() {
     if (state !== "replay") return;
     playing = false;
     stateTo(fromReplay);
+    if (reviewed != null) dialog.querySelector(`[data-film-start="${reviewed}"]`)?.focus();
     if (display.ready()) display.race(session, cameras[camera], countdown, ghost, reduce.matches);
   }
   function draw(now) {
@@ -517,7 +520,8 @@ export function createGame(dialog, exit, cabinet) {
     const button = e.target.closest("button");
     if (!button) return;
     const { index: i, mode: gameMode, action: key } = button.dataset;
-    if (button.dataset.track) {
+    if (button.dataset.filmStart != null) watch(Number(button.dataset.filmStart));
+    else if (button.dataset.track) {
       course = circuits.find((c) => c.id === button.dataset.track);
       bests = bestsFor(mode);
       choose();
@@ -554,6 +558,7 @@ export function createGame(dialog, exit, cabinet) {
     if (state === "replay") {
       if (k === "Escape") leaveReplay();
       else if (k === "KeyC") action("camera");
+      else if (k === "Comma" || k === "Period") seek(position + (k === "Comma" ? -0.05 : 0.05));
       else if (k === "ArrowLeft" || k === "ArrowRight") action(k === "ArrowLeft" ? "earlier" : "later");
       else if (["KeyP", "Enter", "Space"].includes(k)) action("transport");
       return;
