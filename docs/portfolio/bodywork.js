@@ -1,19 +1,14 @@
 import * as T from "../web/vendor/three.module.min.js";
 import { createModel } from "../web/model.js";
-import { gsParked } from "../web/bikes.js";
-import { panels, gsScreen } from "../web/gs.js";
+import { gsParked, parkedFrame } from "../web/gs-frame.js";
+import { panels, gsScreen, frame, livery } from "../web/gs.js";
 import { wallOffset } from "../web/workshop.js";
 
 // Same geometry as Garage Seven, in the local axes of the parked bike.
-// The steering angle only applies to the front mudguard.
-const { at, rotation, yaw } = gsParked(wallOffset);
+const { at, rotation } = gsParked(wallOffset);
 const tilt = new T.Quaternion().setFromEuler(new T.Euler(...rotation));
-const blue = 0x21447d;
-function part(m, { build, steers }) {
-  m.group(at, rotation, () => {
-    if (steers) m.group([0, 0, 0.751], [0, yaw, 0], () => m.group([0, 0, -0.751], [], () => build(m, blue)));
-    else build(m, blue);
-  });
+function part(m, { build }) {
+  m.group(at, rotation, () => build(m));
 }
 function windscreen() {
   const screen = gsScreen();
@@ -34,9 +29,12 @@ export function bodywork(room, sound) {
     return { ...panel, mesh, offset: new T.Vector3(...panel.offset).applyQuaternion(tilt) };
   });
   glass.visible = false;
+  const chassis = createModel();
+  parkedFrame(chassis, wallOffset, frame);
   const relight = room.mount(
     parts.map((p) => p.mesh),
     clear,
+    { chassis: new T.Mesh(chassis.finish(), null), livery },
   );
   let progress = 0,
     previous = null,
@@ -83,7 +81,7 @@ export function bodywork(room, sound) {
       if (!distant) {
         const m = createModel(true);
         for (const panel of panels) part(m, panel);
-        distant = { geometry: m.finish(), shield: windscreen() };
+        distant = { geometry: m.finish(), shield: windscreen(), livery };
       }
       return distant;
     },

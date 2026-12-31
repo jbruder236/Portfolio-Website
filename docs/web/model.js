@@ -61,6 +61,8 @@ export const paint = {
   lightbox: 50,
   projector: 51,
   disc: 52,
+  livery: 53,
+  lens: 54,
 };
 
 export function randomSequence(seed) {
@@ -148,7 +150,7 @@ export function createModel(draft = false) {
     matrix.compose(pos(at), q(rotation), bevel ? one : size).premultiply(world);
     normal.getNormalMatrix(matrix);
     const start = positions.length / 3;
-    const { position: coords, normal: axes, uv: tex } = g.attributes;
+    const { position: coords, normal: axes, uv: tex, paint: ink } = g.attributes;
     const r = tint >> 16,
       green = (tint >> 8) & 255,
       blue = tint & 255;
@@ -172,7 +174,10 @@ export function createModel(draft = false) {
       n.applyMatrix3(normal).normalize();
       positions.push(p.x, p.y, p.z);
       normals.push(n.x, n.y, n.z);
-      paints.push(r, green, blue, kind);
+      if (ink) {
+        kind = ink.getW(i);
+        paints.push(ink.getX(i), ink.getY(i), ink.getZ(i), kind);
+      } else paints.push(r, green, blue, kind);
       if ((kind === paint.tread || kind >= paint.stickers) && tex) uv.push(tex.getX(i), tex.getY(i));
       else uv.push(0, 0);
     }
@@ -180,6 +185,9 @@ export function createModel(draft = false) {
     for (let i = 0; i < ids.length; i++) indices.push(start + ids[i]);
   }
 
+  function append(geometry) {
+    stamp(geometry, origin, one, 0xffffff);
+  }
   function box(x, y, z, w, h, d, c, f = 0, rot = identity, b = 0) {
     if (draft) b = 0;
     stamp(b ? unit : cube, vec(x, y, z), vec(w, h, d), c, f, rot, Math.min(b, 0.49 * Math.min(w, h, d)));
@@ -332,5 +340,5 @@ export function createModel(draft = false) {
     g.computeBoundingSphere();
     return g;
   }
-  return { draft, group, box, panel, decal, oval, rod, pipe, ring, surface, shell, sleeve, part, finish };
+  return { draft, group, append, box, panel, decal, oval, rod, pipe, ring, surface, shell, sleeve, part, finish };
 }

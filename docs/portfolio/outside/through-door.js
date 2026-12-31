@@ -26,7 +26,7 @@ const fragment = `
 varying vec3 p,n;
 varying vec4 ink;
 varying vec2 tile;
-uniform sampler2D atlas,plates;
+uniform sampler2D atlas,plates,livery;
 uniform vec3 heater;
 uniform vec3 eye;
 ${optic}
@@ -48,6 +48,12 @@ void main(){
     color*=texture2D(atlas,(st+mix(vec2(.004),vec2(.996),vec2(tile.x,1.-tile.y)))/grid).rgb;
   }
   if(id==MAT_LIGHTBOX || id==MAT_DECAL) color*=texture2D(plates,tile).rgb;
+  if(id==MAT_LIVERY || id==MAT_LENS){
+    vec4 mark=texture2D(livery,tile);
+    if(mark.a<.42)discard;
+    color*=mark.rgb;
+    id=id==MAT_LENS ? MAT_GLASS : MAT_LACQUER;
+  }
   if(id==MAT_DISC){color*=rotorTone(tile);id=MAT_METAL;}
   if(id==MAT_TANK && color.r<.32)discard;
   if(id==MAT_PROJECTOR)color=touringLens(tile,normalize(eye-p));
@@ -94,6 +100,7 @@ export function throughDoor(scene, { atlas, bodywork }, refresh) {
     defines: Object.fromEntries(Object.entries(paint).map(([name, id]) => ["MAT_" + name.toUpperCase(), id])),
     uniforms: {
       atlas: { value: atlas },
+      livery: { value: null },
       plates: { value: cabinet.art },
       eye: { value: eye },
       heater: { value: new T.Vector3(...heaterCenter) },
@@ -109,6 +116,7 @@ export function throughDoor(scene, { atlas, bodywork }, refresh) {
   room.userData.syncBike = () => {
     const kit = bodywork();
     if (kit && !fitted) {
+      material.uniforms.livery.value = kit.livery;
       fitted = group(room);
       const added = mesh(fitted, material, kit.geometry);
       added.onBeforeRender = inside.onBeforeRender;

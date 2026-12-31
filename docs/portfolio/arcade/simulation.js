@@ -59,7 +59,7 @@ export const fleet = [
     make: "Suzuki",
     name: "GS1150ES",
     detail: "Sport",
-    color: 0x21447d,
+    color: 0xc50f24,
     kind: "bike",
     thrust: 9.75,
     top: 226,

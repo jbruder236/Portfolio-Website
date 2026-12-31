@@ -2,6 +2,9 @@ import test from "node:test";
 import { speedScale } from "../docs/portfolio/arcade/readouts.js";
 import { mirrorU } from "../docs/portfolio/arcade/instruments.js";
 import { driverGloves } from "../docs/portfolio/arcade/gloves.js";
+import { bike } from "../docs/portfolio/arcade/motorcycles.js";
+import * as suzuki from "../docs/web/gs.js";
+import { gsCaster, gsFront, gsRear, gsReach } from "../docs/web/gs-dimensions.js";
 import { outfit } from "../docs/portfolio/arcade/rider.js";
 import { gripWheel } from "../docs/portfolio/arcade/cabinet.js";
 import { terrainGrid, terrainRuns } from "../docs/portfolio/arcade/scenery.js";
@@ -207,6 +210,32 @@ test("both car cuffs stay attached to the rim through full lock and backwards se
   }
 });
 
+test("the GS wheel meshes turn on the same axles that sample the road", () => {
+  const spec = fleet.find((item) => item.id === "gs");
+  const { wheels, body } = bike(spec, suzuki);
+  const patches = tyres(spec);
+  assert.equal(wheels.length, patches.length);
+  assert.ok(body.getObjectByName("GS1150ES windscreen"));
+  for (const [i, { hub, front, rotor, radius }] of wheels.entries()) {
+    assert.equal(front, i === 1);
+    assert.equal(radius, front ? gsFront : gsRear);
+    assert.equal(hub.position.z, patches[i].forward);
+    const wheel = rotor.children[0];
+    const pos = wheel.geometry.attributes.position;
+    const point = new Vector3();
+    for (const angle of [0, 0.4, 2.5, 4.1]) {
+      rotor.rotation.x = angle;
+      wheel.updateWorldMatrix(true, false);
+      let minY = Infinity;
+      for (let j = 0; j < pos.count; j++) {
+        point.fromBufferAttribute(pos, j).applyMatrix4(wheel.matrixWorld);
+        minY = Math.min(point.y, minY);
+      }
+      assert.ok(Math.abs(minY) < 0.002, "wheel rolls without lifting or sinking");
+    }
+  }
+});
+
 test("gloves stay on the grips as forks, body and elbows move independently", () => {
   for (const spec of fleet.filter((p) => p.kind === "bike")) {
     const body = new Group(),
@@ -214,7 +243,7 @@ test("gloves stay on the grips as forks, body and elbows move independently", ()
     const [r, z, k] = spec.trail
       ? [0.353, 0.74, -0.471]
       : spec.id === "gs"
-        ? [0.302, 0.751, -0.449]
+        ? [gsFront, gsReach, -gsCaster]
         : [0.306, 0.722, -0.455];
     hub.position.set(0, r, z);
     const material = new MeshLambertMaterial();

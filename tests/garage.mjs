@@ -1,9 +1,11 @@
 // Optional pure JS tests. No network, audio device or browser is involved.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { panels, gsScreen } from "../docs/web/gs.js";
+import { frame, panels, gsScreen } from "../docs/web/gs.js";
 import { bodywork } from "../docs/portfolio/bodywork.js";
-import { sportTourer, gsFront } from "../docs/web/bikes.js";
+import { parkedFrame } from "../docs/web/gs-frame.js";
+import { gsFront, gsReach } from "../docs/web/gs-dimensions.js";
+import { sportTourer } from "../docs/web/bikes.js";
 import { windscreen } from "../docs/web/tourer.js";
 import { hitsPart, visibleRuns } from "../docs/web/visible.js";
 import { parkScene, releaseScene } from "../docs/web/resources.js";
@@ -168,9 +170,30 @@ test("the ST4 fairing leaves the full lamp open and the visor clear of the gauge
   screen.material.dispose();
 });
 
+test("the GS preview is removable and both parked models rest on the floor", () => {
+  for (const draft of [true, false]) {
+    const room = buildWorkshop(draft);
+    const { start, end } = room.userData.parts.gs;
+    assert.equal(end, room.index.count);
+    assert.ok(end - start > 0 && end - start < 16000 * 3);
+    room.dispose();
+    const m = createModel();
+    parkedFrame(m, 0, draft ? undefined : frame);
+    const geometry = m.finish();
+    const { position, paint: ink } = geometry.attributes;
+    const floor = [Infinity, Infinity, Infinity];
+    for (let i = 0; i < position.count; i++) {
+      const k = ink.getW(i) === paint.tread ? (position.getZ(i) > 0.8 ? 1 : 0) : 2;
+      floor[k] = Math.min(floor[k], position.getY(i));
+    }
+    for (const y of floor) close(y, 0, draft ? 0.005 : 0.001);
+    geometry.dispose();
+  }
+});
+
 test("the GS mudguard clears its front tire and the lens stays ahead of the cowl", () => {
   const m = createModel();
-  for (const part of panels) part.build(m, 0x21447d);
+  for (const part of panels) part.build(m);
   const geometry = m.finish();
   for (const attr of Object.values(geometry.attributes)) assert.ok(attr.array.every(Number.isFinite));
   const object = new Mesh(geometry, new MeshBasicMaterial({ side: DoubleSide }));
@@ -178,16 +201,16 @@ test("the GS mudguard clears its front tire and the lens stays ahead of the cowl
     for (const y of [0.878, 0.914, 0.954]) {
       const ray = new Raycaster(new Vector3(x, y, 1.65), new Vector3(0, 0, -1));
       const [first] = ray.intersectObject(object);
-      assert.ok(first.point.z > 0.818);
-      assert.ok([paint.reflector, paint.glass].includes(geometry.attributes.paint.getW(first.face.a)));
+      assert.ok(first.point.z > 0.786);
+      assert.ok([paint.lens, paint.glass].includes(geometry.attributes.paint.getW(first.face.a)));
     }
-  for (const angle of [-1, -0.6, 0, 0.33, 0.91]) {
+  for (const angle of [-1.18, -0.6, 0, 0.33, 0.49]) {
     const ray = new Raycaster(
-      new Vector3(0, gsFront, 0.751),
+      new Vector3(0, gsFront, gsReach),
       new Vector3(0, Math.cos(angle), Math.sin(angle)),
     );
     const [fender] = ray.intersectObject(object);
-    assert.ok(fender.distance > gsFront + 0.016 && fender.distance < gsFront + 0.067);
+    assert.ok(fender.distance > gsFront + 0.008 && fender.distance < gsFront + 0.029);
   }
   const screen = gsScreen();
   assert.ok(screen.material.transparent && !screen.material.depthWrite);

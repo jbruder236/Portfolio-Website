@@ -35,6 +35,7 @@ const surfaces = `
   varying vec2 tile;
   uniform sampler2D atlas, tree, plates;
   #ifdef LOOSE
+    uniform sampler2D livery;
     uniform float coverage;
   #endif
   ${discFinish}
@@ -61,6 +62,17 @@ const surfaces = `
       vec2 grid=vec2(textureSize(atlas,0))/512.;
       color*=texture2D(atlas,(st+mix(vec2(.004),vec2(.996),vec2(tile.x,1.-tile.y)))/grid).rgb;
     }
+    #ifdef LOOSE
+      if(kind==MAT_TREAD){
+        color=texture2D(livery,tile).rgb;
+        kind=MAT_RUBBER;
+      } else if(kind==MAT_LIVERY || kind==MAT_LENS){
+        vec4 texel=texture2D(livery,tile);
+        if(texel.a<.42)discard;
+        color*=texel.rgb;
+        kind=kind==MAT_LENS ? MAT_GLASS : MAT_LACQUER;
+      }
+    #endif
     if(kind==MAT_DISC){color*=rotorTone(tile);kind=MAT_METAL;}
     if(kind==MAT_TANK && color.r<.32)discard;
     gl_FragColor=vec4(color,float(kind)/255.);
@@ -487,6 +499,9 @@ const fragment = `
           soft+=lightTint*key*(.348+1.27*max(0.,dot(n,normalize(source))))/(.313+dot(source,source));
           float projected=dot(source.xy,r.xy)/max(.001,dot(r.xy,r.xy));
           source.z=clamp(z+projected*r.z,.568,1.254)-z;
+          // Light reflected off the bench picks up the low fork and crankcase.
+          vec3 bounce=vec3(.12,1.14,.48)-p;
+          soft+=vec3(.82,.71,.6)*key*(.18+.72*max(0.,dot(n,normalize(bounce))))/(.52+dot(bounce,bounce));
           soft+=lightTint*key*spec*.91*pow(max(0.,dot(r,normalize(source))),112.);
         }
         vec3 boards=vec3(-1.82,1.94,2.91)-p;
@@ -817,13 +832,18 @@ export function bakedRoom(renderer, model, atlas, software, upright, camera) {
   castShadows();
   return {
     depth: screen.depthTexture,
-    mount(parts) {
-      for (const part of parts) {
+    mount(parts, { chassis, livery }) {
+      for (const roomMesh of [geometry, draft]) {
+        if (!roomMesh) continue;
+        roomMesh.setDrawRange(0, roomMesh.userData.parts.gs.start);
+      }
+      relight = true;
+      for (const part of [chassis, ...parts]) {
         part.material = new T.ShaderMaterial({
           defines: { ...materials, LOOSE: 1 },
           vertexShader: vertex,
           fragmentShader: surfaces,
-          uniforms: { ...uniforms, coverage: { value: 1 } },
+          uniforms: { ...uniforms, livery: { value: livery }, coverage: { value: 1 } },
           side: T.DoubleSide,
         });
         room.add(part);
