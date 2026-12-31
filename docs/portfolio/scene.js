@@ -93,6 +93,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
     reduced: reduce,
     compact,
     play,
+    mechanical: sound.mechanical,
   });
   const look = lookAround({
     canvas,

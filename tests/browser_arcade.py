@@ -1,5 +1,6 @@
 """Exercise the real cabinet, both race modes, linked cameras and mobile inputs."""
 
+import base64
 import re
 from argparse import ArgumentParser
 from functools import partial
@@ -296,6 +297,76 @@ def controller(page):
 
 def mobile(browser, url):
     page, errors = capture(browser, url, True)
+    # On the 390px capture the real metal pads both fit under a thumb.
+    # The close-ups are frozen in reduced motion, so compare the linkage at
+    # rest, held and released. Turning the rim must not launch the game.
+    client = page.context.new_cdp_session(page)
+    def handle(event, *points):
+        client.send("Input.dispatchTouchEvent", {
+            "type": event,
+            "touchPoints": [{"x": x, "y": y, "id": i + 1} for i, (x,y) in enumerate(points)]
+        })
+    def detail(clip):
+        page.wait_for_timeout(425)
+        frame = page.screenshot(clip=dict(zip(("x","y","width","height"),clip)))
+        return base64.b64encode(frame).decode("ascii")
+
+    def delta(a, b):
+        # Ignore subpixel dithering after an extra compositing pass. Measure
+        # actual changes in the cropped assembly instead of matching PNG bytes.
+        return page.evaluate("""async ([a,b]) => {
+            async function pixels(frame){
+                const image = new Image();
+                image.src = "data:image/png;base64," + frame;
+                await image.decode();
+                const canvas = document.createElement("canvas");
+                canvas.width = image.width;
+                canvas.height = image.height;
+                const ctx = canvas.getContext("2d");
+                ctx.drawImage(image,0,0);
+                return ctx.getImageData(0,0,canvas.width,canvas.height).data;
+            }
+            const [x,y] = await Promise.all([pixels(a),pixels(b)]);
+            let sum=0;
+            for(let i=0;i<x.length;i++)sum+=Math.abs(x[i]-y[i]);
+            return sum/x.length;
+        }""", [a,b])
+    def returned(clip, original, held):
+        difference = delta(original,held)
+        after = delta(original,detail(clip))
+        assert difference > 0.6 and after < difference / 4, (clip, difference, after)
+
+    page.locator('[data-part="pedals"]').tap()
+    page.wait_for_timeout(900)
+    gas, brake = (317,319), (266,324)
+    pads = (235,277,114,85)
+    rest = detail(pads)
+    handle("touchStart",gas)
+    one = detail(pads)
+    handle("touchStart",gas,brake)
+    both = detail(pads)
+    assert delta(rest, one) > 0.25 and delta(both, one) > 0.25
+    handle("touchEnd")
+    returned(pads, rest, both)
+    page.locator('[data-part="controls"]').tap()
+    rim = (119,212,107,98)
+    page.wait_for_timeout(500)
+    rest = detail(rim)
+    handle("touchStart",(174,259))
+    handle("touchMove",(222,259))
+    turned = detail(rim)
+    handle("touchEnd")
+    returned(rim, rest, turned)
+    page.touchscreen.tap(307,197)
+    expect(page.locator("#part-story")).to_contain_text("lever")
+    knob = (164,121,85,145)
+    page.wait_for_timeout(500)
+    rest = detail(knob)
+    handle("touchStart",(212,184))
+    handle("touchMove",(212,236))
+    pulled = detail(knob)
+    handle("touchCancel")
+    returned(knob, rest, pulled)
     page.locator("#play").tap()
     state(page, "select")
     page.locator('.fleet [data-index="3"]').last.tap()
@@ -307,7 +378,6 @@ def mobile(browser, url):
     state(page, "drive")
     expect(page.locator(".rank")).to_be_hidden()
     page.wait_for_function('document.querySelector(".count").textContent === "GO"')
-    client = page.context.new_cdp_session(page)
     touches = []
     for i, key in enumerate(["gas", "right"]):
         button = page.locator(f'[data-input="{key}"]')

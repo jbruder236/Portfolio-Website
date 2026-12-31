@@ -462,6 +462,7 @@ export function setupSound(button) {
   });
   return {
     engine,
+    mechanical: () => action("push"),
     visit,
     solo,
     useTrack,
