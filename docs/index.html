@@ -174,10 +174,17 @@
       <section id="lights" class="detail">
         <div class="rig-nav">
           <a class="return" href="#home"><svg><use href="#back" /></svg>Garage</a>
+          <a class="live-only" href="#lights/room" id="room-view">
+            <svg><use href="#expand" /></svg>Full room
+          </a>
           <button class="live-only" id="rig-view">
             <svg viewBox="0 0 24 24"><path d="M3 6h3l2-3h8l2 3h3v14H3z"/><circle cx="12" cy="12.7" r="4"/></svg>
             <span>See monitor</span>
           </button>
+        </div>
+        <div class="room-tools">
+          <a href="#lights" id="return-mixer"><svg><use href="#back" /></svg>Mixer</a>
+          <span>Drag to look around</span>
         </div>
         <h2>Sound Lighting<span>.</span></h2>
         <div class="stack">Python · Raspberry Pi · Three.js</div>
@@ -201,7 +208,19 @@
               <input type="file" id="audio-file" accept="audio/*" hidden />
             </div>
             <div id="meters" role="group" aria-label="Solo a frequency band. Select it again for the full mix."></div>
-            <div class="tape"><canvas width="500" height="10" id="leds" aria-label="100 groups of lights in wiring order"></canvas></div>
+            <div class="light-track">
+              <button id="track-toggle" hidden aria-label="Pause track" title="Pause track">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path class="run" d="M7 4 21 12 7 20Z" />
+                  <path class="hold" d="M6 4h4v16H6zm8 0h4v16h-4z" />
+                </svg>
+              </button>
+              <div class="tape">
+                <canvas width="500" height="10" id="leds" aria-label="100 groups of lights in wiring order"></canvas>
+                <input id="track-time" type="range" value="0" step="0.01" aria-label="Seek in track" hidden />
+              </div>
+              <span id="track-position" hidden></span>
+            </div>
             <div class="dimmer">
               <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M2 12h2M12 20v2M20 12h2M5 5l1.5 1.5M5 19l1.5-1.5M19 19l-1.5-1.5M19 5l-1.5 1.5"/></svg>
               <label for="brightness">Brightness</label>

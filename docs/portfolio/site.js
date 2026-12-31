@@ -59,7 +59,9 @@ const oldSections = new Map([
 function navigate(recenter = false) {
   const destination = oldSections.get(location.hash);
   if (destination) history.replaceState(history.state, "", destination);
-  const name = tripKey() ? "road" : outsideKey() ? "driveway" : location.hash.slice(1);
+  const room = location.hash === "#lights/room";
+  body.classList.toggle("light-room", room);
+  const name = room ? "lights" : tripKey() ? "road" : outsideKey() ? "driveway" : location.hash.slice(1);
   const section = sections.find((el) => el.id === name) || sections[0];
   if (name === "driveway") describe(section);
   if (name === "road") openPrint(section);
@@ -90,16 +92,19 @@ function navigate(recenter = false) {
   }
   section.scrollTop = 0;
   setFull(false);
-  canvas.tabIndex = ["home", "arcade", "driveway", "road"].includes(page) ? 0 : -1;
+  canvas.tabIndex = room || ["home", "arcade", "driveway", "road"].includes(page) ? 0 : -1;
+  if (room && previous && scene) canvas.focus({ preventScroll: true });
   canvas.setAttribute(
     "aria-label",
-    page === "road"
-      ? "On the road. Drag or use arrows to look around, double-tap empty space or press Home to reset. Select the motorcycle to take a seat. Select the place name for the overlook. At Pine Ridge, select the tent to look out from camp."
-      : page === "driveway"
-        ? "Driveway. Drag or use arrow keys to orbit. Pinch or use plus and minus to zoom. Home resets the view. Tab to explore a vehicle."
-        : page === "arcade"
-          ? "3D arcade cabinet. Drag or use arrows to orbit. Shift and drag to pan. Plus and minus to zoom. Home to reset. Enter to play."
-          : "3D garage. Drag or use arrow keys to look around. Pinch or press plus or minus to zoom. Home resets the view. Tab to highlighted objects or open the menu for the project list.",
+    room
+      ? "Sound Lighting in the garage. Drag or use arrows to look around, pinch or press plus or minus to zoom. Escape returns to the mixer."
+      : page === "road"
+        ? "On the road. Drag or use arrows to look around, double-tap empty space or press Home to reset. Select the motorcycle to take a seat. Select the place name for the overlook. At Pine Ridge, select the tent to look out from camp."
+        : page === "driveway"
+          ? "Driveway. Drag or use arrow keys to orbit. Pinch or use plus and minus to zoom. Home resets the view. Tab to explore a vehicle."
+          : page === "arcade"
+            ? "3D arcade cabinet. Drag or use arrows to orbit. Shift and drag to pan. Plus and minus to zoom. Home to reset. Enter to play."
+            : "3D garage. Drag or use arrow keys to look around. Pinch or press plus or minus to zoom. Home resets the view. Tab to highlighted objects or open the menu for the project list.",
   );
   scene?.select(page, recenter);
 }
@@ -124,6 +129,7 @@ document.addEventListener("click", (event) => {
 window.addEventListener("keydown", (e) => {
   if (launching || menu.open || e.key !== "Escape") return;
   if (body.classList.contains("full")) $("#inspect-full").click();
+  else if (body.classList.contains("light-room")) location.hash = "lights";
   else if (page === "road" && body.matches(".seated,.camping,.looking")) $("#road .return").click();
   else if (page === "driveway") location.hash = $("#driveway .return").hash;
   else if (page !== "home") location.hash = "home";

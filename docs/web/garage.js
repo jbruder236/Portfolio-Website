@@ -15,6 +15,7 @@ function relight(target, strip, levels, depth, stereo) {
       spectrum: { value: new Float32Array(18) },
       columns: { value: new Float32Array(72) },
       fine: { value: false },
+      listening: { value: false },
       solo: { value: -1 },
       stereo: { value: stereo },
       inspect: { value: false },
@@ -36,7 +37,7 @@ function relight(target, strip, levels, depth, stereo) {
       uniform bool fine;
       uniform vec3 spectrum[6];
       uniform int solo;
-      uniform bool stereo, inspect;
+      uniform bool stereo, inspect, listening;
       varying vec2 at;
       vec3 reflectLight(vec4 sampleAt) {
         // A surface near the tape resolves a narrower swath of colors. At
@@ -51,7 +52,15 @@ function relight(target, strip, levels, depth, stereo) {
         vec4 cached=texture2D(base,at);
         vec4 a=texture2D(overhead,at), b=texture2D(bench,at);
         vec3 glow=reflectLight(a)+reflectLight(b)+reflectLight(texture2D(sill,at));
-        vec3 color=cached.rgb+glow/(1.+.47*glow);
+        // Let the strip take over from the task lights in the listening
+        // view. Retain the depth, surface detail and emissive screens.
+        vec3 roomTone=cached.rgb;
+        if(listening){
+          float lit=smoothstep(.57,1.,max(cached.r,max(cached.g,cached.b)));
+          roomTone*=mix(vec3(.47,.48,.60),vec3(.91),lit);
+          glow*=1.32;
+        }
+        vec3 color=roomTone+glow/(1.+.47*glow);
         if(cached.a<(stereo ? .65 : .38)) {
           vec2 uv=vec2(a.a,b.a);
           if (cached.a<.38 && uv.y>.478 && uv.y<.501 && uv.x>.049 && uv.x<.951) {
@@ -487,7 +496,7 @@ export function createGarage(canvas, context, repaint, options = {}) {
       room.restore();
       exhibit?.restore();
     },
-    draw(colors, bands, master = 0, ink = null, solo = -1, columns = null) {
+    draw(colors, bands, master = 0, ink = null, solo = -1, columns = null, listening = false) {
       const w = canvas.clientWidth,
         h = canvas.clientHeight;
       if (!w || !h) return;
@@ -538,7 +547,7 @@ export function createGarage(canvas, context, repaint, options = {}) {
         revision +
         "/" +
         solo +
-        (ink?.join("") ?? "");
+        (ink?.join("") ?? "") + "/" + listening;
       const count = moving || software ? 1 : samples.length;
       if (pass >= count && key === signature && !columns && !backdrop.material.uniforms.fine.value) return;
       if (pass < count) {
@@ -556,6 +565,7 @@ export function createGarage(canvas, context, repaint, options = {}) {
       updateStrip(strip, colors, master);
       const uniforms = backdrop.material.uniforms;
       uniforms.solo.value = solo;
+      uniforms.listening.value = listening;
       uniforms.fine.value = !!columns;
       if (columns) uniforms.columns.value.set(columns);
       for (let i = 0; i < 6; i++) {

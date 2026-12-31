@@ -20,13 +20,15 @@ export function lookAround({ canvas, pins, enabled, pick, hover, changed, reduce
     touch,
     vx = 0,
     last,
-    frame;
+    frame,
+    garageView;
   const body = document.body;
   function reset() {
     stop();
-    yaw = canvas.clientWidth > canvas.clientHeight ? 0.735 : 0.961;
-    pitch = -0.122;
-    zoom = 1;
+    const wide = canvas.clientWidth > canvas.clientHeight;
+    yaw = garageView ? (wide ? 0.42 : 0.78) : wide ? 0.735 : 0.961;
+    pitch = garageView ? 0.098 : -0.122;
+    zoom = garageView ? 0.846 : 1;
     body.classList.remove("explored");
   }
   function stop() {
@@ -166,6 +168,19 @@ export function lookAround({ canvas, pins, enabled, pick, hover, changed, reduce
   return {
     stop,
     reset,
+    // A separate listening position keeps the visitor's place in the
+    // workshop when switching the mixer in and out of the wide view.
+    room(on) {
+      if (on && !garageView) {
+        garageView = { yaw, pitch, zoom, explored: body.classList.contains("explored") };
+        reset();
+      } else if (!on && garageView) {
+        stop();
+        ({ yaw, pitch, zoom } = garageView);
+        body.classList.toggle("explored", garageView.explored);
+        garageView = null;
+      }
+    },
     get yaw() {
       return yaw;
     },

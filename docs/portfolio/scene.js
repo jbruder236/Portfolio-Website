@@ -89,6 +89,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
   const angle = document.querySelector("#rig-view");
   const desk = document.querySelector("#lights");
   let showBoard = true;
+  let fullRoom = initial === "lights" && body.classList.contains("light-room");
   function frameRig(board) {
     showBoard = board;
     angle.querySelector("span").textContent = board ? "See monitor" : "See controller";
@@ -118,7 +119,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
   const look = lookAround({
     canvas,
     pins: pins.map((p) => p.link),
-    enabled: () => current === "home" && !paused && !lost,
+    enabled: () => (current === "home" || fullRoom) && !paused && !lost,
     pick,
     hover,
     reduced: reduce,
@@ -128,6 +129,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
     },
   });
 
+  look.room(fullRoom);
   let fresh = false;
   function request() {
     fresh = true;
@@ -138,7 +140,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
   }
   function pose(aspect) {
     const rig = current === "lights";
-    const view = presets[rig && showBoard ? "board" : current];
+    const view = !fullRoom && presets[rig && showBoard ? "board" : current];
     if (view) {
       const frame = compact.matches ? (current === "compression" ? 0.82 : 1.04) : 1.54;
       const next = {
@@ -248,7 +250,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
     for (const { link } of pins) link.classList.toggle("aim", link === aim);
   }
   function pick(e) {
-    if (transition || !lens) return;
+    if (fullRoom || transition || !lens) return;
     const box = canvas.getBoundingClientRect();
     raycaster.setFromCamera(
       { x: (2 * (e.clientX - box.left)) / box.width - 1, y: 1 - (2 * (e.clientY - box.top)) / box.height },
@@ -313,7 +315,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
     const site = sites.get(current);
     if (!site) {
       if (!room) enterRoom();
-      inspector.select(current);
+      inspector.select(fullRoom ? "home" : current);
       return;
     }
     if (room) inspector.select(current);
@@ -379,9 +381,9 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
       const panel = current === "lights";
       const bands = panel || still ? null : sound.bands();
       const { colors, levels, ink, solo, columns } = panel
-        ? mixer.draw(seconds, still, !showBoard)
+        ? mixer.draw(seconds, still, fullRoom ? look.zoom > 1.27 : !showBoard)
         : signal(seconds, "warm", bands);
-      room.draw(colors, levels, 255, ink, solo, columns);
+      room.draw(colors, levels, 255, ink, solo, columns, fullRoom);
       body.classList.remove("static");
       body.classList.add("ready");
       clearTimeout(timer);
@@ -400,6 +402,9 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
 
   function select(name, recenter = false) {
     look.stop();
+    const wasWide = fullRoom;
+    fullRoom = name === "lights" && body.classList.contains("light-room");
+    look.room(fullRoom);
     if (recenter) look.reset();
     for (const { link } of pins) link.hidden = true;
     // Only dolly to the object we were already looking at. A distant jump
@@ -412,7 +417,8 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
       (current === "home" || name === "home") &&
       ["lights", "compression"].includes(project) &&
       line.dot(toward) > 0.49;
-    transition = previous && nearby && !reduce.matches ? performance.now() : null;
+    const changeView = wasWide !== fullRoom && current === "lights" && name === "lights";
+    transition = previous && (nearby || changeView) && !reduce.matches ? performance.now() : null;
     if (sites.has(name) && !sites.has(current)) room?.park();
     if (name === "lights" && current !== "lights") frameRig(true);
     current = name;

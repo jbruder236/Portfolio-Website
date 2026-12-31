@@ -15,6 +15,26 @@ export function createMixer(sound, invalidate) {
     open = $("#open-track"),
     eject = $("#eject-track"),
     file = $("#audio-file");
+  const toggle = $("#track-toggle"),
+    seek = $("#track-time"),
+    elapsed = $("#track-position");
+  const timestamp = (t) => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+  let playback,
+    held = false,
+    snapshot;
+  function position(seconds, duration) {
+    seek.max = duration;
+    seek.value = seconds;
+    seek.setAttribute("aria-valuetext", timestamp(seconds) + " of " + timestamp(duration));
+    elapsed.textContent = timestamp(seconds);
+  }
+  function transport() {
+    const stopped = held || sound.muted;
+    const label = stopped ? "Play track" : "Pause track";
+    toggle.title = label;
+    toggle.setAttribute("aria-label", label);
+    toggle.classList.toggle("start", stopped);
+  }
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   let ink,
     solo = -1,
@@ -53,6 +73,7 @@ export function createMixer(sound, invalidate) {
     $("#brightness-value").textContent = dimmer.value + "%";
     dimmer.style.setProperty("--amount", dimmer.value + "%");
     if (!active) return;
+    if (playback) transport();
     if (boardOnly) preview();
     else invalidate();
   }
@@ -69,7 +90,19 @@ export function createMixer(sound, invalidate) {
     if (sound.muted) return enableAudio();
     file.click();
   };
+  toggle.onclick = () => {
+    if (!playback) return;
+    held = !(held || sound.muted);
+    if (!held) enableAudio();
+    playback.hold(held);
+    update();
+  };
+  seek.oninput = () => playback?.seek(seek.valueAsNumber);
   function resetFile() {
+    playback = snapshot = null;
+    held = false;
+    panel.classList.remove("local-track");
+    toggle.hidden = seek.hidden = elapsed.hidden = true;
     eject.hidden = true;
     open.hidden = !sound.canListen;
     file.value = "";
@@ -79,16 +112,26 @@ export function createMixer(sound, invalidate) {
     if (!active || !media) return;
     open.hidden = true;
     eject.hidden = false;
+    held = false;
+    snapshot = null;
+    panel.classList.add("local-track");
+    toggle.hidden = seek.hidden = elapsed.hidden = false;
+    position(0, 0);
+    transport();
     update();
-    sound.useTrack(media, () => {
-      resetFile();
-      update();
-      message("Can’t play this file");
-      warning = setTimeout(() => {
-        warning = null;
+    playback = sound.useTrack(
+      media,
+      () => {
+        resetFile();
         update();
-      }, 3000);
-    });
+        message("Can’t play this file");
+        warning = setTimeout(() => {
+          warning = null;
+          update();
+        }, 3000);
+      },
+      position,
+    );
   };
   eject.onclick = () => {
     sound.useTrack(null);
@@ -97,20 +140,18 @@ export function createMixer(sound, invalidate) {
     open.focus({ preventScroll: true });
   };
   function draw(seconds, still, detail = false) {
-    const bands = still ? null : sound.bands(detail);
-    const frame = drawFlow(
-      seconds,
-      palette,
-      bands,
-      bands ? sound.power() : 0,
-      solo,
-      Number(dimmer.value) / 100,
-    );
+    // Freeze the captured spectrum on a deliberate pause. Visitors can
+    // inspect a hit, change its colour and turn around without restarting it.
+    let bands = still || held ? null : sound.bands(detail || !!playback);
+    let power = bands ? sound.power() : 0;
+    if (playback && !held && bands) snapshot = { seconds, bands, power, columns: sound.spectrum };
+    if (held && snapshot && !still) ({ seconds, bands, power } = snapshot);
+    const frame = drawFlow(seconds, palette, bands, power, solo, Number(dimmer.value) / 100);
     if (!warning) {
       const prompt = sound.canListen && !sound.muted ? "Tap a band to solo" : "Tap a band for color";
       message(solo >= 0 ? bandNames[solo] + " · " + range(solo) : prompt);
     }
-    panel.classList.toggle("listening", !!bands);
+    panel.classList.toggle("listening", !!bands && !held);
     panel.classList.toggle("filtered", solo >= 0);
     const caption = sound.muted ? "Sound on" : "Use a track";
     if (open.lastChild.textContent.trim() !== caption) {
@@ -127,7 +168,12 @@ export function createMixer(sound, invalidate) {
         led.fillRect(5 * i, 0, 4, 10);
       });
     }
-    return { ...frame, ink, solo, columns: detail && bands ? sound.spectrum : null };
+    return {
+      ...frame,
+      ink,
+      solo,
+      columns: detail && bands ? (held ? snapshot?.columns : sound.spectrum) : null,
+    };
   }
   // Use the very same panel and data with or without a WebGL context.
   function preview() {

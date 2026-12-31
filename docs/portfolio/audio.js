@@ -300,7 +300,7 @@ export function setupSound(button) {
     if (!track) return;
     const { player, source, url } = track;
     track = null;
-    player.onerror = null;
+    player.onerror = player.ontimeupdate = player.ondurationchange = null;
     player.pause();
     source.disconnect();
     player.removeAttribute("src");
@@ -310,7 +310,7 @@ export function setupSound(button) {
   }
   // Stream directly from the visitor's device. No upload, persisted path or
   // whole-file decode. A navigation away from this exhibit releases the file.
-  function useTrack(file, fail) {
+  function useTrack(file, fail, position) {
     discardTrack();
     if (!file) return;
     if (!context && active()) sync();
@@ -324,7 +324,7 @@ export function setupSound(button) {
     } catch {
       return fail();
     }
-    const entry = { player, source: node, url: URL.createObjectURL(file) };
+    const entry = { player, source: node, url: URL.createObjectURL(file), held:false };
     track = entry;
     function failed() {
       if (entry !== track) return;
@@ -332,6 +332,11 @@ export function setupSound(button) {
       fail();
     }
     player.onerror = failed;
+    const measure=()=>{
+      if (track===entry && Number.isFinite(player.duration) && player.duration>0)
+        position?.(player.currentTime,player.duration);
+    };
+    player.ontimeupdate = player.ondurationchange = measure;
     player.src = entry.url;
     player
       .play()
@@ -339,8 +344,23 @@ export function setupSound(button) {
         if (entry === track) automate(music.feed.gain, 0, 0.018);
       })
       .catch(() => {
-        if (active()) failed();
+        if (active() && !entry.held) failed();
       });
+    return {
+      seek(seconds) {
+        if (track!==entry || !Number.isFinite(player.duration)) return;
+        player.currentTime = Math.max(0,Math.min(seconds,player.duration));
+        measure();
+      },
+      hold(value) {
+        if (track!==entry) return;
+        entry.held=value;
+        if(value) {
+          automate(music.feed.gain,0,.018);
+          player.pause();
+        } else if(active())sync();
+      }
+    };
   }
   function prepare() {
     context = new AudioEngine();
@@ -414,7 +434,7 @@ export function setupSound(button) {
     try {
       if (!context) prepare();
       context.resume().then(label).catch(label);
-      if (track?.player.paused) {
+      if (track?.player.paused && !track.held) {
         const saved = track;
         saved.player
           .play()
@@ -422,7 +442,7 @@ export function setupSound(button) {
             if (track === saved) automate(music.feed.gain, 0, 0.018);
           })
           .catch(() => {
-            if (active() && track === saved) saved.player.onerror?.();
+            if (active() && track === saved && !saved.held) saved.player.onerror?.();
           });
       }
       master.gain.setTargetAtTime(1, context.currentTime, 0.04);

@@ -1771,3 +1771,237 @@ body.detail:not([data-page="arcade"]) canvas {
     height: 27px;
   }
 }
+
+/* Lights can be auditioned on the controller or around the visitor. */
+.room-tools {
+  display: none;
+}
+#room-view {
+  gap: 7px;
+  margin-left: auto;
+  margin-right: clamp(5px, 1vw, 22px);
+  min-height: 36px;
+  font-weight: 580;
+  font-size: 14px;
+}
+#room-view svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+#room-view:hover,
+#rig-view:hover {
+  color: #ff9c6d;
+}
+@media (max-width: 430px) {
+  .rig-nav :is(#rig-view, #room-view, .return) {
+    font-size: 13px;
+    gap: 4px;
+  }
+  #room-view {
+    margin-inline: auto;
+  }
+}
+@media (max-width: 354px) {
+  .rig-nav :is(#rig-view, #room-view, .return) {
+    font-size: 12px;
+  }
+  #rig-view {
+    padding-inline: 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 465px) {
+  .rig-nav {
+    position: fixed;
+    top: max(env(safe-area-inset-top), calc(var(--rail) / 2 - 17px));
+    left: 48%;
+    transform: translateX(-50%);
+    gap: 5px;
+  }
+  .rig-nav #rig-view,
+  .rig-nav #room-view {
+    position: static;
+    transform: none;
+    margin: 0;
+    min-height: 34px;
+    font-size: 12px;
+    padding-inline: 11px;
+    background: #090a10b5;
+    border: 1px solid #ffffff38;
+    border-radius: 18px;
+    backdrop-filter: blur(8px);
+    white-space: nowrap;
+  }
+}
+body.ready.light-room[data-page="lights"].detail .shade {
+  background: linear-gradient(#070811aa, transparent 20%, transparent 64%, #05060cc9 96%);
+}
+body.ready.light-room[data-page="lights"].detail main #lights:not(#home) {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(610px, 100%);
+  max-height: none;
+  margin: 0;
+  padding: 0 max(4vw, env(safe-area-inset-left), env(safe-area-inset-right))
+    max(4svh, env(safe-area-inset-bottom), 14px);
+  overflow: visible;
+  pointer-events: none;
+  text-shadow: 0 1px 6px #040716;
+}
+body.ready.light-room #lights > :not(.room-tools, #console),
+body.ready.light-room #lights .rack {
+  display: none;
+}
+body.ready.light-room #lights #console {
+  margin-top: 3px;
+}
+body.ready.light-room #lights .palettes {
+  margin-top: 0;
+  pointer-events: auto;
+}
+body.ready.light-room #lights .palettes button {
+  min-height: 44px;
+  backdrop-filter: blur(12px);
+  background-color: #0b0c18a1;
+}
+body.ready.light-room #lights .palettes button[aria-pressed="true"] {
+  background-color: #fff2;
+  border-color: #fffd;
+}
+body.ready.light-room .room-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  gap: 15px;
+}
+body.ready.light-room #lights #return-mixer {
+  gap: 5px;
+  display: inline-flex;
+  pointer-events: auto;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: 15px;
+}
+body.ready.light-room #return-mixer svg { width: 17px; }
+body.ready.light-room .room-tools span {
+  color: #eceaf0;
+  transition: opacity 0.4s;
+}
+body.ready.light-room.explored .room-tools span {
+  opacity: 0;
+}
+@media (min-width: 800px), (orientation: landscape) {
+  body.ready.light-room[data-page="lights"].detail main #lights:not(#home) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 21px;
+    padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right), 18px);
+    width: min(695px, 100%);
+  }
+  body.ready.light-room #lights #console {
+    flex: 1;
+    margin: 0;
+  }
+  body.ready.light-room .room-tools span {
+    display: none;
+  }
+}
+/* A loaded file turns the strip preview itself into the seek control. */
+.local-track .light-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 -4px;
+}
+.local-track .tape {
+  position: relative;
+  margin-top: 0;
+  flex: 1;
+  min-width: 0;
+}
+#track-toggle {
+  width: 38px;
+  height: 40px;
+  color: var(--ink);
+  margin-left: -7px;
+}
+#track-toggle svg {
+  width: 19px;
+  height: 19px;
+  fill: currentColor;
+  stroke: none;
+}
+#track-toggle:hover {
+  color: var(--accent);
+}
+#track-toggle:not(.start) .run,
+#track-toggle.start .hold {
+  display: none;
+}
+#track-time {
+  position: absolute;
+  width: calc(100% + 4px);
+  height: 40px;
+  background: none;
+  border: 0;
+  touch-action: pan-y;
+  inset: 50% 0 0 -2px;
+  transform: translateY(-50%);
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  padding: 0;
+  cursor: ew-resize;
+}
+#track-time::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 5px;
+  height: 22px;
+  border-radius: 3px;
+  background: white;
+  box-shadow: 0 0 0 2px #0a0a1199;
+}
+#track-time::-moz-range-thumb {
+  width: 5px;
+  height: 22px;
+  border-radius: 3px;
+  background: white;
+  box-shadow: 0 0 0 2px #0a0a1199;
+  border: 0;
+}
+#track-position {
+  font: 500 12px monospace;
+  color: #ffceaf;
+}
+@media (max-height: 730px) {
+  .local-track .light-track {
+    margin: 1px 0 -3px;
+  }
+  #track-toggle,
+  #track-time {
+    height: 32px;
+  }
+}
+@media (orientation: landscape) and (max-height: 379px) {
+  #lights .local-track #meters i {
+    height: 13px;
+  }
+  #lights .local-track #meters button {
+    padding-block: 4px;
+  }
+  #lights .local-track .light-track {
+    margin: 0 0 -2px;
+  }
+  #track-toggle,
+  #track-time {
+    height: 27px;
+  }
+  #track-time::-webkit-slider-thumb {
+    height: 17px;
+  }
+}

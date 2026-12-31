@@ -60,7 +60,11 @@ The display base and 10 × 10 grid are my way of showing the full run on a phone
 
 With audio running, **See monitor** shows twelve frequency columns per band.
 At the bass end several columns can share a single FFT bin. **See controller**
-returns to the board. Neither view change resets the mix.
+returns to the board. Choose **Full room** or open `#lights/room` to see
+the same colors run above the workbench, across the ceiling and down
+the far wall. Drag or use the arrow keys to follow the strip. **Mixer** or
+Escape returns to the controls. The track, solo settings, palette and
+brightness stay with you. The main garage keeps its own viewing angle.
 
 The [hardware project](https://github.com/jbruder236/Sound-Lighting-Project/tree/feature/aurora-web-studio)
 splits the audio on the laptop and renders the colors on a Pi. Here a
@@ -72,8 +76,10 @@ The display is upstream of the listening filters. The other meters still
 show what is happening in the mix when you solo one band.
 
 With sound enabled, **Use a track** plays an audio file from this device. It
-streams through a local object URL. Nothing gets uploaded or stored. **Garage
-mix** releases the file, as does leaving the project. Reduced motion keeps the
+streams through a local object URL. Nothing gets uploaded or stored.
+Tap pause to hold the current spectrum. Drag along the LED preview to
+choose where to resume. **Garage mix** releases the file, as does
+leaving the project. Reduced motion keeps the
 preview still between adjustments. Without Web Audio, the meter buttons choose
 colors and the device plays the original loop if it supports MP3 playback.
 
