@@ -3,7 +3,7 @@ import { vec } from "../arcade/parts.js";
 import { route, outsideKey, vehicle, equipment, frameStory } from "./notes.js";
 import { street, reflections, workshop } from "./street.js";
 import { volvo240 } from "./volvo.js";
-import { coachmen } from "./coach.js";
+import { coachmen, coachPoint, coachWidth } from "./coach.js";
 import { gesture } from "./gesture.js";
 import { film } from "./film.js";
 
@@ -22,7 +22,7 @@ const yardView = {
 export function outdoors({ canvas, renderer, software, sound, reduce, request, active }) {
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(40, 1, 0.025, 72);
-  const { lamp, work, wall, coupe } = street(scene);
+  const { lamp, work, wall, coupe, clearView } = street(scene);
   workshop(scene, request);
   const entrance = new T.Box3(vec(-1.33, 0.02, 9.3), vec(1.75, 2.66, 9.6));
   const volvo = volvo240(),
@@ -220,6 +220,14 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     for (const pin of pins) {
       const { link, anchor } = pin;
       p.copy(anchor);
+      if (key === "rv") {
+        const local = coachPoint(pin.to, view.yaw - rv.root.rotation.y + cameraState.dx);
+        if (!local) {
+          link.hidden = true;
+          continue;
+        }
+        rv.root.localToWorld(p.set(...local));
+      }
       if (!type && pin.to !== "home") {
         const back = 0.5 - 0.5 * Math.cos(cameraState.dx);
         const root = models[pin.to].root;
@@ -278,7 +286,11 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
       ? 0
       : clamp((copy.getBoundingClientRect().right + 18) / canvas.clientWidth, 0.29, 0.496);
     const available = portrait ? 1 : !type ? 0.688 : 1 - margin;
-    const span = Math.max(height, (portrait ? width : width * 0.922) / (aspect * available));
+    let span = Math.max(height, (portrait ? width : width * 0.922) / (aspect * available));
+    if (key === "rv") {
+      const fit = coachWidth(turn - rv.root.rotation.y, tilt, distance);
+      span = Math.max(span, fit / (aspect * available));
+    }
     const dx = portrait ? 0 : !type ? -0.46 * margin + 0.051 : -0.503 * margin;
     const dy = portrait ? (type ? 0.132 : 0.092) : 0.034;
     return {
@@ -298,6 +310,7 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
       for (const k of ["zoom", "fov", "x", "y"]) next[k] = lerp(from[k], next[k], t);
     }
     pose = next;
+    clearView(next.eye, next.center);
     camera.position.copy(next.eye);
     camera.fov = next.fov;
     camera.zoom = next.zoom;

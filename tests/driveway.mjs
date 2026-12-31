@@ -3,10 +3,28 @@ import assert from "node:assert/strict";
 import { route, outsideKey, vehicle } from "../docs/portfolio/outside/notes.js";
 import { camper } from "../docs/portfolio/outside/threshold.js";
 import { buildWorkshop } from "../docs/web/workshop.js";
+import { coachPoint, coachWidth } from "../docs/portfolio/outside/coach.js";
 import { pressing } from "../docs/portfolio/outside/pressings.js";
 import { Raycaster, Vector3, Mesh } from "../docs/web/vendor/three.module.min.js";
 import { hoodPanel } from "../docs/portfolio/outside/volvo.js";
 import { beltPath, pulleys, pulsePosition } from "../docs/portfolio/outside/redblock.js";
+
+test("orbit keeps the camper framed and presents only exterior markers on the visible wall", () => {
+  assert.equal(coachPoint("power", Math.PI), null);
+  assert.equal(coachPoint("frame", Math.PI), null);
+  assert.equal(coachPoint("house", 0), null);
+  assert.ok(coachPoint("house", Math.PI)[2] < 0);
+  assert.ok(coachPoint("frame", 0)[2] > 0);
+  for (let i = 0; i < 360; i++) {
+    const a = (Math.PI * i) / 180;
+    for (const pitch of [-0.105, 0, 0.2, 0.7, 1.15]) {
+      const width = coachWidth(a, pitch, 9.17);
+      assert.ok(width > 2 && width < 12, width);
+    }
+    if (Math.abs(Math.sin(a)) > 0.5)
+      for (const to of ["frame", "house", "power"]) assert.ok(coachPoint(to, a)[0] * Math.sin(a) > 0);
+  }
+});
 
 test("pressed sheet retains a clear window or closes into the bottom of a bowl", () => {
   const sections = [

@@ -127,7 +127,7 @@ function horizon(scene, rand) {
   for (let i = 0; i < 17; i++) {
     const a = ((i + 0.41) * turn) / 17,
       h = 6 + rand() * 8,
-      r = 13 + rand() * 3.6;
+      r = 16 + rand() * 3.6;
     if (Math.abs(Math.sin(a)) < 0.19) continue;
     const p = plane(scene, mat, r * Math.sin(a), h * 0.45, r * Math.cos(a), h * (0.75 + rand() * 0.41), h);
     p.rotation.y = a + Math.PI;
@@ -236,7 +236,7 @@ function houses(scene, rand) {
       }
   }
   for (let i = -2; i <= 2; i++) cottage(-4.96 + i * 14.5, -23.84 - rand() * 3, 0, 0.83 + rand() * 0.22);
-  for (let s of [-1, 1]) for (let i = 0; i < 3; i++) cottage(14 * s, 11 - i * 8.68, -s * half, 0.83);
+  for (let s of [-1, 1]) for (let i = 0; i < 3; i++) cottage(17 * s, 11 - i * 8.68, -s * half, 0.83);
   batch(block);
 }
 function lanterns(scene) {
@@ -263,8 +263,10 @@ function lanterns(scene) {
     opacity: 0.76,
     toneMapped: false,
   });
-  const line = group(scene);
+  const spans = [];
   for (let j = 0; j < 2; j++) {
+    const gantry = group(scene),
+      line = group(gantry);
     const z = 3.21 - j * 11.59;
     const path = (t) => [12 * t - 6, 4.88 - 0.91 * Math.sin(t * Math.PI), z - 0.36 * Math.sin(t * Math.PI)];
     for (let s of [-1, 1]) rod(line, silver, [6 * s, 0, z], [6 * s, 4.96, z], 0.046, 12);
@@ -281,10 +283,12 @@ function lanterns(scene) {
       const a = new T.Sprite(halo);
       a.position.set(x, y - 0.14, z);
       a.scale.setScalar(0.81);
-      scene.add(a);
+      gantry.add(a);
     }
+    batch(line);
+    spans.push({ node: gantry, plane: z - 0.18, axis: "z" });
   }
-  batch(line);
+  return spans;
 }
 export function street(scene) {
   const rand = seed(724);
@@ -295,8 +299,7 @@ export function street(scene) {
   horizon(scene, rand);
   pavement(scene, rand);
   houses(scene, rand);
-  lanterns(scene);
-  garden(scene, rand);
+  const edges = [...lanterns(scene), ...garden(scene, rand)];
   toolTray(scene);
   const coupe = car({ kind: "coupe", color: 0xac191c }).root;
   coupe.position.set(-4.54, 0.01, -1.66);
@@ -319,25 +322,35 @@ export function street(scene) {
   const fill = new T.HemisphereLight(0xa5c0ff, 0x846798, 0.69);
   const work = new T.PointLight(0xffe3bd, 0, 4.4, 2);
   scene.add(wall, lamp, lamp.target, fill, rim, work);
-  return { lamp, work, wall, coupe };
+  function clearView(eye, target) {
+    // Cut away the near span when the orbit crosses it. Lamps and their
+    // halos travel as a single layer. Both remain visible from the cab.
+    for (const { node, plane, axis } of edges)
+      node.visible = (target[axis] - plane) * (eye[axis] - plane) >= 0;
+  }
+  return { lamp, work, wall, coupe, clearView };
 }
 
 function garden(scene, rand) {
+  const edges = [];
   const fixed = group(scene);
   const fence = finish(0x584844, 0.89),
     stone = finish(0x756e69, 0.94),
     boxColor = finish(0x303542, 0.51, 0.32);
   for (const sign of [-1, 1]) {
+    const side = group(scene);
+    edges.push({ node: side, plane: 6.56 * sign, axis: "x" });
     for (let i = 0; i < 53; i++) {
       const z = -9.17 + i * 0.322;
-      box(fixed, fence, sign * 6.83, 0.497, z, 0.083, 1.125 + 0.028 * rand(), 0.305);
-      if (i % 12 === 0) box(fixed, fence, sign * 6.75, 0.548, z, 0.17, 1.29, 0.154);
+      box(side, fence, sign * 6.83, 0.497, z, 0.083, 1.125 + 0.028 * rand(), 0.305);
+      if (i % 12 === 0) box(side, fence, sign * 6.75, 0.548, z, 0.17, 1.29, 0.154);
     }
-    box(fixed, fence, sign * 6.74, 0.816, -0.844, 0.079, 0.13, 16.96);
-    box(fixed, stone, sign * 6.73, 0.102, -0.845, 0.184, 0.196, 16.962);
-    box(fixed, fence, sign * 6.372, 0.537, -9.87, 0.114, 1.192, 0.12);
-    box(fixed, boxColor, sign * 6.372, 1.173, -9.87, 0.293, 0.261, 0.538, 0.073);
-    box(fixed, finish(0xc54a32), sign * 6.223, 1.278, -9.922, 0.014, 0.165, 0.028);
+    box(side, fence, sign * 6.74, 0.816, -0.844, 0.079, 0.13, 16.96);
+    box(side, stone, sign * 6.73, 0.102, -0.845, 0.184, 0.196, 16.962);
+    box(side, fence, sign * 6.372, 0.537, -9.87, 0.114, 1.192, 0.12);
+    box(side, boxColor, sign * 6.372, 1.173, -9.87, 0.293, 0.261, 0.538, 0.073);
+    box(side, finish(0xc54a32), sign * 6.223, 1.278, -9.922, 0.014, 0.165, 0.028);
+    batch(side);
   }
   const pole = finish(0x302833, 0.96);
   for (let i = -2; i <= 2; i++) {
@@ -362,6 +375,7 @@ function garden(scene, rand) {
     }
   }
   batch(fixed);
+  return edges;
 }
 function toolTray(scene) {
   const p = group(scene, 1.15, 0.028, 2.218);

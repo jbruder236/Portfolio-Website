@@ -4,11 +4,11 @@ import { mesh, half } from "../arcade/parts.js";
 // Sweep a series of rounded rectangles. Each section gives full width,
 // height, corner radius and depth. Local +Z faces the viewer. The same
 // continuous surface can roll over a window lip or into a pressed basin.
-export function pressing(sections, close = true, steps = 7) {
+export function pressing(sections, close = true, steps = 7, flats = 1) {
   const position = [],
     uv = [],
     index = [];
-  const stride = 4 * (steps + 1);
+  const stride = 4 * (steps + flats);
   const [width, height] = sections[0];
   for (const [row, [w, h, radius, z]] of sections.entries()) {
     const r = Math.min(radius, Math.min(w, h) * 0.499);
@@ -19,6 +19,14 @@ export function pressing(sections, close = true, steps = 7) {
         const t = (corner + i / steps) * half;
         const x = cx + r * Math.cos(t),
           y = cy + r * Math.sin(t);
+        position.push(x, y, z);
+        uv.push(0.5 + x / width, 0.5 + y / height);
+      }
+      // Straight spans need their own vertices when the panel is crowned.
+      for (let j = 1; j < flats; j++) {
+        const f = 1 - (2 * j) / flats;
+        const x = corner % 2 ? (Math.sign(cx) * w) / 2 : cx * f;
+        const y = corner % 2 ? cy * f : (Math.sign(cy) * h) / 2;
         position.push(x, y, z);
         uv.push(0.5 + x / width, 0.5 + y / height);
       }
@@ -44,8 +52,8 @@ export function pressing(sections, close = true, steps = 7) {
   return geo;
 }
 
-export function trim(parent, material, sections, close, steps) {
-  return mesh(parent, material, pressing(sections, close, steps));
+export function trim(parent, material, sections, close, steps, flats) {
+  return mesh(parent, material, pressing(sections, close, steps, flats));
 }
 
 export function pane(parent, material, w, h, r, z) {

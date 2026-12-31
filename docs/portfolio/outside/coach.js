@@ -23,6 +23,44 @@ function veneer(color) {
   });
   return finish(color, 0.78, 0.03, { map });
 }
+// Keep the markers on the visible side of the coach. From either end
+// one destination has a clear target, the other two are behind the wall.
+export function coachPoint(to, angle) {
+  const side = Math.sin(angle);
+  if (Math.abs(side) < 0.47) {
+    if (Math.cos(angle) > 0) return to === "frame" ? [0, 2.65, 3.255] : null;
+    return to === "house" ? [0, 2.13, -3.79] : null;
+  }
+  const s = Math.sign(side);
+  if (to === "frame") return [1.243 * s, 2.716, 2.796];
+  if (to === "house") return [1.324 * s, s < 0 ? 1.741 : 2.16, s < 0 ? 0.932 : -0.266];
+  return [1.279 * s, 0.989, -0.496];
+}
+
+// Test the camera's projected footprint against the corners at the nose,
+// roof and bumper. A wide, three-quarter view can be wider than a side view.
+export function coachWidth(angle, pitch, distance) {
+  const a = Math.sin(angle),
+    b = Math.cos(angle);
+  let width = 0;
+  for (const s of [-1, 1]) {
+    for (const [x, y, z] of [
+      [1.286, 3.226, -3.942],
+      [1.286, 0.28, -3.942],
+      [1.32, 3.226, 1.53],
+      [1.24, 3.17, 2.993],
+      [1.24, 2.511, 3.314],
+      [1.027, 1.1, 3.879],
+      [1.01, 0.321, 3.879],
+    ]) {
+      const d = distance - (s * x * a + (z - 0.31) * b) * Math.cos(pitch) - (y - 1.68) * Math.sin(pitch);
+      const horizontal = Math.abs(s * x * b - (z - 0.31) * a);
+      width = Math.max(width, (2 * horizontal * distance) / d);
+    }
+  }
+  return width + 0.355;
+}
+
 export function coachmen() {
   const root = group();
   const m = {
@@ -36,7 +74,7 @@ export function coachmen() {
     amber: finish(0xff8c25, 0.31, 0.19, { emissive: 0xee6410, emissiveIntensity: 0.59 }),
     bulb: finish(0xf0e4bf, 0.19, 0.34, { emissive: 0xfcedbb, emissiveIntensity: 0.46 }),
     red: finish(0xc92022, 0.34, 0.22, { emissive: 0xc7151a, emissiveIntensity: 0.32 }),
-    tint: finish(0x45271a, 0.24, 0.43, { emissive: 0xff842b, emissiveIntensity: 0.23 }),
+    tint: finish(0x222537,0.21,0.48,{emissive:0xffdac0,emissiveIntensity:0.82}),
     cap: finish(0xe3dab0),
     wood: veneer(0xe8b570),
     ply: veneer(0xb27947),
@@ -132,7 +170,7 @@ export function coachmen() {
     },
     rv: {
       center: [0, 1.68, 0.31],
-      distance: 10.03,
+      distance: 9.17,
       yaw: -1.085,
       pitch: 0.206,
       height: 5.95,
@@ -211,7 +249,7 @@ export function coachmen() {
     },
     light(on) {
       lit = on;
-      m.tint.emissiveIntensity = on ? 0.24 : 0;
+      m.tint.emissiveIntensity = on ? 0.82 : 0;
       interior?.light(on);
       cables?.light(on);
     },
