@@ -1,12 +1,17 @@
 // Optional pure JS tests. No network, audio device or browser is involved.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { visibleRuns } from "../docs/web/lighting.js";
 import { buildWorkshop, route, heaterCenter } from "../docs/web/workshop.js";
 import { fitOut } from "../docs/portfolio/drafting.js";
 import { lot, park, threshold } from "../docs/web/street.js";
 import { createModel, paint } from "../docs/web/model.js";
 import { fillStrip, views, setOrbit } from "../docs/web/garage.js";
 import {
+  PerspectiveCamera,
+  Frustum,
+  Matrix4,
+  Box3,
   Triangle,
   Vector3,
   Group,
@@ -157,6 +162,48 @@ test("orbit limits clear nearby objects, including the coupe in the driveway", (
     );
   }
   model.dispose();
+});
+
+test("camera culling preserves the full workshop index and skips only triangles outside the lens", () => {
+  const room = buildWorkshop(false, null, fitOut),
+    frame = visibleRuns(room);
+  const { position } = room.attributes,
+    indices = room.index.array,
+    original = indices.slice();
+  const tri = new Triangle(),
+    box = new Box3();
+  for (const [yaw, pitch, aspect] of [
+    [0.961, -0.122, 0.462],
+    [0.735, -0.122, 1.6],
+    [-2.71, -0.08, 1.6],
+    [0, 0, 1.6],
+    [-1.35, 0.15, 1],
+  ]) {
+    const camera = new PerspectiveCamera(aspect <= 1 ? 85 : 53, aspect, 0.08, 42);
+    camera.position.set(-0.05, 1.52, 1.78);
+    camera.lookAt(Math.sin(yaw) - 0.05, 1.52 + pitch, 1.78 - Math.cos(yaw));
+    camera.updateMatrixWorld();
+    const view = new Frustum().setFromProjectionMatrix(
+      new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    frame(camera);
+    let offset = 0,
+      count = 0;
+    for (const run of [...room.groups, { start: indices.length, count: 0 }]) {
+      assert.ok(run.start >= offset && run.count % 3 === 0);
+      for (let j = offset; j < run.start; j += 3) {
+        tri.setFromAttributeAndIndices(position, indices[j], indices[j + 1], indices[j + 2]);
+        box.makeEmpty().expandByPoint(tri.a).expandByPoint(tri.b).expandByPoint(tri.c);
+        assert.equal(view.intersectsBox(box), false);
+      }
+      count += run.count;
+      offset = run.start + run.count;
+    }
+    assert.ok(count > 0 && count < indices.length * 0.8, "skip off-camera parts of the workshop");
+    assert.ok(room.groups.length < 38);
+  }
+  assert.deepEqual(indices, original, "keep full geometry for shadow maps and restoration");
+  room.dispose();
 });
 
 test("reflection rows blend locally, while off groups and blackout stay black", () => {

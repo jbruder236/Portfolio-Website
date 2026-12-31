@@ -1,5 +1,5 @@
 import * as T from "./vendor/three.module.min.js";
-import { trees,lot } from "./street.js";
+import { trees, lot } from "./street.js";
 import { paint, randomSequence } from "./model.js";
 import { route, wallOffset, heaterCenter } from "./workshop.js";
 
@@ -591,6 +591,46 @@ const fragment = `
     windowLamp=vec4(sill*.46,end);
   }`;
 
+// Cull contiguous runs of the static workshop without moving any vertices
+// or reordering coplanar faces. Coalescing visible neighbours keeps the
+// number of submissions small. The three shadow passes use the full index.
+export function visibleRuns(geometry) {
+  const { position } = geometry.attributes;
+  const indices = geometry.index.array;
+  const stride = 3 * 640;
+  const bounds = [],
+    point = new T.Vector3(),
+    frustum = new T.Frustum(),
+    clip = new T.Matrix4();
+  for (let begin = 0; begin < indices.length; begin += stride) {
+    const end = Math.min(indices.length, begin + stride);
+    const box = new T.Box3();
+    for (let i = begin; i < end; i++) box.expandByPoint(point.fromBufferAttribute(position, indices[i]));
+    bounds.push(box.expandByScalar(0.0001));
+  }
+  return (camera) => {
+    frustum.setFromProjectionMatrix(
+      clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    let start = -1,
+      end = 0;
+    geometry.clearGroups();
+    for (let i = 0; i < bounds.length; i++) {
+      if (!frustum.intersectsBox(bounds[i])) continue;
+      const begin = i * stride;
+      if (start < 0) start = begin;
+      // It's cheaper to draw an occasional small gap than to send
+      // another draw command just for its far boundary.
+      if (begin - end > stride && start < end) {
+        geometry.addGroup(start, end - start, 0);
+        start = begin;
+      }
+      end = Math.min(indices.length, begin + stride);
+    }
+    if (start >= 0) geometry.addGroup(start, end - start, 0);
+  };
+}
+
 export function bakedRoom(renderer, geometry, atlas, draft) {
   const rng = randomSequence(819);
   const pattern = new T.DataTexture(
@@ -639,13 +679,17 @@ export function bakedRoom(renderer, geometry, atlas, draft) {
   shadow("yard", [-1.91, 3.66, -9.23], [0, 0.08, 0.381]);
   shadow("bench", [heat.x, heat.y - 0.048, heat.z], [0.618 + wallOffset, 0.019, 0.179], 141);
   shadow("beam", [0.057, 2.22, 0.189], [0.035, 0.001, 0.216], 148);
-  mesh.material = new T.ShaderMaterial({
-    defines: materials,
-    vertexShader: vertex,
-    fragmentShader: surfaces,
-    uniforms,
-    side: T.DoubleSide,
-  });
+  const visible = visibleRuns(geometry);
+  const preview = draft && visibleRuns(draft);
+  mesh.material = [
+    new T.ShaderMaterial({
+      defines: materials,
+      vertexShader: vertex,
+      fragmentShader: surfaces,
+      uniforms,
+      side: T.DoubleSide,
+    }),
+  ];
   const screen = new T.WebGLRenderTarget(1, 1, {
     count: 2,
     depthTexture: new T.DepthTexture(1, 1),
@@ -722,6 +766,9 @@ export function bakedRoom(renderer, geometry, atlas, draft) {
     },
     bake(camera, cache, moving, pass) {
       mesh.geometry = moving && draft ? draft : geometry;
+      camera.updateMatrixWorld();
+      if (moving && preview) preview(camera);
+      else visible(camera);
       screen.setSize(cache.width, cache.height);
       renderer.setRenderTarget(screen);
       renderer.render(room, camera);
