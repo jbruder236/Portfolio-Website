@@ -1,4 +1,5 @@
-import { bandInk, bandNames, edges, flow } from "./examples.js";
+import { bandInk, bandNames, edges } from "./examples.js";
+import { lightPrograms } from "./effects.js";
 
 const $ = (selector) => document.querySelector(selector);
 const range = (i) => {
@@ -7,7 +8,7 @@ const range = (i) => {
 };
 
 export function createMixer(sound, invalidate) {
-  const drawFlow = flow();
+  const render = lightPrograms();
   const panel = $("#console"),
     note = $("#mix-note"),
     led = $("#leds").getContext("2d");
@@ -15,6 +16,12 @@ export function createMixer(sound, invalidate) {
     open = $("#open-track"),
     eject = $("#eject-track"),
     file = $("#audio-file");
+  const effect = $("#effect"),
+    meterBank = $("#meters");
+  const roomControl = effect.parentElement.cloneNode(true);
+  const roomEffect = roomControl.querySelector("select");
+  roomEffect.id = "room-effect";
+  $(".room-tools").append(roomControl);
   const toggle = $("#track-toggle"),
     seek = $("#track-time"),
     elapsed = $("#track-position");
@@ -39,6 +46,10 @@ export function createMixer(sound, invalidate) {
   let ink,
     solo = -1,
     palette = "spectrum",
+    program = "flow",
+    revision = 0,
+    swipe,
+    suppressClick = false,
     boardOnly = false,
     timer,
     warning,
@@ -49,17 +60,87 @@ export function createMixer(sound, invalidate) {
     button.title = `${name} · ${range(i)}`;
     button.setAttribute("aria-label", "Solo " + button.title);
     button.setAttribute("aria-pressed", "false");
-    button.onclick = () => {
-      solo = i === solo ? -1 : i;
-      sound.solo(solo);
-      update();
+    button.onclick = (event) => {
+      if (event.detail && suppressClick) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      listen(i === solo ? -1 : i);
     };
-    $("#meters").appendChild(button);
-    return { button, level: button.querySelector("b") };
+    meterBank.appendChild(button);
+    return { button, level: button.querySelector("b"), cap: button.querySelector("i"), peak: 0, until: 0 };
   });
+  function listen(band) {
+    solo = band;
+    sound.solo(band);
+    update();
+  }
+  // A tap latches a band. Slide across the bank to audition several
+  // momentarily, returning to the original mix as soon as you let go.
+  meterBank.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0 || swipe) return;
+    suppressClick = false;
+    const target = e.target.closest("button");
+    if (!target) return;
+    // Take capture before the browser assigns it to a nested label/bar.
+    // Moving capture afterwards can end the gesture early on touchscreens.
+    target.setPointerCapture(e.pointerId);
+    swipe = { id: e.pointerId, x: e.clientX, target, restore: solo };
+  };
+  meterBank.onpointermove = (e) => {
+    if (swipe?.id !== e.pointerId) return;
+    const target = document.elementFromPoint(e.clientX, e.clientY)?.closest("#meters button");
+    if (!target || (!suppressClick && (Math.abs(e.clientX - swipe.x) < 8 || target === swipe.target))) return;
+    suppressClick = true;
+    const index = meters.findIndex((m) => m.button === target);
+    if (solo !== index) listen(index);
+  };
+  function finishSwipe(e) {
+    if (!swipe || (e.pointerId !== undefined && e.pointerId !== swipe.id)) return;
+    const { restore, target } = swipe;
+    swipe = null;
+    if (suppressClick) return listen(restore);
+    const released = e.type === "pointerup" && document.elementFromPoint(e.clientX, e.clientY);
+    suppressClick = !released || !target.contains(released) || e.pointerType === "touch";
+    // Touch browsers may omit the compatibility click after a fast slide.
+    if (e.pointerType === "touch" && released && target.contains(released)) target.click();
+  }
+  for (const event of ["pointerup", "pointercancel", "lostpointercapture", "blur"])
+    window.addEventListener(event, finishSwipe);
   function message(text) {
     if (note.textContent !== text) note.textContent = text;
   }
+  function announce(text, ms = 2100) {
+    clearTimeout(warning);
+    message(text);
+    warning = setTimeout(update, ms);
+  }
+  function chooseEffect(e) {
+    program = e.target.value;
+    for (const control of [effect, roomEffect]) {
+      control.value = program;
+      const full = control.selectedOptions[0].text;
+      control.parentElement.querySelector("span").textContent = full.split(" · ")[0];
+      control.title = "Light motion · " + full;
+    }
+    // Solo uses one solid colour. Choosing a program explicitly returns
+    // the LEDs and the headphones to the same full mix, even in room view.
+    const wasSolo = solo >= 0;
+    listen(-1);
+    if (active)
+      announce(
+        wasSolo
+          ? "Back to full mix"
+          : {
+              flow: "Shifting gradient",
+              punch: "Fast accents",
+              warble: "Center-out ripples",
+              sections: "10 seconds of color",
+            }[program],
+      );
+  }
+  effect.onchange = roomEffect.onchange = chooseEffect;
   function update() {
     clearTimeout(warning);
     warning = null;
@@ -98,7 +179,12 @@ export function createMixer(sound, invalidate) {
     update();
   };
   seek.oninput = () => playback?.seek(seek.valueAsNumber);
+  function resetMeter() {
+    ++revision;
+    for (const meter of meters) meter.peak = meter.until = 0;
+  }
   function resetFile() {
+    resetMeter();
     playback = snapshot = null;
     held = false;
     panel.classList.remove("local-track");
@@ -110,6 +196,7 @@ export function createMixer(sound, invalidate) {
   file.onchange = () => {
     const media = file.files[0];
     if (!active || !media) return;
+    resetMeter();
     open.hidden = true;
     eject.hidden = false;
     held = false;
@@ -124,11 +211,7 @@ export function createMixer(sound, invalidate) {
       () => {
         resetFile();
         update();
-        message("Can’t play this file");
-        warning = setTimeout(() => {
-          warning = null;
-          update();
-        }, 3000);
+        announce("Can’t play this file", 3000);
       },
       position,
     );
@@ -144,9 +227,9 @@ export function createMixer(sound, invalidate) {
     // inspect a hit, change its colour and turn around without restarting it.
     let bands = still || held ? null : sound.bands(detail || !!playback);
     let power = bands ? sound.power() : 0;
-    if (playback && !held && bands) snapshot = { seconds, bands, power, columns: sound.spectrum };
+    if (playback && !held && bands) snapshot = { seconds, bands, power, columns: sound.spectrum.slice() };
     if (held && snapshot && !still) ({ seconds, bands, power } = snapshot);
-    const frame = drawFlow(seconds, palette, bands, power, solo, Number(dimmer.value) / 100);
+    const frame = render(seconds, palette, bands, power, solo, Number(dimmer.value) / 100, program, revision);
     if (!warning) {
       const prompt = sound.canListen && !sound.muted ? "Tap a band to solo" : "Tap a band for color";
       message(solo >= 0 ? bandNames[solo] + " · " + range(solo) : prompt);
@@ -158,8 +241,22 @@ export function createMixer(sound, invalidate) {
       open.lastChild.textContent = caption;
       open.title = sound.muted ? "Enable sound" : "Choose an audio file. It stays on this device.";
     }
-    meters.forEach(({ level }, i) => {
-      level.style.transform = "scaleY(" + Math.sqrt(frame.levels[i]).toFixed(3) + ")";
+    meters.forEach((meter, i) => {
+      const height = Math.sqrt(frame.levels[i]);
+      meter.level.style.transform = "scaleY(" + height.toFixed(3) + ")";
+      // A brief peak hold makes it possible to compare transient levels.
+      if (!bands) meter.peak = meter.until = 0;
+      else if (height >= meter.peak) {
+        meter.peak = height;
+        meter.until = seconds + 0.19;
+      } else if (seconds > meter.until) {
+        meter.peak = Math.max(height, meter.peak - 1.05 * (seconds - meter.until));
+        meter.until = seconds;
+      }
+      meter.cap.style.setProperty(
+        "--cap",
+        (meter.peak > 0.042 ? 100 - 100 * meter.peak : 100).toFixed(1) + "%",
+      );
     });
     if (led) {
       led.clearRect(0, 0, 500, 10);
@@ -188,6 +285,7 @@ export function createMixer(sound, invalidate) {
     if (active) update();
   }).observe($("#sound"), { attributes: true, attributeFilter: ["data-muted"] });
   resetFile();
+  chooseEffect({ target: effect });
   panel.hidden = false;
   return {
     draw,
@@ -197,6 +295,7 @@ export function createMixer(sound, invalidate) {
       if (!visible) {
         clearTimeout(timer);
         clearTimeout(warning);
+        swipe = null;
         solo = -1;
         resetFile();
       } else {

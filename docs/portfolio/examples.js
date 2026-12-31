@@ -139,8 +139,8 @@ export const bandNames = ["Bass", "Body", "Mids", "Lead", "Air", "Shine"];
 // The physical strip's Flow effect in a browser-sized form. The full arc
 // matches the Pi's band order. Three shorter arcs suit the garage at night.
 // Work on an unwrapped hue scale so passing red never reverses the gradient.
-const paths = {
-  spectrum: [0, 42, 122, 180, 226, 305],
+export const paths = {
+  spectrum: [0, 36, 115.2, 180, 237.6, 313.2],
   warm: [4, 15, 29, 43, 24, -8],
   aurora: [152, 174, 188, 203, 224, 258],
   sunset: [18, 0, -20, -39, -61, -91],
@@ -150,7 +150,7 @@ export function tint(hue, brightness = 1) {
   let color = 0;
   for (const offset of [5, 3, 1]) {
     const angle = (offset + h) % 6;
-    const scale = 1 - 0.93 * Math.max(0, Math.min(1, angle, 4 - angle));
+    const scale = 1 - Math.max(0, Math.min(1, angle, 4 - angle));
     color = color * 256 + Math.round(scale * brightness * 255);
   }
   return "#" + color.toString(16).padStart(6, "0");
@@ -169,7 +169,7 @@ export function flow() {
     quiet = 0,
     key;
   return (seconds, palette, input, rms, solo = -1, brightness = 1) => {
-    const dt = Math.max(0, Math.min(1 / 20, seconds - (previous ?? seconds)));
+    const dt = Math.max(0, Math.min(1 / 30, seconds - (previous ?? seconds)));
     previous = seconds;
     const path = paths[palette];
     const levels = input ?? [0.52, 0.26, 0.15, 0.31, 0.19, 0.39];
@@ -222,7 +222,7 @@ export function flow() {
         color = path[0];
         for (let k = 0; k < stops.length; k++)
           color += 0.5 * (path[k + 1] - path[k]) * (1 + Math.tanh((u - stops[k]) / 0.15));
-        if (hue) color = approach(hue[group], color, 1 - Math.exp(-dt / 0.2), dt * 94 || 1);
+        if (hue) color = approach(hue[group], color, 1 - Math.exp(-dt / 0.2), dt * 93.75 || 1);
         value = pool[j] + (pool[j + 1] - pool[j]) * mix;
       } else if (input) {
         color = hue?.[group] ?? color;

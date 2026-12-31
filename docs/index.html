@@ -282,10 +282,10 @@
         <h2>Sound Lighting<span>.</span></h2>
         <div class="stack">Python · Raspberry Pi · Three.js</div>
         <p>
-          My laptop splits music into six bands. A Pi uses them to color 100 LED groups.
+          My laptop splits music into six bands. My Pi maps them to 100 LED groups.
         </p>
         <p class="flow-story">
-          I built this room to preview the strip. I compare each band to its own three-second average so a quiet cymbal can cut through a loud bass line.
+          I gave each band its own three-second average in Flow. That lets a quiet cymbal cut through a loud bass line.
         </p>
         <div id="console" hidden>
           <div class="rack">
@@ -319,10 +319,21 @@
               <label for="brightness">Brightness</label>
               <input id="brightness" type="range" min="0" max="100" value="100" />
               <output for="brightness" id="brightness-value">100%</output>
+              <label class="program">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h3l2-6 4 13 3-16 3 13 2-4h3"/></svg>
+                <span aria-hidden="true">Flow</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                <select id="effect" aria-label="Light motion">
+                  <option value="flow">Flow · shifting gradient</option>
+                  <option value="punch">Punch · fast accents</option>
+                  <option value="warble">Warble · ripples from the center</option>
+                  <option value="sections">Sections · ten seconds of color</option>
+                </select>
+              </label>
             </div>
           </div>
-          <div class="palettes" role="group" aria-label="Bench lighting">
-            <button data-light="spectrum" aria-pressed="true">Flow</button>
+          <div class="palettes" role="group" aria-label="Lighting palette">
+            <button data-light="spectrum" aria-pressed="true">Prism</button>
             <button data-light="warm" aria-pressed="false">Ember</button>
             <button data-light="aurora" aria-pressed="false">Aurora</button>
             <button data-light="sunset" aria-pressed="false">Sunset</button>

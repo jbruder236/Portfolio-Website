@@ -1406,6 +1406,7 @@ body.detail:not([data-page="arcade"]) canvas {
   max-width: 550px;
 }
 .rack {
+  container: rack / inline-size;
   border-radius: 15px;
   border: 1px solid var(--line);
   background: linear-gradient(155deg, #222432e8, #11121bec 75%);
@@ -1456,6 +1457,9 @@ body.detail:not([data-page="arcade"]) canvas {
   box-shadow: 0 0 8px #5ff1b788;
 }
 #meters {
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 5px;
@@ -1477,6 +1481,7 @@ body.detail:not([data-page="arcade"]) canvas {
   border-color: #fff6;
 }
 #meters i {
+  position: relative;
   display: block;
   width: 84%;
   height: clamp(32px, 6.25svh, 72px);
@@ -1489,6 +1494,19 @@ body.detail:not([data-page="arcade"]) canvas {
   width: 100%;
   height: 100%;
   background: var(--tint);
+}
+#meters b::after {
+  content: "";
+  display: block;
+  height: 100%;
+  background: linear-gradient(#ffffff4a, transparent 68%);
+}
+#meters i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-top: 3px solid #fff;
+  transform: translateY(var(--cap,100%));
 }
 #meters [aria-pressed="true"] {
   border-color: var(--tint);
@@ -1519,6 +1537,75 @@ body.detail:not([data-page="arcade"]) canvas {
   min-width: 4.2ch;
   text-align: right;
   font: 500 12px monospace;
+}
+.program {
+  display: flex;
+  position: relative;
+  align-items: center;
+  margin-left: 6px;
+  padding: 0 5px 0 12px;
+  gap: 6px;
+  width: 122px;
+  justify-content: space-between;
+  font: 600 13px/1 DM, sans-serif;
+  color: var(--ink);
+  align-self: stretch;
+  border-radius: 7px;
+}
+.program::before {
+  content: "";
+  position: absolute;
+  height: 50%;
+  left: 0;
+  border-left: 1px solid var(--line);
+}
+.program svg {
+  color: var(--accent);
+  width: 17px;
+  height: 17px;
+  stroke-width: 2;
+}
+.program svg:last-of-type {
+  color: inherit;
+  width: 14px;
+}
+.program select {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  font-size: 16px;
+}
+.program:hover, .program:focus-within {
+  background: #ffffff0a;
+  color: var(--accent);
+}
+.program:has(:focus-visible) {
+  outline: 2px solid var(--ink);
+}
+@container rack (max-width: 411px) {
+  .dimmer label[for="brightness"] {
+    position: absolute;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+  }
+}
+@container rack (max-width: 317px) {
+  .program {
+    gap: 3px;
+    margin-left: 0;
+    width: 103px;
+    padding: 0 0 0 7px;
+    font-size: 12px;
+  }
+  .dimmer {
+    gap: 4px;
+  }
 }
 #brightness {
   appearance: none;
@@ -1905,12 +1992,31 @@ body.ready.light-room #lights #return-mixer {
   font-size: 15px;
 }
 body.ready.light-room #return-mixer svg { width: 17px; }
-body.ready.light-room .room-tools span {
+body.ready.light-room .room-tools .program {
+  pointer-events: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 6px;
+}
+body.ready.light-room .room-tools > span {
+  text-align: center;
+  font-size: clamp(11px, 3.2vw, 13px);
   color: #eceaf0;
   transition: opacity 0.4s;
 }
-body.ready.light-room.explored .room-tools span {
+body.ready.light-room.explored .room-tools > span {
   opacity: 0;
+}
+@media (max-width: 374px), (max-width: 590px) and (orientation: landscape) {
+  body.ready.light-room .room-tools {
+    gap: 8px;
+  }
+  body.ready.light-room .room-tools .program {
+    font-size: 12px;
+    width: 105px;
+    gap: 4px;
+    padding: 0;
+  }
 }
 @media (min-width: 800px), (orientation: landscape) {
   body.ready.light-room[data-page="lights"].detail main #lights:not(#home) {
@@ -1925,7 +2031,7 @@ body.ready.light-room.explored .room-tools span {
     flex: 1;
     margin: 0;
   }
-  body.ready.light-room .room-tools span {
+  body.ready.light-room .room-tools > span {
     display: none;
   }
 }

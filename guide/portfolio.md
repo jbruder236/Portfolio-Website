@@ -81,7 +81,9 @@ the bits, reverses move-to-front and reconstructs the sorted rows.
 
 Tap the monitor or the board under it. Select one of six meters to listen through that
 band and light the whole strip in its color. Select the same meter to
-return to the mix. The dimmer changes the lights independently of volume.
+return to the mix. Slide across several meters to audition them, then lift
+your finger to restore your previous mix. White marks hold the peaks briefly.
+The dimmer changes the lights independently of volume.
 Read the tabletop preview from left to right, starting at the top. Each square
 represents one group on the real strip. The thin strip under the controls shows
 the same 100 colors in wiring order, beginning at the bench. I based the
@@ -93,17 +95,32 @@ At the bass end several columns can share a single FFT bin. **See controller**
 returns to the board. Choose **Full room** or open `#lights/room` to see
 the same colors run above the workbench, across the ceiling and down
 the far wall. Drag or use the arrow keys to follow the strip. **Mixer** or
-Escape returns to the controls. The track, solo settings, palette and
-brightness stay with you. The main garage keeps its own viewing angle.
+Escape returns to the controls. The track, solo settings, motion, palette
+and brightness stay with you. The main garage keeps its own viewing angle.
 
 The [hardware project](https://github.com/jbruder236/Sound-Lighting-Project/tree/feature/aurora-web-studio)
 splits the audio on the laptop and renders the colors on a Pi. Here a
 [Web Audio analyser](https://developer.mozilla.org/en-US/docs/Web/API/AnalyserNode/getFloatFrequencyData)
-takes a 2,048-sample window at the device sample rate. The browser demo
-uses band peaks and a simplified version of Flow with a three-second
-reference for each band, local brightness accents and limited hue speed.
-The display is upstream of the listening filters. The other meters still
-show what is happening in the mix when you solo one band.
+takes a 2,048-sample window at the device sample rate. The display is upstream
+of the listening filters. You still see all six bands when you solo one.
+
+Choose a motion in either view to return to the full mix. **Prism** follows
+the [Pi programs](https://github.com/jbruder236/Sound-Lighting-Project/tree/feature/aurora-web-studio/RpiLightStripCodes)
+with their original six hues. You can also try any motion in Ember, Aurora
+or Sunset. These run locally. The browser controls no hardware.
+
+| Motion | What to look for |
+| --- | --- |
+| Flow | Each color spreads or contracts as its band rises above or falls below its own three-second average. |
+| Punch | The six bands respond quickly to hits and overlap along the strip. |
+| Warble | Ripples travel out from the center. Higher frequencies speed them up. |
+| Sections | Each new color enters at the bench. One trip down the strip takes ten seconds. |
+
+The demo keeps a history for Sections while the other programs are playing
+in the same palette. Changing palettes or replacing the track resets it.
+The [renderer tests](../tests/portfolio.mjs) compare RGB values with reference
+frames from Python at irregular time steps. The browser measures its own
+audio, fades between motions and dims the strip during silence.
 
 With sound enabled, **Use a track** plays an audio file from this device. It
 streams through a local object URL. Nothing gets uploaded or stored.
@@ -148,7 +165,8 @@ prints, cabinet controls, working service bay and contact shadows.
   [bench.js](../docs/portfolio/bench.js) paints the CRT and notebook in the texture atlas.
 - [audio.js](../docs/portfolio/audio.js) mixes the room. [examples.js](../docs/portfolio/examples.js)
   maps levels to the preview and provides the notebook example.
-  [mixer.js](../docs/portfolio/mixer.js) updates the meters, strip and listening controls.
+  [mixer.js](../docs/portfolio/mixer.js) updates the meters and listening controls.
+  [effects.js](../docs/portfolio/effects.js) paints the 100 groups.
 - [arcade/](../docs/portfolio/arcade/) contains the cabinet, 360° camera, seven
   vehicles and the racing game. The [arcade guide](arcade.md) covers
   the controls, artwork, lighting bake and standalone model export.

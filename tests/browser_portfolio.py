@@ -98,6 +98,23 @@ def check_mixer(browser, url):
     expect(page.locator("#eject-track")).to_be_visible()
     page.wait_for_function("readLevel(750) > -38 && readLevel(4500) > -38")
     mids, air = [page.locator("#meters button").nth(i) for i in (2, 4)]
+    # A quick slide auditions bands, then restores the previous mix.
+    def point(button):
+        bounds = button.bounding_box()
+        return (bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] / 2)
+
+    page.mouse.move(*point(mids))
+    page.mouse.down()
+    page.mouse.move(*point(air), steps=8)
+    expect(air).to_have_attribute("aria-pressed", "true")
+    page.wait_for_function("readLevel(4500) - readLevel(750) > 14")
+    page.mouse.up()
+    expect(air).to_have_attribute("aria-pressed", "false")
+    page.wait_for_function("Math.abs(readLevel(750) - readLevel(4500)) < 3")
+    motion = page.locator("#effect")
+    from_room = page.locator("#room-effect")
+    motion.select_option("warble")
+    expect(from_room).to_have_value("warble")
     mids.tap()
     expect(mids).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#mix-note")).to_contain_text("400–1000 Hz")
@@ -134,6 +151,7 @@ def check_mixer(browser, url):
     page.locator("#room-view").tap()
     expect(page.locator("#return-mixer")).to_be_visible()
     expect(page.locator("#lights h2")).not_to_be_visible()
+    expect(from_room).to_have_value("warble")
     expect(palette).to_have_attribute("aria-pressed","true")
     page.wait_for_timeout(850)
     page.screenshot(path=RESULTS / "portfolio-room.png")
@@ -159,6 +177,17 @@ def check_mixer(browser, url):
     page.wait_for_function("readLevel(4500) - readLevel(750) > 14")
     air.tap()
     page.wait_for_function("Math.abs(readLevel(750) - readLevel(4500)) < 3")
+    # Selecting a motion leaves solo, even in full room. Changing only the
+    # palette or camera must never do this. Keep the same playback object.
+    mids.tap()
+    page.locator("#room-view").tap()
+    from_room.select_option("sections")
+    expect(mids).to_have_attribute("aria-pressed", "false")
+    page.locator("#return-mixer").tap()
+    expect(motion).to_have_value("sections")
+    page.wait_for_function("Math.abs(readLevel(750) - readLevel(4500)) < 3")
+    assert page.evaluate("released") == 0
+    motion.select_option("punch")
     level = page.locator("#brightness")
     level.press("Home")
     expect(page.locator("#brightness-value")).to_have_text("0%")
