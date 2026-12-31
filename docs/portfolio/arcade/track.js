@@ -1,5 +1,6 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { seed, drawing, turn, group, mesh, box, rod, hose, plane, batch, half } from "./parts.js";
+import { visibleRuns } from "../../web/visible.js";
 import { HALF_ROAD, RAIL } from "./circuit.js";
 import { landscape, noise } from "./scenery.js";
 
@@ -114,7 +115,7 @@ function terrainTexture(tone) {
 
 // Sweep one or more arbitrary sections along the centreline. Duplicating
 // stations at material breaks keeps the rumble strips crisp at speed.
-function sweep({ length, road }, parent, material, profiles, options = {}) {
+export function sweep({ length, road }, parent, material, profiles, options = {}) {
   const { start = 0, end = length, spacing = 2, pattern, repeat = 16 } = options;
   const vertices = [],
     indices = [],
@@ -154,8 +155,9 @@ function sweep({ length, road }, parent, material, profiles, options = {}) {
   g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   g.setIndex(indices);
   g.computeVertexNormals();
-  // Interleave profiles by distance and repeat the first indices at the
-  // seam, so a moving draw range culls the whole out-of-sight road at once.
+  // Interleave all profiles by distance and group about 85 metres at a
+  // time. The camera may see far behind the car or across another sector.
+  // A fixed range relative to the driver would drop both of those stretches.
   if (start === 0 && end === length) {
     const stride = indices.length / n;
     let cursor = 0,
@@ -166,20 +168,11 @@ function sweep({ length, road }, parent, material, profiles, options = {}) {
         for (let j = 0; j < width; j++) g.index.array[i * stride + shift + j] = indices[cursor++];
       shift += width;
     }
-    const ordered = g.index.array;
-    const storage = new ordered.constructor(ordered.length + stride * Math.ceil((810 * n) / length));
-    storage.set(ordered);
-    storage.set(ordered.subarray(0, storage.length - ordered.length), ordered.length);
-    g.setIndex(new T.BufferAttribute(storage, 1));
-    g.userData.follow = (s, range) =>
-      g.setDrawRange(
-        Math.floor((((s - 37 + length) % length) / length) * n) * stride,
-        Math.ceil((range / length) * n) * stride,
-      );
+    g.userData.select = visibleRuns(g, (Math.ceil((85 * n) / length) * stride) / 3);
   }
   material.vertexColors = true;
   material.side = T.DoubleSide;
-  const o = mesh(parent, material, g);
+  const o = mesh(parent, g.userData.select ? [material] : material, g);
   o.receiveShadow = true;
   return o;
 }
@@ -715,7 +708,10 @@ export function buildTrack(software, circuit) {
     mesh(start, lens, new T.CircleGeometry(0.249, 18), (i - 2) * 0.847, 5.414, 0.426);
     return lens;
   });
-  const strips = scene.children.map((m) => m.geometry?.userData.follow).filter(Boolean);
+  const strips = scene.children.map((m) => m.geometry?.userData.select).filter(Boolean);
+  scene.onBeforeRender = (_, __, camera) => {
+    for (const select of strips) select(camera);
+  };
   return {
     scene,
     sky,
@@ -726,19 +722,17 @@ export function buildTrack(software, circuit) {
       scene.traverse((o) => {
         if (o.geometry) resources.add(o.geometry);
         if (o.isInstancedMesh) resources.add(o);
-        if (o.material) {
-          resources.add(o.material);
-          if (o.material.map) resources.add(o.material.map);
-          if (o.material.uniforms?.grain) resources.add(o.material.uniforms.grain.value);
+        for (const m of [o.material].flat()) {
+          if (!m) continue;
+          resources.add(m);
+          if (m.map) resources.add(m.map);
+          if (m.uniforms?.grain) resources.add(m.uniforms.grain.value);
         }
       });
       scene.environment.dispose();
       light.dispose();
       resources.forEach((r) => r.dispose());
       scene.clear();
-    },
-    follow(s) {
-      for (const select of strips) select(s, software ? 353 : 755);
     },
   };
 }

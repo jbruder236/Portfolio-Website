@@ -119,6 +119,7 @@ FILES = (
     "web/bikes.js",
     "web/details.js",
     "web/lighting.js",
+    "web/visible.js",
     "web/model.js",
     "web/storage.js",
     "web/street.js",

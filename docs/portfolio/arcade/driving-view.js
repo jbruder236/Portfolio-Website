@@ -386,7 +386,8 @@ export function drivingView(canvas, cabinet) {
       const model = vehicles[i + 1];
       let gap = r.s - p.s;
       gap -= Math.round(gap / session.circuit.length) * session.circuit.length;
-      model.holder.visible = gap > (view === "nose" ? -150 : -28) && gap < (software ? 98 : 218);
+      // The same opponents are visible in both mirrors and after a spin.
+      model.holder.visible = Math.abs(gap) < (software ? 143 : 239);
       if (model.holder.visible) place(model, r, road);
     });
     if (ghost) {
@@ -450,7 +451,6 @@ export function drivingView(canvas, cabinet) {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     course.sky.position.copy(camera.position);
-    course.follow(p.s);
     dust(p, session.time);
     if (inCabinet) {
       const width = software ? 416 : Math.min(1600, Math.max(640, canvas.width));
@@ -464,7 +464,7 @@ export function drivingView(canvas, cabinet) {
         cabin?.dispose();
         cabin = instruments(p.spec, environment, software);
       }
-      cabin.rear(renderer, course, at, yaw, pitch, session.time, camera.aspect, p.s);
+      cabin.rear(renderer, course, at, yaw, pitch, session.time, camera.aspect);
       render(course.scene, () => cabin.draw(renderer, p, size, reduce));
     } else render(course.scene);
   }

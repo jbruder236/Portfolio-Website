@@ -1,7 +1,7 @@
 // Optional pure JS tests. No network, audio device or browser is involved.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { visibleRuns } from "../docs/web/lighting.js";
+import { visibleRuns } from "../docs/web/visible.js";
 import { buildWorkshop, route, heaterCenter } from "../docs/web/workshop.js";
 import { fitOut } from "../docs/portfolio/drafting.js";
 import { lot, park, threshold } from "../docs/web/street.js";

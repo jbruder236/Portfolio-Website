@@ -508,7 +508,7 @@ export function instruments(spec, environment, software) {
   let last = -1;
   return {
     spec,
-    rear(renderer, course, at, yaw, pitch, time, aspect, s) {
+    rear(renderer, course, at, yaw, pitch, time, aspect) {
       mirrors.visible = !bike || aspect > 1.14;
       if (!mirrors.visible || (time >= last && time - last < (software ? 0.18 : 0.066))) return;
       last = time;
@@ -518,11 +518,9 @@ export function instruments(spec, environment, software) {
         at.z - Math.cos(yaw) * 0.7,
       );
       rearCamera.rotation.set(-Math.atan(pitch) - 0.036, yaw, 0, "YXZ");
-      course.follow(s - 265);
       renderer.setRenderTarget(target);
       renderer.render(course.scene, rearCamera);
       renderer.setRenderTarget(null);
-      course.follow(s);
     },
     draw(renderer, p, size, reduce) {
       const aspect = size.w / size.h;

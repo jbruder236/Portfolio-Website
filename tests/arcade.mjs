@@ -1,4 +1,11 @@
 import test from "node:test";
+import {
+  Vector3,
+  Scene,
+  PerspectiveCamera,
+  MeshLambertMaterial,
+} from "../docs/web/vendor/three.module.min.js";
+import { sweep } from "../docs/portfolio/arcade/track.js";
 import { sampleController } from "../docs/portfolio/arcade/controller.js";
 import assert from "node:assert/strict";
 import { lapInput } from "./driver-inputs.mjs";
@@ -316,6 +323,50 @@ test("analog wheel has a neutral zone and the pedals can swap", () => {
   }
   assert.ok(half.speed > 0 && half.speed < full.speed);
   assert.ok(half.steer > 0 && half.steer < full.steer);
+});
+
+test("road runs continue through a spin, a rear-view pass and the timing line", () => {
+  const lens = new PerspectiveCamera(62, 1.67, 0.08, 2100);
+  const project = ({ x, y, z }) => new Vector3(x, y, z);
+  for (const circuit of circuits) {
+    const s = new Scene();
+    const mesh = sweep(
+      circuit,
+      s,
+      new MeshLambertMaterial(),
+      [
+        [
+          [-6.65, 0],
+          [6.65, 0],
+        ],
+      ],
+      { spacing: 1.54 },
+    );
+    const geo = mesh.geometry;
+    const rows = geo.index.count / 6;
+    assert.ok(Array.isArray(mesh.material));
+    for (const at of [1, 37, circuit.length * 0.48, circuit.length - 9]) {
+      const v = circuit.road(at);
+      lens.position.set(v.x, v.y + 1.71, v.z);
+      for (const dir of [-1, 1, -1]) {
+        lens.lookAt(v.x + dir * v.dx, v.y + dir * v.slope + 1.61, v.z + dir * v.dz);
+        lens.updateMatrixWorld();
+        geo.userData.select(lens);
+        for (let gap = 3; gap < 500; gap += 3) {
+          const look = circuit.wrap(at + gap * dir);
+          const p = project(circuit.road(look)).project(lens);
+          if (Math.abs(p.x) >= 1 || Math.abs(p.y) >= 1 || Math.abs(p.z) >= 1) continue;
+          const index = Math.floor((look * rows) / circuit.length) * 6;
+          assert.ok(
+            geo.groups.some(({ start, count }) => index >= start && index < start + count),
+            `${circuit.id} missing road ${dir * gap} m from ${at}`,
+          );
+        }
+      }
+    }
+    geo.dispose();
+    mesh.material[0].dispose();
+  }
 });
 
 test("the three routes have unique lengths and the ridge has a steep left-right descent", () => {
