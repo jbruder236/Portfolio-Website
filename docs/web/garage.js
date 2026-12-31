@@ -436,11 +436,14 @@ export function createGarage(canvas, context, repaint, options = {}) {
   });
   const strip = { value: null };
   updateStrip(strip, []);
-  const room = bakedRoom(renderer, model(), atlas(), software ? model(true) : null);
   const levels = { value: new Float32Array(6) };
-  const backdrop = relight(cache, strip, levels, room.depth, stereo);
+  const backdrop = relight(cache, strip, levels, null, stereo);
   scene.add(backdrop);
   const leds = lightStrip(scene, strip);
+  // Send shader work to the driver before constructing the workshop.
+  renderer.compile(scene, camera);
+  const room = bakedRoom(renderer, model, atlas, software, options.upright, camera);
+  backdrop.material.uniforms.depthMap.value = room.depth;
   // Portfolio exhibits use the same camera, depth and WebGL context. Studio
   // supplies no exhibit and keeps its existing room and frame budget.
   let revision = 0;
@@ -558,7 +561,7 @@ export function createGarage(canvas, context, repaint, options = {}) {
         camera.projectionMatrix.elements[8] += (2 * x) / width;
         camera.projectionMatrix.elements[9] += (2 * y) / height;
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-        room.bake(camera, cache, moving, pass);
+        room.bake(camera, cache, moving, pass, inspect);
         if (++pass < count) repaint();
       }
       signature = key;

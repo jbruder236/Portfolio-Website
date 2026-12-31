@@ -402,27 +402,59 @@ function drawTree() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1536;
   const g = canvas.getContext("2d");
-  function limb(x, y, a, length, width, depth) {
+
+  // The twigs at the ends of the limbs have hundreds of leaves apiece.
+  // Draw a handful of variations once. Rotate and scale the clusters at
+  // the forks instead of issuing over two hundred thousand canvas calls.
+  const tips = document.createElement("canvas");
+  tips.width = 4 * 256;
+  tips.height = 3 * 256;
+  const sheet = tips.getContext("2d");
+  const leaves = ["#182537", "#152236", "#223044", "#213549"];
+  function limb(ctx, x, y, a, length, width, depth) {
+    if (depth === 4 && ctx === g) {
+      const index = Math.floor(rand() * 12);
+      const size = (256 * (length * 0.72 + 11)) / 43;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(a);
+      ctx.drawImage(
+        tips,
+        (index % 4) * 256,
+        Math.floor(index / 4) * 256,
+        256,
+        256,
+        -0.5 * size,
+        -0.86 * size,
+        size,
+        size,
+      );
+      ctx.restore();
+      return;
+    }
     const xx = x + Math.sin(a) * length,
       yy = y - Math.cos(a) * length;
-    g.strokeStyle = depth > 4 ? "#171e2e" : "#162438";
-    g.lineWidth = Math.max(0.87, width);
-    g.beginPath();
-    g.moveTo(x, y);
-    g.quadraticCurveTo((x + xx) * 0.5 + width * rand(), (y + yy) * 0.5, xx, yy);
-    g.stroke();
+    ctx.strokeStyle = depth > 4 ? "#171e2e" : "#162438";
+    ctx.lineWidth = Math.max(0.87, width);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo((x + xx) * 0.5 + width * rand(), (y + yy) * 0.5, xx, yy);
+    ctx.stroke();
     if (depth <= 4) {
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 6; i++) {
         const t = rand() * TAU,
-          s = rand() * 24;
-        g.fillStyle = ["#1a2838", "#182639", "#233244", "#213747"][i % 4];
-        g.fillRect(xx + s * Math.cos(t), yy + s * Math.sin(t), 1 + rand() * 5, 2 + rand() * 5);
+          s = rand() * 22;
+        ctx.fillStyle = leaves[i % 4];
+        ctx.beginPath();
+        ctx.ellipse(xx + s * Math.cos(t), yy + s * Math.sin(t), 1.8 + rand(), 2.8 + rand() * 2, t, 0, TAU);
+        ctx.fill();
       }
     }
     if (!depth) return;
     const n = depth < 6 ? 2 : 3;
     for (let i = 0; i < n; i++)
       limb(
+        ctx,
         xx,
         yy,
         a + (i - (n - 1) * 0.5) * (0.322 + rand() * 0.571) + 0.524 * (rand() - 0.5),
@@ -431,6 +463,9 @@ function drawTree() {
         depth - 1,
       );
   }
-  limb(748, 1561, -0.026, 372, 53, 11);
+  for (let i = 0; i < 12; i++) {
+    limb(sheet, ((i % 4) + 0.5) * 256, (Math.floor(i / 4) + 0.86) * 256, 0, 43, 1.8, 4);
+  }
+  limb(g, 748, 1561, -0.026, 372, 53, 11);
   return canvas;
 }

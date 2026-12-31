@@ -6,6 +6,7 @@ import { details } from "../web/details.js";
 import { paintWord, paintArcade } from "./bench.js";
 import { camper } from "./outside/threshold.js";
 import { fitOut, prints } from "./drafting.js";
+import { workshopCabinet } from "./arcade/upright.js";
 import { inspectCabinet } from "./arcade/inspect.js";
 import { signal } from "./examples.js";
 import { lookAround, eye, field } from "./look.js";
@@ -105,6 +106,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
     projection = new Vector3();
   const device = garageDevice(canvas, gl);
   let texture,
+    upright,
     room,
     step = 0;
   const inspector = inspectCabinet({
@@ -274,7 +276,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
     if (raycaster.ray.intersectsBox(controller)) return document.querySelector('[data-project="lights"]');
     if (raycaster.ray.intersectsBox(headphones)) return document.querySelector("#sound");
     if (raycaster.ray.intersectsBox(diecast)) return document.querySelector("#model-240");
-    if (raycaster.ray.intersectsBox(crt) || inspector.pick(e, lens))
+    if (raycaster.ray.intersectsBox(crt) || raycaster.intersectObject(upright.mesh).length)
       return document.querySelector('[data-project="arcade"]');
   }
   function hover(active) {
@@ -297,7 +299,9 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
     return texture;
   }
   function enterRoom() {
+    upright = workshopCabinet(() => invalidate());
     room = createGarage(canvas, gl, request, {
+      upright,
       device,
       bindCamera,
       exhibit: inspector.setup,
@@ -351,6 +355,16 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
       });
   }
   visit();
+  function showStage() {
+    if (body.classList.contains("ready")) return;
+    // Keep the poster underneath the first composited frame. Releasing
+    // it afterwards also avoids fetching a second cover on rotation.
+    if (!reduce.matches) {
+      body.classList.add("arriving");
+      setTimeout(() => body.classList.remove("arriving"), 540);
+    }
+    body.classList.add("ready");
+  }
   function draw(time) {
     raf = 0;
     if (lost || document.hidden || paused) return;
@@ -363,7 +377,8 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
           // hidden. Reveal first, then confirm once the layer is composited.
           const reveal = !body.matches(".ready.outdoors:not(.yard-error)");
           body.classList.remove("static", "yard-error");
-          body.classList.add("ready", "outdoors");
+          showStage();
+          body.classList.add("outdoors");
           const changed = fresh;
           fresh = false;
           const settled = site.world.draw(time);
@@ -385,7 +400,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
         : signal(seconds, "warm", bands);
       room.draw(colors, levels, 255, ink, solo, columns, fullRoom);
       body.classList.remove("static");
-      body.classList.add("ready");
+      showStage();
       clearTimeout(timer);
       if (!still) timer = setTimeout(request, bands || panel ? 36 : 86);
     } catch (error) {

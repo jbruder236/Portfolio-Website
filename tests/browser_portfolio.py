@@ -208,6 +208,12 @@ def exercise(browser, url):
     assert not any(r.endswith("mp3") for r in requests)
     page.wait_for_timeout(950)
     page.screenshot(path=RESULTS / "portfolio-desktop.png")
+    assert any(r.endswith("/bench.webp") for r in requests)
+    assert any(r.endswith("/plates.webp") for r in requests)
+    assert not any(
+        r.endswith(("/bench-tall.webp", "/side.webp", "/card.webp", "/header.webp", "/visibility.webp"))
+        for r in requests
+    ), "The garage should not load the full-size cabinet artwork"
 
     # Tap the screen mesh outside its HTML marker.
     box = light.bounding_box()

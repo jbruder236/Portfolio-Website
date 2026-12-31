@@ -95,6 +95,20 @@ motion cues. Only the instrumental or your chosen local file reaches the analyse
 with MP3 playback but no Web Audio API get the evening ambience in the garage
 and a single wind or waterfall track outdoors on the road.
 
+## Opening view
+
+The phone and landscape covers are renders from the two starting cameras.
+The stylesheet includes a small, soft view of each so the name and room
+stay in place on a slow connection. The selected image stays behind the
+canvas until the first frame fades in. Links into the driveway and trails
+skip those covers and load the one for the destination.
+
+The room starts compiling its lighting shaders while JavaScript builds the
+workshop. The screen, reflections and strip all use the same camera depth
+when the view moves. Both sides of the garage door share a single cabinet
+design with a compact print sheet. Opening the arcade loads the full-size
+prints, cabinet controls, working service bay and contact shadows.
+
 ## Edit and test
 
 - [index.html](../docs/index.html) contains the bio, project summaries, contact address and links.

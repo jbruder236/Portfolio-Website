@@ -21,6 +21,19 @@
       content="Explore James Bruder’s garage in Three.js. Embedded software, music-responsive lighting, an arcade cabinet conversion and lossless compression."
     />
     <link rel="icon" href="./portfolio/mark.svg" />
+    <script>
+      // Match the starting camera. Deep links outside the garage already
+      // have their own covers, so don't compete with those downloads.
+      if (!/^#(?:road|driveway|interests)(?:\/|$)/.test(location.hash)) {
+        document.documentElement.classList.add("workshop", "defocus");
+        const cover = new Image();
+        cover.onload = cover.onerror = () => document.documentElement.classList.remove("defocus");
+        cover.fetchPriority = "high";
+        cover.src = matchMedia("(max-aspect-ratio: 1/1)").matches
+          ? "./portfolio/bench-tall.webp"
+          : "./portfolio/bench.webp";
+      }
+    </script>
     <link rel="manifest" href="./portfolio/garage.json" />
     <link rel="apple-touch-icon" href="./portfolio/app-180.png" />
     <meta name="apple-mobile-web-app-title" content="Garage" />
@@ -38,6 +51,11 @@
     <link rel="stylesheet" href="./portfolio/site.css" />
     <link rel="stylesheet" href="./portfolio/outside/outside.css" />
     <link rel="stylesheet" href="./portfolio/road/road.css" />
+    <link rel="modulepreload" href="./web/vendor/three.core.min.js" fetchpriority="low" />
+    <link rel="modulepreload" href="./web/vendor/three.module.min.js" fetchpriority="low" />
+    <link rel="modulepreload" href="./portfolio/scene.js" fetchpriority="low" />
+    <link rel="modulepreload" href="./web/garage.js" fetchpriority="low" />
+    <link rel="modulepreload" href="./portfolio/arcade/cabinet.js" fetchpriority="low" />
     <noscript>
       <style>
         html body {

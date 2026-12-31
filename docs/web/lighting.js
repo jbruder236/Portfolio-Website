@@ -29,7 +29,7 @@ const surfaces = `
   varying vec4 ink;
   varying vec3 axis;
   varying vec2 tile;
-  uniform sampler2D atlas, tree;
+  uniform sampler2D atlas, tree, plates;
   void main(){
     vec3 n=normalize(axis+1e-7);
     n/=dot(abs(n),vec3(1.));
@@ -40,6 +40,8 @@ const surfaces = `
       vec4 leaf=texture2D(tree,vec2(tile.x,1.-tile.y));
       if(leaf.a<.36) discard;
       color=leaf.rgb;
+    } else if(kind==MAT_LIGHTBOX || kind==MAT_DECAL) {
+      color*=texture2D(plates,tile).rgb;
     } else if((kind>=MAT_STICKERS && kind<MAT_SKY) || (kind>=MAT_PASS && kind<=MAT_ENVELOPE)){
       float id=float(kind>=MAT_PASS ? kind-MAT_PASS+12 : kind-MAT_STICKERS);
       vec2 st=vec2(mod(id,4.),floor(id/4.));
@@ -69,6 +71,7 @@ const emitters = `
       if(kind==MAT_HEATER) sum+=vec3(1.,.128,.029);
       if(kind==MAT_LIGHT || kind==MAT_PORCH) sum+=texel.rgb*(kind==MAT_LIGHT?.742:.237);
       if(kind==MAT_MONITOR || kind==MAT_SCREEN) sum+=texel.rgb*.291;
+      if(kind==MAT_LIGHTBOX) sum+=texel.rgb*(texel.b<.29?.23:.098);
     }
     gl_FragColor=vec4(sum*.25,1.);
   }`;
@@ -423,6 +426,17 @@ const fragment = `
       soft+=vec3(.17,.266,.31)*.081/(.084+dot(screen,screen));
       soft+=vec3(.093,.178,.283)*(.11+max(0.,dot(n,normalize(windowLight))))/(.3+dot(windowLight,windowLight));
       if(furnished){
+        // Light from the marquee grazes the display bezel. The LCD
+        // throws cooler light onto the wheel rim and the player's side.
+        if(z< -1.09 && x>-.08){
+          vec3 sign=vec3(.827,1.632,-1.928)-p;
+          vec3 lcd=vec3(.843,1.219,-2.027)-p;
+          vec3 spill=vec3(1.,.724,.407)*(.072+.12*max(.0,dot(n,normalize(sign))))/(.112+dot(sign,sign));
+          spill+=vec3(.585,.712,1.)*(.048+.072*max(.0,dot(n,normalize(lcd))))/(.096+dot(lcd,lcd));
+          vec3 rim=vec3(.594,1.551,-1.395)-p;
+          spill+=vec3(.764,.695,.622)*(.121+.34*max(.0,dot(n,normalize(rim))))/(.25+dot(rim,rim));
+          soft+=spill*smoothstep(-.08,.59,x)*(1.-smoothstep(-1.73,-1.09,z));
+        }
         vec3 lamp=vec3(1.714,1.486,3.27)-p;
         float cone=smoothstep(-.28,.34,dot(normalize(lamp),vec3(-.23,.89,.38)));
         soft+=vec3(1.,.63,.305)*(.13+.49*cone)*(.47+.68*max(0.,dot(n,normalize(lamp))))/(.085+dot(lamp,lamp));
@@ -510,6 +524,7 @@ const fragment = `
         score*=1.-.29*dirt;
         // Contact across the tires, the swivel chair and the tools under the bench.
         float shade=(.57+.43*vis)*(.81+.19*warm);
+        if(furnished) shade*=contact(v, vec3(1.015,-2.43,-.37), vec2(.358,.416));
         shade*=1.-.88*blob(vec2(x+1.035+wallOffset+(z-.823)*.31,z-.823),vec2(.439,1.02));
         shade*=1.-.86*blob(vec2(x+.165+(z+1.82)*.317,z+1.82),vec2(.389,.979));
         shade*=1.-.81*blob(v-vec2(.961+wallOffset,1.221),vec2(.448,.528));
@@ -573,6 +588,15 @@ const fragment = `
       direct=base;
       desk=sill=beam=vec3(.0);
     }
+    if(kind==MAT_DECAL){
+      // A continuous wash from the aisle across the printed vinyl.
+      direct+=vec3(.164,.162,.143)*base;
+    }
+    if(kind==MAT_LIGHTBOX) {
+      float glow=1.-smoothstep(.0,.53,length((tile-vec2(.5,.078))*vec2(1.,2.8)));
+      direct=tile.y<.155 ? base*vec3(1.12,1.025,.863)+vec3(.141,.073,.014)*glow : base*.938;
+      desk=sill=beam=vec3(.0);
+    }
     // Reserve UV for the two physical screens in the room.
     float flag=1.;
     if(kind==MAT_MONITOR || kind==MAT_SCREEN){
@@ -592,7 +616,7 @@ const fragment = `
     windowLamp=vec4(sill*.46,end);
   }`;
 
-export function bakedRoom(renderer, geometry, atlas, draft) {
+export function bakedRoom(renderer, model, atlas, software, upright, camera) {
   const rng = randomSequence(819);
   const pattern = new T.DataTexture(
     Uint8Array.from({ length: 512 * 512 }, () => Math.round(255 * rng())),
@@ -610,13 +634,19 @@ export function bakedRoom(renderer, geometry, atlas, draft) {
     heaterSource: { value: heat },
     runs: { value: route.map(([u, x, y, z]) => new T.Vector4(x, y, z, u)) },
     pattern: { value: pattern },
-    atlas: { value: atlas },
-    tree: { value: trees() },
+    atlas: { value: null },
+    plates: { value: upright?.art ?? null },
+    tree: { value: null },
   };
   const room = new T.Scene();
   const depth = new T.MeshDepthMaterial({ side: T.DoubleSide });
-  const mesh = new T.Mesh(geometry, depth);
+  const mesh = new T.Mesh(undefined, depth);
   room.add(mesh);
+  const prop = upright?.mesh;
+  if (prop) {
+    prop.material = depth;
+    room.add(prop);
+  }
   const shadows = [];
   function shadow(name, eye, target, angle) {
     const source = angle
@@ -630,7 +660,7 @@ export function bakedRoom(renderer, geometry, atlas, draft) {
       renderer.render(room, source);
       renderer.setRenderTarget(null);
     };
-    render();
+    source.updateMatrixWorld();
     shadows.push({ bake, render });
     uniforms[name + "Matrix"] = {
       value: new T.Matrix4().multiplyMatrices(source.projectionMatrix, source.matrixWorldInverse),
@@ -640,9 +670,7 @@ export function bakedRoom(renderer, geometry, atlas, draft) {
   shadow("yard", [-1.91, 3.66, -9.23], [0, 0.08, 0.381]);
   shadow("bench", [heat.x, heat.y - 0.048, heat.z], [0.618 + wallOffset, 0.019, 0.179], 141);
   shadow("beam", [0.057, 2.22, 0.189], [0.035, 0.001, 0.216], 148);
-  const visible = visibleRuns(geometry);
-  const preview = draft && visibleRuns(draft);
-  mesh.material = [
+  const surfaceMaterials = [
     new T.ShaderMaterial({
       defines: materials,
       vertexShader: vertex,
@@ -687,7 +715,7 @@ export function bakedRoom(renderer, geometry, atlas, draft) {
     inverseClip: { value: new T.Matrix4() },
     lens: { value: new T.Vector2() },
     moving: { value: false },
-    furnished: { value: atlas.image.height >= 2048 },
+    furnished: { value: false },
   };
   const quad = new T.Mesh(
     new T.PlaneGeometry(2, 2),
@@ -698,6 +726,7 @@ export function bakedRoom(renderer, geometry, atlas, draft) {
       uniforms: shading,
       // Average color and irradiance in the existing targets. Each alpha
       // encodes an address or material tag, never an average of two IDs.
+      blending: T.NoBlending,
       blendSrc: T.ConstantAlphaFactor,
       blendDst: T.OneMinusConstantAlphaFactor,
       blendSrcAlpha: T.OneFactor,
@@ -708,6 +737,35 @@ export function bakedRoom(renderer, geometry, atlas, draft) {
   );
   quad.frustumCulled = false;
   lighting.add(quad);
+
+  // Compile for the off-screen target's colour space. Avoid asking the
+  // driver for a link result until after the mesh and textures are ready.
+  renderer.setRenderTarget(screen);
+  renderer.compile(lighting, camera);
+  renderer.compile(glow, camera);
+  mesh.material = [depth, ...surfaceMaterials];
+  renderer.compile(room, camera);
+  renderer.setRenderTarget(null);
+  renderer.getContext().flush();
+  const geometry = model();
+  const draft = software ? model(true) : null;
+  uniforms.atlas.value = atlas();
+  shading.furnished.value = uniforms.atlas.value.image.height >= 2048;
+  uniforms.tree.value = trees();
+  const visible = visibleRuns(geometry);
+  const preview = draft && visibleRuns(draft);
+  function castShadows() {
+    mesh.geometry = geometry;
+    mesh.material = depth;
+    if (prop) {
+      prop.material = depth;
+      prop.visible = true;
+    }
+    for (const { render } of shadows) render();
+    if (prop) prop.material = surfaceMaterials[0];
+    mesh.material = surfaceMaterials;
+  }
+  castShadows();
   return {
     depth: screen.depthTexture,
     park() {
@@ -718,14 +776,9 @@ export function bakedRoom(renderer, geometry, atlas, draft) {
       this.park();
       for (const { bake } of shadows) bake.dispose();
     },
-    restore() {
-      const surfaces = mesh.material;
-      mesh.geometry = geometry;
-      mesh.material = depth;
-      for (const { render } of shadows) render();
-      mesh.material = surfaces;
-    },
-    bake(camera, cache, moving, pass) {
+    restore: castShadows,
+    bake(camera, cache, moving, pass, inspecting) {
+      if (prop) prop.visible = !inspecting;
       mesh.geometry = moving && draft ? draft : geometry;
       camera.updateMatrixWorld();
       if (moving && preview) preview(camera);

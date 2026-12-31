@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { visibleRuns } from "../docs/web/visible.js";
 import { buildWorkshop, route, heaterCenter } from "../docs/web/workshop.js";
+import { standingCabinet, placement } from "../docs/portfolio/arcade/upright.js";
 import { fitOut } from "../docs/portfolio/drafting.js";
 import { lot, park, threshold } from "../docs/web/street.js";
 import { createModel, paint } from "../docs/web/model.js";
@@ -92,6 +93,44 @@ test("the room visible from the driveway ends at the door and reuses both parked
   assert.equal(tires.size, 2);
   assert.ok(room.index.count < 3 * 80000);
   room.dispose();
+});
+
+test("the upright sits on the slab and its two lit panels are pickable from the aisle", () => {
+  const frame = standingCabinet();
+  const { position, normal, paint: ink, uv } = frame.attributes;
+  frame.computeBoundingBox();
+  close(frame.boundingBox.min.y, 0);
+  assert.ok(frame.boundingBox.max.y > 1.83 && frame.boundingBox.max.y < 1.87);
+  assert.ok(frame.index.count / 3 < 10000);
+  let lit = 0,
+    labels = 0;
+  for (let i = 0; i < position.count; i++) {
+    const id = ink.getW(i);
+    assert.ok(Object.values(paint).includes(id));
+    close(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)), 1);
+    if (id === paint.lightbox || id === paint.decal) {
+      if (id === paint.lightbox) lit++;
+      else labels++;
+      assert.ok(uv.getX(i) > 0 && uv.getX(i) < 1);
+      assert.ok(uv.getY(i) > 0 && uv.getY(i) < 1);
+    }
+  }
+  assert.equal(lit, 8);
+  assert.equal(labels, 20);
+  const mesh = new Mesh(frame, new MeshBasicMaterial({ side: DoubleSide }));
+  const eye = new Vector3(-0.05, 1.52, 1.78);
+  for (const [height, depth] of [
+    [1.241, 0.13],
+    [1.685, 0.34],
+  ]) {
+    const target = new Vector3(
+      placement.x + depth * Math.sin(placement.yaw),
+      height,
+      placement.z + depth * Math.cos(placement.yaw),
+    );
+    const [hit] = new Raycaster(eye, target.sub(eye).normalize()).intersectObject(mesh);
+    assert.equal(ink.getW(hit.face.a), paint.lightbox);
+  }
 });
 
 test("both window openings give an unobstructed view through studs and sheathing", () => {

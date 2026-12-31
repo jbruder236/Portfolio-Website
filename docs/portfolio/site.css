@@ -39,6 +39,7 @@ body {
   display: none !important;
 }
 @media (scripting: enabled) {
+  html:not(.workshop) body:not([data-page]) #home,
   body:not([data-page]) section:not(#home) {
     display: none;
   }
@@ -396,11 +397,13 @@ output,
   }
 }
 /* The garage is the page. Keep the touch surface unbroken underneath the type. */
+html.workshop body,
 body[data-page] {
   height: 100dvh;
   overflow: hidden;
   overscroll-behavior: none;
 }
+html.workshop body main,
 body[data-page] main {
   position: fixed;
   inset: 0;
@@ -430,13 +433,34 @@ body[data-page]:not([data-page="home"]) .shade {
     linear-gradient(90deg, #080913fc 2%, #090a11ec 26%, #080914aa 43%, transparent 63%),
     linear-gradient(180deg, #0708119e, transparent 20%, transparent 76%, #05051080);
 }
-body:not(.ready) .stage {
-  background: #0b0d15 url("./bench.webp") center / cover no-repeat;
+/* Show the same view from first paint. Let the browser finish loading
+   the large poster before replacing the small, soft version. */
+:root {
+  --cover: url("./bench.webp");
+}
+html.defocus {
+  --cover: url("data:image/webp;base64,UklGRpoCAABXRUJQVlA4WAoAAAAgAAAAIQAAEQAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDggrAAAADAFAJ0BKiIAEgA/NYa3VS8opSMqrAHgJolmAMDcDnCXJEySm2boYLRxiJ3x/GGX1dXAAPnsc9i2R3rYcAp781GMTb6VynngQhmP1hTRT7Ola9bjul3x6H7xTZdYuLpqEQ2lwbncLIXkkVqw5cWZykfCLrl8Asa+W+KXchXESOU6QjCeeBFUfY7N64QalW2IxrhPKi6hOWVL0cmr5MLr62/Sa2GL+gDFwYaQAAA=");
+}
+@media (max-aspect-ratio: 1/1) {
+  :root {
+    --cover: url("./bench-tall.webp");
+  }
+  html.defocus {
+    --cover: url("data:image/webp;base64,UklGRooCAABXRUJQVlA4WAoAAAAgAAAAEAAAJAAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDggnAAAABAFAJ0BKhEAJQA/NZK4Vq8qpSOquAwB4CaJaADDcAbLPUia8Up79xoPEG3inY8B0gAA/iV+xlhmPO3wBb+iyk7PdR89rtV50f2qsZZFFVSGQQcrRWh5dCik/6T4PbtsUMJw144WqLj4LrDUGXJhdEWSccb4Kjnblj+E6jP0NQ2Y21yt/7k9CvppE4M/MKkLley+s2fJ9Q3DsAAAAA==");
+  }
+}
+html.workshop body:not([data-page]) .stage,
+body[data-page]:is(:not(.ready), .arriving) .stage {
+  background: #0b0d15 var(--cover) center / cover no-repeat;
 }
 body:not(.ready) #garage {
   visibility: hidden;
 }
-body:not(.ready) :is(.live-only, .hint),
+body:not(.ready) .hint {
+  visibility: hidden;
+}
+body.static:not(.ready) .hint,
+body:not(.ready) .live-only,
 .flat {
   display: none;
 }
@@ -578,6 +602,7 @@ nav a {
 #home {
   pointer-events: none;
 }
+html.workshop body #home,
 body[data-page] #home {
   position: absolute;
   left: max(var(--edge), env(safe-area-inset-left));
@@ -786,8 +811,8 @@ body.detail:not([data-page="arcade"]) canvas {
   .hint svg {
     animation: nudge 2.4s ease-in-out 2;
   }
-  .ready #garage {
-    animation: appear 0.48s ease-out;
+  .ready.arriving #garage {
+    animation: appear 0.32s ease-out;
   }
   @keyframes appear {
     from {
@@ -885,6 +910,7 @@ body.detail:not([data-page="arcade"]) canvas {
     font-size: 9px;
     gap: 7px;
   }
+  html.workshop body #home,
   body[data-page] #home {
     bottom: calc(5svh + env(safe-area-inset-bottom));
   }

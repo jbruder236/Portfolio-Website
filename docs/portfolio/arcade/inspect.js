@@ -1,6 +1,7 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { applyOcclusion } from "./occlusion.js";
-import { makeCabinet, placement } from "./cabinet.js";
+import { makeCabinet } from "./cabinet.js";
+import { placement } from "./upright.js";
 
 const { clamp, lerp } = T.MathUtils;
 const $ = (q) => document.querySelector(q);
@@ -155,12 +156,12 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play, 
         cabinet?.restore();
       },
       update(inspecting) {
-        cabinet?.update(time, inspecting);
+        if (inspecting) cabinet?.update(time, true);
       },
     };
   }
   function select(name) {
-    const visible = ["arcade", "home", "projects", "about"].includes(name);
+    const visible = name === "arcade";
     if (!cabinet && visible) cabinet = makeCabinet(provider);
     release();
     if (name === "arcade" && !shading) {
@@ -279,7 +280,6 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play, 
     const hit = ray.intersectObject(cabinet.root).find((h) => h.object.userData.part);
     if (!hit) return;
     let id = hit.object.userData.part;
-    if (!active()) return "arcade";
     cabinet.root.worldToLocal(local.copy(hit.point));
     if (control) {
       const name = hit.object.parent.name;
@@ -442,7 +442,6 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play, 
     setup,
     select,
     update,
-    pick,
     show,
     get software() {
       return provider?.software;

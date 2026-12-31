@@ -103,9 +103,14 @@ body[data-page="driveway"] #garage + .shade {
     linear-gradient(180deg, #0608127d, transparent 18%, transparent 69%, #04051160),
     radial-gradient(ellipse 61% 90% at -3% 98%, #070918 14%, #070816e9 51%, transparent 86%);
 }
-body[data-page="driveway"]:not(.outdoors) .stage,
+body[data-page="driveway"]:is(:not(.outdoors), .arriving) .stage,
 body[data-page="driveway"].yard-error .stage {
   background: #0b0d15 url("./evening.webp") center / cover no-repeat;
+}
+@media (max-aspect-ratio: 1/1) {
+  body[data-page="driveway"]:is(:not(.outdoors), .arriving, .yard-error) .stage {
+    background-image: url("./evening-tall.webp");
+  }
 }
 body[data-page="driveway"]:not(.outdoors) #garage,
 body.yard-error[data-page="driveway"] #garage {

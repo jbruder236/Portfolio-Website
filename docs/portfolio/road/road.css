@@ -166,13 +166,13 @@ body[data-page="road"]:has(#road[data-view="pines"]) {
   --landscape: url("./pines.webp");
   --portrait: url("./pines-tall.webp");
 }
-body[data-page="road"]:is(:not(.outdoors), .yard-error) .stage {
+body[data-page="road"]:is(:not(.outdoors), .arriving, .yard-error) .stage {
   background:
     var(--landscape) 55% 50% / cover no-repeat,
     linear-gradient(#313a69, #ffb78e 43%, #363e55 54%, #101324);
 }
 @media (max-aspect-ratio: 83/100) {
-  body[data-page="road"]:is(:not(.outdoors), .yard-error) .stage {
+  body[data-page="road"]:is(:not(.outdoors), .arriving, .yard-error) .stage {
     background-image: var(--portrait);
     background-position: center;
   }

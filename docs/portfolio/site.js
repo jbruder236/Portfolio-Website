@@ -70,6 +70,7 @@ function navigate(recenter = false) {
   const previous = page;
   page = section.id;
   body.dataset.page = page;
+  document.documentElement.classList.remove("workshop");
   sound.visit(outsideKey() || tripKey() || page);
   mixer.select(page === "lights");
   sound.orient(tripKey() || page, 0);

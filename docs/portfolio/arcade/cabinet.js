@@ -27,7 +27,7 @@ import {
 import { graphics, vinyl, sign, dashboard, grille, gearGate, splash } from "./graphics.js";
 import { electronics } from "./electronics.js";
 
-export const placement = { x: 1.015, z: -2.43, yaw: -0.37 };
+import { placement } from "./upright.js";
 
 function finishes() {
   const grain = drawing(

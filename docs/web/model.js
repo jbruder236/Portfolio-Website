@@ -57,6 +57,8 @@ export const paint = {
   soc: 46,
   envelope: 47,
   pixels: 48,
+  decal: 49,
+  lightbox: 50,
 };
 
 export function randomSequence(seed) {

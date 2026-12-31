@@ -180,6 +180,12 @@ software, music or game assets are required.
 
 ## What runs in the browser
 
+- [Upright](../docs/portfolio/arcade/upright.js) puts a 7,136-triangle
+  version of the cabinet in the room and in the view through the garage
+  door. It shares its placement and local axes with the detailed version.
+  `plates.webp` packs seven renders of its graphics into a 512 × 1024 sheet.
+  The lightbox and display emit light. The other five prints take the
+  surrounding light, and the cabinet casts shadows across the floor.
 - [Cabinet](../docs/portfolio/arcade/cabinet.js) defines the model in millimetres.
   The photo-based dimensions are approximate. The side profile, control
   panel, pedals, open service bay, wiring and PC are built from mesh geometry.
