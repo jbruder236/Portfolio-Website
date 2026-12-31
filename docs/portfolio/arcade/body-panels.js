@@ -21,7 +21,12 @@ export function coachwork(parent, d, paint) {
       1 + flank * ((zcar ? 0.026 : truck ? 0.032 : 0.016) * arch - crown - (truck ? 0.065 : 0.042) * end);
     if (!d.open || p.z < 0) {
       p.z -= Math.sign(p.z) * end * rake * side ** 2.32;
-      if (zcar && p.z > 0) p.y -= end * (0.018 + side * 0.012);
+      if (zcar && p.z > 0) {
+        // Under the front bumper, pull the apron back to the recessed
+        // intake. Scale the whole overhang to keep the panels watertight.
+        p.z -= 0.184 * smoothstep(p.z, l - 0.528, l + 0.066) * (1 - smoothstep(p.y, 0.326, 0.411));
+        p.y -= end * (0.018 + side * 0.012);
+      }
     }
     return p;
   }
@@ -63,6 +68,49 @@ export function formedBox(parent, material, x, y, z, w, h, depth, r = 0, steps =
   return box(parent, material, x, y, z, w, h, depth, r, steps, spacing);
 }
 
+// Sweep the rubber and bright trim around the same corner radius. Work
+// in sections normal to the bumper, prior to the bend of the body panel.
+export function bumper(parent, d, end, width, depth, radius, reach) {
+  const left = [];
+  const { l } = d;
+  for (let i = 0; i < 6; i++) {
+    left.push([-width, lerp(-reach, depth - radius, i / 6), -1, 0]);
+  }
+  for (let i = 0; i <= 8; i++) {
+    const a = (i * half) / 8;
+    const nx = -Math.cos(a),
+      nz = Math.sin(a);
+    left.push([-width + radius * (1 + nx), depth - radius * (1 - nz), nx, nz]);
+  }
+  for (let i = 1; i <= 11; i++) left.push([(-width + radius) * (1 - i / 12), depth, 0, 1]);
+  const path = [...left, [0, depth, 0, 1], ...left.map(([x, z, nx, nz]) => [-x, z, -nx, nz]).reverse()];
+  if (end < 0) path.reverse();
+
+  return (material, section, cap = false) => {
+    const n = path.length - 1,
+      k = section.length - 1;
+    const edge = (u, v) => {
+      const [x, z, nx, nz] = path[Math.round(n * u)];
+      const [offset, y] = section[Math.round(k * v)];
+      return [x + nx * offset, y, end * (l + z + nz * offset)];
+    };
+    patch(parent, material, edge, n, k);
+    if (cap)
+      for (const u of [0, 1]) {
+        patch(
+          parent,
+          material,
+          (t, v) => {
+            const [x, y, z] = edge(u, v);
+            return [lerp(x, Math.sign(x) * (d.w - 0.018), t), y, z];
+          },
+          1,
+          k,
+        );
+      }
+  };
+}
+
 // Lay out the sections at the actual panel seams. A regular grid on the
 // sheet avoids long triangles whose diagonal used to catch the light when
 // the front wing was pulled round the nose.
@@ -80,7 +128,7 @@ export function profile(d, x, z) {
   const u = Math.abs(x) / d.w;
   if (d.zcar) {
     const crease = 0.013 * Math.exp(-(((Math.abs(x) - (0.333 - 0.129 * t)) / 0.039) ** 2));
-    return d.belt + 0.029 - 0.037 * u * u - 0.154 * t ** 1.44 + crease;
+    return d.belt + 0.029 - 0.037 * u * u - 0.208 * t ** 1.57 + crease;
   }
   if (d.truck) {
     const ridge = 0.692 - 0.063 * t;
@@ -310,18 +358,18 @@ function sideStrip(parent, m, d, s, start, end, h) {
 
 function doors(parent, m, d, s, base, well) {
   const { l, w, belt, axle, truck, zcar, tail, windscreen, r } = d;
-  const rub = truck ? 0.544 : zcar ? 0.47 : 0.554;
+  const rub = truck ? 0.544 : zcar ? 0.548 : 0.554;
   const notch = Math.sqrt((well + 0.022) ** 2 - (rub - r - 0.018) ** 2);
   const edges = [
-    [-l, -axle - notch],
+    [zcar ? -l + 0.224 : -l, -axle - notch],
     [-axle + notch, axle - notch],
-    [axle + notch, l],
+    [axle + notch, zcar ? l - 0.165 : l],
   ];
   if (zcar || truck) {
     for (const [from, to] of edges) sideStrip(parent, m, d, s, from, to, rub);
   } else {
     // The 240's bright belt moulding clears both arches in one run.
-    sideStrip(parent, m, d, s, -l + 0.088, l - 0.112, rub);
+    sideStrip(parent, m, d, s, -l + 0.088, l - 0.074, rub);
     for (const [from, to] of [
       [-l, -axle - well - 0.014],
       [-axle + well + 0.012, axle - well - 0.012],
@@ -342,8 +390,8 @@ function doors(parent, m, d, s, base, well) {
       formedBox(parent, m.black, s * (w + 0.008), base + 0.116, (from + to) / 2, 0.006, 0.009, to - from);
     }
   }
-  const back = truck ? -0.232 : zcar ? -0.624 : -0.186;
-  const front = truck ? 0.946 : zcar ? 0.757 : 0.897;
+  const back = truck ? -0.232 : zcar ? -0.591 : -0.186;
+  const front = truck ? 0.946 : zcar ? 0.426 : 0.897;
   const seam = (bottom, top, mid = bottom) => {
     const gap = base + 0.06;
     const y = belt - 0.105;
@@ -366,13 +414,18 @@ function doors(parent, m, d, s, base, well) {
       5,
     );
   };
-  seam(back, back);
-  seam(front, truck ? 1.006 : zcar ? 0.906 : front, zcar ? 0.788 : front);
+  if (zcar) {
+    seam(back, -0.733, -0.686);
+    seam(front, 0.399, 0.444);
+  } else {
+    seam(back, back);
+    seam(front, truck ? 1.006 : front);
+  }
   if (truck) seam(tail, tail);
   else if (!zcar) seam(-0.878, -1.146, -0.948);
-  const handles = truck ? [-0.086] : zcar ? [-0.448] : [-0.845, 0.002];
+  const handles = truck ? [-0.086] : zcar ? [-0.586] : [-0.845, 0.002];
   for (const z of handles) {
-    const y = belt - (zcar ? 0.122 : truck ? 0.122 : 0.085);
+    const y = belt - (zcar || truck ? 0.122 : 0.085);
     box(parent, m.black, s * (w + 0.003), y, z, 0.021, 0.064, 0.171, 0.01, 1);
     box(parent, m.trim, s * (w + 0.014), y - 0.006, z, 0.012, 0.041, 0.143, 0.006, 1);
     box(parent, truck ? m.black : m.rim, s * (w + 0.024), y + 0.009, z, 0.017, 0.022, 0.135, 0.008, 1);
@@ -395,8 +448,8 @@ function doors(parent, m, d, s, base, well) {
     // Recessed fuel door. The straight portion between the rounded
     // corners follows the same compound curve as the quarter panel.
     const x = s * (w + 0.001);
-    const z = truck ? -0.832 : zcar ? -1.496 : -1.884;
-    const y = truck ? 0.854 : zcar ? 0.691 : 0.614;
+    const z = truck ? -0.832 : zcar ? -1.49 : -1.884;
+    const y = truck ? 0.854 : zcar ? 0.739 : 0.614;
     const path = Array.from({ length: 24 }, (_, i) => {
       const a = (i * Math.PI) / 12;
       const round = (n) => Math.sign(n) * Math.abs(n) ** 0.37;
@@ -413,7 +466,7 @@ function doors(parent, m, d, s, base, well) {
 
 export function wings(parent, m, d) {
   const { w, r, axle, truck, zcar } = d;
-  const base = truck ? 0.318 : 0.199;
+  const base = truck ? 0.318 : zcar ? 0.22 : 0.199;
   const well = r + 0.048;
   for (const s of [-1, 1]) {
     wing(parent, m, d, s, base, well);

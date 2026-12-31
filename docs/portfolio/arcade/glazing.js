@@ -92,17 +92,17 @@ function roof(parent, m, d, width) {
 
 function mirror(parent, m, d, s, edge) {
   const { windscreen, w, zcar, truck, belt } = d;
-  const h = zcar ? 0.117 : truck ? 0.19 : 0.14;
-  const width = truck ? 0.204 : 0.191;
-  const z = windscreen - (truck ? 0.286 : 0.212);
-  const center = belt + (truck ? 0.16 : 0.105);
+  const h = zcar ? 0.115 : truck ? 0.19 : 0.14;
+  const width = truck ? 0.204 : zcar ? 0.218 : 0.191;
+  const z = windscreen - (truck ? 0.286 : zcar ? 0.309 : 0.212);
+  const center = belt + (truck ? 0.16 : zcar ? 0.067 : 0.105);
   const x = s * (w + (truck ? 0.143 : 0.093));
   const mount = group(parent, x, center, z);
   mount.rotation.y = -s * (truck ? 0.16 : 0.265);
   const paint = zcar ? m.body : m.black;
   // The mirror grows out of the triangular base at the foot of the A-post.
   const stem = edge(0.091);
-  rod(parent, paint, stem, [x - s * 0.059, center - 0.029, z], truck ? 0.033 : 0.026, 12, 0.04);
+  rod(parent, paint, stem, [x - s * 0.059, center - 0.029, z], truck || zcar ? 0.033 : 0.026, 12, 0.04);
   box(mount, paint, 0, 0, 0, width, h, 0.116, zcar ? 0.032 : 0.043);
   box(mount, m.rubber, 0, 0, -0.047, width - 0.009, h - 0.008, 0.036, 0.017);
   box(mount, m.chrome, 0, 0, -0.064, width - 0.028, h - 0.028, 0.008, 0.004, 1);
@@ -279,8 +279,8 @@ export function cabin(parent, m, d) {
     post((t) => rearEdge(t) + 0.012 * corner(t), 0.037, m.black, 0.027);
     post((t) => frontEdge(t) - 0.017 * corner(t), 0.035, m.black, 0.027);
     if (zcar) {
-      post((t) => lerp(-0.608, -0.691, t), 0.166, m.black, 0.027);
-      post((t) => lerp(-0.608, -0.691, t), 0.134, m.body, 0.036);
+      post((t) => lerp(-0.786, -0.832, t), 0.166, m.black, 0.027);
+      post((t) => lerp(-0.786, -0.832, t), 0.134, m.body, 0.036);
     } else if (!truck) {
       post((t) => lerp(-0.186, -0.239, t), 0.087, m.black, 0.026);
       post((t) => lerp(-0.186, -0.239, t), 0.009, m.trim, 0.029);

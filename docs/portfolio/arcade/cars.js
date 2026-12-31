@@ -1,8 +1,10 @@
 import { wheel } from "./wheels.js";
 import { cabin } from "./glazing.js";
-import { bonnet, coachwork, formedBox as box, patch, profile, wings } from "./body-panels.js";
-import { group, disc, oval, ring, rod, hose, batch, half, finish } from "./parts.js";
-import { badge, lens, paint, plate } from "./finishes.js";
+import { bonnet, coachwork, formedBox as box, profile, wings } from "./body-panels.js";
+import { group, oval, ring, rod, batch, half, finish, luminous } from "./parts.js";
+import { paint } from "./finishes.js";
+import { nissan, liftAngle } from "./coupe.js";
+import { volvo } from "./sedan.js";
 import { ranger } from "./ranger.js";
 
 function headrest(parent, m, cloth, slats, back = false) {
@@ -25,7 +27,7 @@ function passengers(parent, m, d) {
   const { w, belt, top, truck, zcar, windscreen, tail } = d;
   const saloon = !truck && !zcar;
   const seats = finish(zcar ? 0x30262b : truck ? 0x353d47 : 0x493c35, 0.78, 0.04);
-  const back = zcar ? -0.354 : truck ? -0.066 : -0.112;
+  const back = zcar ? -0.607 : truck ? -0.066 : -0.112;
   const deck = group(parent);
   box(deck, m.rubber, 0, belt - 0.07, (windscreen + tail) / 2, 1.52, 0.082, windscreen - tail, 0.024, 1);
   for (const s of [-1, 1]) {
@@ -53,7 +55,7 @@ function passengers(parent, m, d) {
     headrest(group(seat, 0, saloon ? 0.253 : 0.231, 0), m, seats, saloon);
     // Short visors fold under the headliner. Straps run inside each post.
     box(deck, m.rubber, 0.341 * s, top - 0.053, d.roofFront - 0.052, 0.435, 0.029, 0.144, 0.014, 1);
-    const strap = group(deck, s * (w - 0.168), belt + 0.163, truck ? -0.176 : zcar ? -0.566 : -0.194);
+    const strap = group(deck, s * (w - 0.168), belt + 0.163, truck ? -0.176 : zcar ? -0.754 : -0.194);
     strap.rotation.z = s * 0.12;
     strap.rotation.x = -0.17;
     box(strap, m.trim, 0, 0, 0, 0.03, 0.341, 0.045, 0.009, 1);
@@ -88,6 +90,7 @@ function passengers(parent, m, d) {
   box(deck, m.glass, 0, top - 0.104, d.roofFront - 0.077, 0.198, 0.049, 0.008, 0.004, 1);
   if (!truck) {
     box(deck, m.black, 0, belt + 0.018, tail + 0.189, 1.46, 0.056, 0.395, 0.014, 1);
+    if (zcar) return;
     box(deck, m.trim, 0, belt + 0.063, tail + 0.126, 0.263, 0.059, 0.125, 0.019, 1);
     box(deck, m.stop, 0, belt + 0.064, tail + 0.059, 0.19, 0.021, 0.021, 0.004, 1);
   }
@@ -96,7 +99,7 @@ function passengers(parent, m, d) {
 function occupant(root, d) {
   const pilot = group(root);
   const x = 0.355,
-    z = d.zcar ? -0.142 : d.truck ? 0.162 : 0.112,
+    z = d.zcar ? -0.411 : d.truck ? 0.162 : 0.112,
     y = d.belt + 0.087;
   const suit = finish(0x202534, 0.85, 0.02),
     white = finish(0xd8d8d1, 0.32, 0.1),
@@ -183,228 +186,29 @@ function lower(parent, m, d) {
   }
   box(parent, m.black, 0, base - 0.034, 0, w * 1.27, 0.083, l * 1.53, 0.025, 1);
   if (truck) return;
+  // Tuck a round silencer behind the twin tips. The 240 carries
+  // a transverse box with a single outlet kicked outboard.
+  const dark = luminous(0x110e0c);
+  if (zcar) {
+    rod(parent, m.rotor, [0.557, 0.195, -l + 0.006], [0.453, 0.202, -l + 0.453], 0.106, 24);
+    rod(parent, m.trim, [0.557, 0.195, -l - 0.001], [0.551, 0.195, -l + 0.014], 0.11, 24);
+    rod(parent, m.rotor, [0.557, 0.195, -l - 0.003], [0.557, 0.195, -l + 0.005], 0.096, 24);
+  } else {
+    box(parent, m.rotor, 0.249, 0.162, -l + 0.298, 0.655, 0.136, 0.253, 0.041, 1);
+    for (const x of [0.043, 0.455]) box(parent, m.trim, x, 0.16, -l + 0.298, 0.029, 0.143, 0.262, 0.039, 1);
+  }
   for (let i = 0; i < (zcar ? 2 : 1); i++) {
-    const x = -w * 0.666 + i * 0.076;
-    disc(parent, m.chrome, x, base - 0.013, -l + 0.09, 0.036, 0.39);
-    disc(parent, m.black, x, base - 0.013, -l - 0.107, 0.03, 0.006);
+    const x = w * 0.603 + i * 0.084;
+    const start = [x - 0.041, zcar ? 0.19 : 0.158, -l + 0.235];
+    const tip = [x + (zcar ? 0 : 0.087), zcar ? 0.178 : 0.152, -l - (zcar ? 0.156 : 0.157)];
+    const r = zcar ? 0.033 : 0.031;
+    rod(parent, m.rotor, start, [x, zcar ? 0.19 : 0.153, -l + 0.118], r, 15);
+    const edge = [x, zcar ? 0.19 : 0.153, -l + 0.133];
+    rod(parent, zcar ? m.chrome : m.rotor, edge, tip, r, 20);
+    const point = (amount) => tip.map((value, j) => value + (value - edge[j]) * amount);
+    rod(parent, m.rim, point(-0.038), tip, r + 0.002, 20);
+    rod(parent, dark, point(-0.01), point(0.003), r - 0.004, 20);
   }
-}
-
-const liftAngle = 0.372;
-
-// A continuous crown surrounds two real openings. The lower shelf still
-// exposes the top part of the lenses when the mechanisms have retracted.
-function nose(parent, m, d) {
-  const { w, l } = d;
-  const hinge = l - 0.516,
-    lip = l - 0.174;
-  const strip = (x0, x1, z0, z1, n, k, material = m.body, drop = 0) =>
-    patch(
-      parent,
-      material,
-      (u, v) => {
-        const x = x0 + (x1 - x0) * u,
-          z = z0 + (z1 - z0) * v;
-        return [x, profile(d, x, z) + drop, z];
-      },
-      n,
-      k,
-    );
-  strip(-w, w, d.windscreen, hinge, 48, 9);
-  strip(-0.341, 0.341, hinge, lip, 24, 6);
-  for (const s of [-1, 1]) {
-    strip(s * 0.735, s * w, hinge, lip, 6, 6);
-    strip(s * 0.341, s * 0.735, hinge, lip, 10, 6, m.black, -0.007);
-    hose(
-      parent,
-      m.black,
-      Array.from({ length: 12 }, (_, i) => {
-        const z = d.windscreen + ((hinge - d.windscreen) * i) / 11;
-        const x = s * (0.689 + (0.046 * i) / 11);
-        return [x, profile(d, x, z) + 0.001, z];
-      }),
-      0.003,
-      false,
-      16,
-      6,
-    );
-    // Fold the return at either side of each recess into the front valance.
-    for (const x of [0.341 * s, 0.735 * s]) {
-      patch(
-        parent,
-        m.body,
-        (u, v) => {
-          const z = lip + 0.248 * u;
-          return [x, 0.587 + (profile(d, x, lip) - 0.587) * (1 - u) * v, z];
-        },
-        6,
-        1,
-      );
-    }
-    box(parent, m.body, s * 0.538, 0.561, l - 0.084, 0.399, 0.055, 0.339, 0.011);
-    box(parent, m.black, s * 0.538, 0.611, l - 0.215, 0.391, 0.092, 0.052);
-  }
-  for (const [a, b] of [
-    [-w, -0.735],
-    [-0.341, 0.341],
-    [0.735, w],
-  ]) {
-    patch(
-      parent,
-      m.body,
-      (u, v) => {
-        const x = a + (b - a) * u;
-        return [x, profile(d, x, lip) * (1 - v) + 0.587 * v, lip + 0.248 * v];
-      },
-      a < 0 && b > 0 ? 22 : 5,
-      4,
-    );
-  }
-  hose(
-    parent,
-    m.trim,
-    Array.from({ length: 17 }, (_, i) => {
-      const x = -0.34 + i * 0.0425;
-      return [x, profile(d, x, lip) + 0.002, lip];
-    }),
-    0.003,
-    false,
-    22,
-    6,
-  );
-  const crest = group(parent, 0, 0.678, l - 0.068);
-  crest.rotation.x = -1.032;
-  disc(crest, m.chrome, 0, 0, 0, 0.043, 0.012, 24);
-  disc(crest, m.black, 0, 0, 0.007, 0.035, 0.009, 24);
-  for (const y of [-0.017, 0.017]) box(crest, m.chrome, 0, y, 0.014, 0.039, 0.004, 0.003);
-  box(crest, m.chrome, 0, 0, 0.014, 0.05, 0.005, 0.003).rotation.z = 0.74;
-}
-
-function popUps(parent, m, d) {
-  const { l } = d,
-    hinge = l - 0.516,
-    lip = l - 0.174;
-  for (const s of [-1, 1]) {
-    const point = (u, v, drop = 0) => {
-      const x = s * (0.349 + 0.378 * u),
-        z = hinge + 0.006 + (lip - hinge - 0.008) * v;
-      return [x, profile(d, x, z) + 0.004 - drop, z];
-    };
-    patch(parent, m.body, point, 12, 6);
-    patch(parent, m.body, (u, v) => point(u, 1, v * 0.014), 12, 1);
-    for (const edge of [0, 1]) {
-      patch(parent, m.trim, (u, v) => point(edge, u, v * (0.018 + 0.155 * u)), 8, 1);
-    }
-    const head = group(parent, s * 0.538, 0.608, lip - 0.044);
-    head.rotation.x = liftAngle;
-    box(head, m.black, 0, 0, -0.029, 0.37, 0.177, 0.082, 0.01, 1);
-    box(head, m.rim, s * 0.05, 0, 0.016, 0.236, 0.166, 0.026, 0.02, 2);
-    box(head, m.rubber, s * 0.05, 0, 0.027, 0.227, 0.156, 0.019, 0.014, 2);
-    lens(head, m.lamp, s * 0.05, 0, 0.037, 0.21, 0.143, 0.02, 0.009);
-    box(head, m.trim, -s * 0.119, 0.001, 0.016, 0.089, 0.157, 0.021, 0.009, 1);
-    lens(head, m.lamp, -s * 0.119, 0.001, 0.029, 0.066, 0.133, 0.019, 0.006);
-    for (const x of [-0.166, 0.166]) disc(head, m.black, x, 0.076, 0.018, 0.005, 0.008, 6);
-  }
-}
-
-function nissan(parent, m, d, lifts) {
-  const { l, w } = d;
-  nose(parent, m, d);
-  popUps(lifts || parent, m, d);
-  box(parent, m.body, 0, 0.445, l - 0.003, w * 2 + 0.01, 0.285, 0.258, 0.047);
-  box(parent, m.body, 0, 0.547, l + 0.067, w * 2 - 0.012, 0.091, 0.145, 0.034);
-  box(parent, m.trim, 0, 0.353, l + 0.113, w * 2 - 0.057, 0.012, 0.031, 0.005);
-  box(parent, m.body, 0, 0.265, l + 0.018, w * 2 - 0.049, 0.176, 0.192, 0.035);
-  box(parent, m.black, 0, 0.264, l + 0.106, 0.922, 0.112, 0.027, 0.013);
-  box(parent, m.trim, 0, 0.274, l + 0.121, 0.871, 0.013, 0.011);
-  box(parent, m.body, 0, 0.446, l + 0.135, 0.334, 0.109, 0.039, 0.013);
-  for (const s of [-1, 1]) {
-    disc(parent, m.black, s * 0.116, 0.472, l + 0.157, 0.007, 0.005, 8);
-    box(parent, m.black, s * 0.554, 0.441, l + 0.128, 0.247, 0.091, 0.022, 0.013);
-    lens(parent, m.indicator, s * 0.554, 0.441, l + 0.141, 0.221, 0.067, 0.016, 0.007);
-    for (const x of [-0.095, 0.095]) disc(parent, m.trim, s * 0.554 + x, 0.441, l + 0.151, 0.004, 0.003, 8);
-    box(parent, m.body, s * 0.819, 0.247, 0, 0.065, 0.082, 1.69, 0.019);
-    box(parent, m.black, s * (w - 0.001), 0.537, l - 0.217, 0.029, 0.05, 0.16, 0.006);
-    lens(parent, m.indicator, s * (w + 0.011), 0.537, l - 0.217, 0.012, 0.038, 0.142, 0.004);
-  }
-  // Across the 1986 hatch, a thin red strip joins the two full-width
-  // upper lenses above the recessed plate. The lower row has three cells.
-  box(parent, m.black, 0, 0.837, -l + 0.04, 1.565, 0.033, 0.138, 0.013);
-  box(parent, m.trim, 0, 0.865, -l + 0.014, 1.592, 0.054, 0.134, 0.018).rotation.x = 0.115;
-  box(parent, m.body, 0, 0.316, -l - 0.031, w * 2 + 0.027, 0.243, 0.218, 0.051);
-  box(parent, m.body, 0, 0.432, -l - 0.08, w * 2 + 0.009, 0.087, 0.153, 0.021);
-  box(parent, m.trim, 0, 0.459, -l - 0.092, w * 2 - 0.056, 0.011, 0.129);
-  box(parent, m.black, 0, 0.631, -l - 0.023, w * 2 - 0.06, 0.319, 0.097, 0.024);
-  box(parent, m.body, 0, 0.637, -l - 0.026, 1.648, 0.267, 0.101, 0.019);
-  box(parent, m.black, 0, 0.598, -l - 0.06, 0.752, 0.222, 0.044, 0.011);
-  lens(parent, m.stop, 0, 0.736, -l - 0.075, 0.785, 0.077, 0.023, 0.006);
-  for (const s of [-1, 1]) {
-    box(parent, m.black, s * 0.597, 0.632, -l - 0.066, 0.465, 0.306, 0.039, 0.014);
-    lens(parent, m.stop, s * 0.597, 0.71, -l - 0.087, 0.446, 0.137, 0.026, 0.011);
-    lens(parent, m.stop, s * 0.458, 0.555, -l - 0.087, 0.167, 0.123, 0.026, 0.009);
-    lens(parent, m.clear, s * 0.597, 0.555, -l - 0.087, 0.099, 0.123, 0.026, 0.009);
-    lens(parent, m.indicator, s * 0.738, 0.555, -l - 0.087, 0.16, 0.123, 0.026, 0.009);
-    lens(parent, m.stop, s * 0.812, 0.706, -l + 0.038, 0.038, 0.128, 0.142, 0.011);
-    lens(parent, m.stop, s * 0.871, 0.468, -l + 0.29, 0.018, 0.041, 0.163, 0.005);
-  }
-  badge(parent, 0, 0.733, -l - 0.09, 0.238, 0.048, "300ZX", "#181921", "#991e20", true);
-  plate(parent, m, 0.599, -l - 0.103, "31");
-  badge(parent, 0.694, 0.804, -l - 0.05, 0.157, 0.027, "NISSAN", "#eee", "#222326", true);
-}
-
-function volvo(parent, m, d) {
-  const { w, l } = d;
-  for (const s of [-1, 1]) {
-    box(parent, m.trim, 0, 0.367, s * (l + 0.013), w * 2 + 0.08, 0.202, 0.249, 0.042);
-    box(parent, m.chrome, 0, 0.464, s * (l + 0.068), w * 2 + 0.031, 0.024, 0.107, 0.011);
-  }
-  box(parent, m.trim, 0, 0.234, l + 0.028, 1.607, 0.089, 0.166, 0.023);
-  box(parent, m.rubber, 0, 0.237, l + 0.112, 0.726, 0.057, 0.013, 0.005);
-  for (let i = -6; i <= 6; i++) box(parent, m.trim, i * 0.052, 0.237, l + 0.118, 0.017, 0.058, 0.009);
-  for (const s of [-1, 1]) {
-    box(parent, m.black, s * 0.81, 0.675, l + 0.08, 0.104, 0.017, 0.012);
-    rod(parent, m.rubber, [s * 0.364, 0.517, l + 0.097], [s * 0.664, 0.536, l + 0.1], 0.009, 7);
-    box(parent, m.black, s * 0.595, 0.238, l + 0.101, 0.199, 0.076, 0.022, 0.012);
-    lens(parent, m.clear, s * 0.595, 0.238, l + 0.116, 0.168, 0.056, 0.012, 0.006);
-  }
-  box(parent, m.chrome, 0, 0.666, l + 0.028, 0.621, 0.367, 0.087, 0.029);
-  box(parent, m.black, 0, 0.664, l + 0.078, 0.573, 0.321, 0.018, 0.007);
-  for (let i = 0; i < 13; i++) box(parent, m.rim, (i - 6) * 0.042, 0.662, l + 0.087, 0.009, 0.308, 0.008);
-  rod(parent, m.chrome, [-0.267, 0.51, l + 0.101], [0.267, 0.825, l + 0.101], 0.013);
-  ring(parent, m.chrome, 0, 0.675, l + 0.119, 0.059, 0.009, 24);
-  badge(parent, 0, 0.675, l + 0.133, 0.134, 0.036, "VOLVO", "#fff", "#1f3258");
-  for (const s of [-1, 1]) {
-    box(parent, m.chrome, s * 0.541, 0.663, l + 0.025, 0.444, 0.345, 0.098, 0.026);
-    box(parent, m.rubber, s * 0.54, 0.67, l + 0.065, 0.409, 0.291, 0.041, 0.013);
-    lens(parent, m.lamp, s * 0.54, 0.67, l + 0.084, 0.398, 0.28, 0.033, 0.014);
-    box(parent, m.black, s * 0.812, 0.666, l, 0.111, 0.332, 0.154, 0.018);
-    lens(parent, m.clear, s * 0.812, 0.744, l + 0.009, 0.099, 0.144, 0.158, 0.012);
-    lens(parent, m.indicator, s * 0.812, 0.59, l + 0.009, 0.099, 0.145, 0.158, 0.012);
-    for (const y of [0.591, 0.744]) {
-      const side = lens(parent, m.indicator, s * 0.87, y, l, 0.139, 0.133, 0.012, 0.005);
-      side.rotation.y = s * half;
-    }
-    for (const y of [0.538, 0.797]) disc(parent, m.chrome, s * 0.815, y, l + 0.091, 0.006, 0.011, 8);
-    // US sedan, viewed from behind. Top row from the plate outwards:
-    // fog, reversing lamp, turn signal. The outer bottom unit brightens
-    // under braking, along with the high central lamp in the rear glass.
-    box(parent, m.black, s * 0.623, 0.67, -l - 0.015, 0.449, 0.259, 0.097, 0.018);
-    for (let i = 0; i < 3; i++) {
-      const x = s * (0.483 + i * 0.142);
-      lens(parent, [m.tail, m.clear, m.indicator][i], x, 0.729, -l - 0.071, 0.137, 0.107, 0.029, 0.007);
-      lens(parent, i === 2 ? m.stop : m.tail, x, 0.611, -l - 0.071, 0.137, 0.107, 0.029, 0.007);
-    }
-    box(parent, m.indicator, s * 0.845, 0.728, -l + 0.013, 0.02, 0.106, 0.151, 0.007);
-    box(parent, m.stop, s * 0.845, 0.611, -l + 0.013, 0.02, 0.106, 0.151, 0.007);
-    box(parent, m.trim, s * 0.848, 0.669, -l + 0.009, 0.016, 0.009, 0.16);
-    box(parent, m.black, s * 0.733, 0.238, l - 0.022, 0.121, 0.085, 0.061);
-  }
-  plate(parent, m, 0.357, l + 0.165, "240");
-  box(parent, m.body, 0, 0.619, -l - 0.031, 0.758, 0.274, 0.073, 0.019);
-  plate(parent, m, 0.627, -l - 0.092, "240");
-  badge(parent, 0.532, 0.858, -l - 0.032, 0.238, 0.041, "VOLVO", "#f4f6fa", "#2c2b32", true);
-  badge(parent, -0.565, 0.858, -l - 0.032, 0.144, 0.041, "240", "#f4f6fa", "#2c2b32", true);
-  box(parent, m.black, 0, 0.757, -l - 0.023, 0.271, 0.04, 0.038, 0.01);
 }
 
 export function car(spec, { open = false, parked = open } = {}) {
@@ -419,10 +223,10 @@ export function car(spec, { open = false, parked = open } = {}) {
     r: truck ? 0.348 : 0.311,
     axle: truck ? 1.41732 : zcar ? 1.205 : 1.338,
     top: truck ? 1.59 : zcar ? 1.261 : 1.423,
-    belt: truck ? 1.07 : zcar ? 0.826 : 0.91,
-    windscreen: truck ? 1.068 : zcar ? 1.056 : 0.932,
-    roofFront: truck ? 0.569 : zcar ? 0.272 : 0.428,
-    roofBack: truck ? -0.258 : zcar ? -0.732 : -1.166,
+    belt: truck ? 1.07 : zcar ? 0.875 : 0.91,
+    windscreen: truck ? 1.068 : zcar ? 0.668 : 0.932,
+    roofFront: truck ? 0.569 : zcar ? -0.069 : 0.428,
+    roofBack: truck ? -0.258 : zcar ? -0.893 : -1.166,
     tail: truck ? -0.362 : zcar ? -1.968 : -1.592,
   };
   const m = paint(spec, parked),
@@ -451,6 +255,7 @@ export function car(spec, { open = false, parked = open } = {}) {
       lifts.rotation.x = -liftAngle * lift;
       m.lamp.emissiveIntensity = 0.072 + light * 1.78;
       m.indicator.emissiveIntensity = 0.13 + light * 1.26;
+      m.tail.emissiveIntensity = 0.07 + light * 0.89;
       m.stop.emissiveIntensity = 0.07 + light * 1.21;
     };
     headlights(0, 0);
@@ -467,9 +272,9 @@ export function car(spec, { open = false, parked = open } = {}) {
     }
   // Tail lamp centres for the light spread in the chase camera.
   const lamps = {
-    x: truck ? 0.79 : zcar ? 0.597 : 0.767,
-    y: truck ? 0.806 : zcar ? 0.71 : 0.611,
-    z: -d.l - 0.136,
+    x: truck ? 0.79 : zcar ? 0.571 : 0.767,
+    y: truck ? 0.806 : zcar ? 0.737 : 0.611,
+    z: -d.l - (zcar ? 0.188 : 0.136),
     width: zcar ? 0.88 : truck ? 0.56 : 0.476,
   };
   const pilot = parked ? null : occupant(body, d);

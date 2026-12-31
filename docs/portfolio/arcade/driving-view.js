@@ -132,6 +132,7 @@ function prepare(spec) {
       0.69,
     );
     w.shadow.rotation.order = "YXZ";
+    w.shadow.renderOrder = 5;
   }
   model.patches = tyres(spec);
   const soft = shadow(holder, 0, 0.047, 0, isBike ? 1.6 : 3.91, isBike ? 3.84 : 7, 0.81, 0.38);
@@ -308,7 +309,7 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
     for (const w of wheels) {
       w.hub.quaternion.identity();
       w.hub.position.y = w.radius;
-      w.shadow.position.y = 0.019;
+      w.shadow.position.y = 0.002;
       w.shadow.rotation.y = 0;
       w.rotor.rotation.x = 0;
     }

@@ -235,6 +235,14 @@ The grille and lamps draw on [another 1999 Ranger](https://bringatrailer.com/lis
 The blue finish, straight bed sides, steps and rear receiver are styling
 choices. All plates in the game use fictional Garage Seven numbers.
 
+The [Z31](../docs/portfolio/arcade/coupe.js) and [240](../docs/portfolio/arcade/sedan.js)
+share their bodywork with the [driveway](driveway.md).
+Compare the [Z's long hood and recessed intake](https://bringatrailer.com/listing/1986-nissan-300zx-94/)
+with the [240's upright grille and rubber bumper](https://bringatrailer.com/listing/1991-volvo-240-27/).
+The trim, glass and lamp recesses follow the same curved panels as
+the paint. In a replay, look for the small stop lamp under the Z's
+spoiler and the one inside the 240's back window.
+
 The [ST4 bodywork](../docs/web/tourer.js) is shared across the garage,
 showroom and track. The [2001 ST4 gallery](https://bringatrailer.com/listing/2001-ducati-st4-4/)
 helped shape the shoulder vents, scalloped tank and offset projector.
