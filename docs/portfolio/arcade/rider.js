@@ -207,7 +207,10 @@ function legs(m, hip, spec, accent) {
   oval(...hipPoint, 0.193, 0.123, 0.148, black, leather, [0.331, 0, 0]);
   for (const s of [-1, 1]) {
     const knee = vec(s * (trail ? 0.228 : 0.242), hip.y - (trail ? 0.298 : 0.248), trail ? 0.172 : 0.061);
-    const ankle = vec(s * (trail ? 0.207 : 0.241), trail ? 0.52 : 0.446, trail ? -0.15 : -0.309);
+    const ankle =
+      spec.id === "gs"
+        ? vec(s * 0.291, 0.401, -0.359)
+        : vec(s * (trail ? 0.207 : 0.241), trail ? 0.52 : 0.446, trail ? -0.15 : -0.309);
     function span(a, b, r0, r1) {
       const axis = b.clone().sub(a).normalize(),
         out = axis
@@ -320,9 +323,10 @@ export function outfit(body, front, spec, mat, geometry) {
   }
   const trail = !!spec.trail,
     klr = spec.id === "klr";
-  const accent = klr ? 0x4c5156 : spec.id === "gs" ? 0x1855a4 : spec.color;
+  const accent = klr ? 0x4c5156 : spec.color;
   const coat = klr ? 0xc7c8c6 : 0x242730;
-  const hip = trail ? vec(0, 1.016, -0.178) : vec(0, spec.id === "gs" ? 0.962 : 0.919, -0.303);
+  const gs = spec.id === "gs";
+  const hip = trail ? vec(0, 1.016, -0.178) : gs ? vec(0, 0.935, -0.358) : vec(0, 0.919, -0.303);
   part("Leathers", (m) => legs(m, hip, spec, accent));
   const back = part("Jacket", (m) => jacket(m, coat, accent, trail));
   back.position.copy(hip);
@@ -335,9 +339,9 @@ export function outfit(body, front, spec, mat, geometry) {
     fore: part("Gauntlet", (m) => sleeve(m, lowerLength, true, coat, accent)),
     fist: part("Glove", (m) => glove(m, s, klr ? slate : accent)),
     grip: vec(
-      s * (trail ? 0.307 : 0.292),
-      trail ? 1.138 : 0.992,
-      trail ? 0.349 : front.hub.position.z - 0.316,
+      s * (trail ? 0.307 : gs ? 0.278 : 0.292),
+      trail ? 1.138 : gs ? 0.953 : 0.992,
+      trail ? 0.349 : gs ? 0.343 : front.hub.position.z - 0.316,
     ).sub(front.hub.position),
   }));
   const local = new T.Quaternion(),

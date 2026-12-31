@@ -1,9 +1,10 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { createModel, paint } from "../../web/model.js";
-import { inlineFour, sportTourer } from "../../web/bikes.js";
+import { sportTourer } from "../../web/bikes.js";
 import { group, mesh, finish, turn, half, plane, drawing } from "./parts.js";
 import { discFinish, optic, windscreen, tourerMark } from "../../web/tourer.js";
-import { panels, gsScreen } from "../../web/gs.js";
+import { gsFrame } from "../../web/gs-frame.js";
+import { gsCaster } from "../../web/gs-dimensions.js";
 import { outfit } from "./rider.js";
 import { badge } from "./finishes.js";
 
@@ -16,9 +17,20 @@ const black = 0x181a20,
 
 // The workshop meshes already carry sRGB paint and finish IDs at each vertex.
 // Translate those finishes into the same physical lighting used by the cars.
-function material(brake) {
+function material(brake, livery) {
   const mat = finish(0xffffff, 0.51, 0.1, { side: T.DoubleSide, vertexColors: true });
+  if (livery) mat.map = livery;
   mat.onBeforeCompile = (shader) => {
+    if (livery) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `if(coat>52.5 || abs(coat-17.)<.5){
+          vec4 texel=texture2D(map,lensUV);
+          if(texel.a<.42)discard;
+          diffuseColor.rgb*=sRGBTransferEOTF(texel).rgb;
+        }`,
+      );
+    }
     shader.uniforms.brake = brake;
     shader.vertexShader =
       "attribute vec4 paint; varying float coat; varying vec2 lensUV;\n" +
@@ -36,7 +48,7 @@ function material(brake) {
           `
       #include <roughnessmap_fragment>
       if(abs(coat-1.)<.5)roughnessFactor=.34;
-      else if(abs(coat-5.)<.5)roughnessFactor=.235;
+      else if(abs(coat-5.)<.5 || abs(coat-53.)<.5)roughnessFactor=.235;
       else if(abs(coat-7.)<.5 || coat>33.5)roughnessFactor=.14;
       else if(abs(coat-17.)<.5)roughnessFactor=.86;
      `,
@@ -46,8 +58,9 @@ function material(brake) {
           `
       #include <metalnessmap_fragment>
       if(abs(coat-1.)<.5)metalnessFactor=.78;
-      else if(abs(coat-5.)<.5)metalnessFactor=.26;
+      else if(abs(coat-5.)<.5 || abs(coat-53.)<.5)metalnessFactor=.26;
       else if(abs(coat-7.)<.5 || abs(coat-34.)<.5)metalnessFactor=.67;
+      if(abs(coat-54.)<.5)totalEmissiveRadiance+=diffuseColor.rgb*.46;
       if(abs(coat-36.)<.5)totalEmissiveRadiance+=vColor.rgb*(.43+brake*2.6);
       if(abs(coat-35.)<.5)totalEmissiveRadiance+=vColor.rgb*.55;
       if(abs(coat-52.)<.5){diffuseColor.rgb*=rotorTone(lensUV);metalnessFactor=.66;roughnessFactor=.416;}
@@ -636,14 +649,16 @@ function trailBike(m, spec, rolling, fork) {
   box(0, 0.811, -0.99, 0.167, 0.145, 0.017, black, rubber, [0.315, 0, 0]);
 }
 
-export function bike(spec) {
+// The KLR also appears on road trips. Only the game supplies the detailed
+// workshop module so the landscape does not download a second bike.
+export function bike(spec, suzuki) {
   const root = group(),
     body = group(root),
     wheels = [],
     stop = { value: 0 };
   const m = createModel(),
     fork = createModel(),
-    mat = material(stop);
+    mat = material(stop, spec.id === "gs" ? suzuki.livery : null);
   function rolling(front, z, radius) {
     const hub = group(root, 0, radius, z),
       rotor = group(hub);
@@ -655,8 +670,9 @@ export function bike(spec) {
     sportTourer(m, rolling, fork);
     body.add(windscreen());
   } else if (spec.id === "gs") {
-    inlineFour(m, rolling, fork);
-    for (const { build, steers } of panels) build(steers ? fork : m, spec.color);
+    const { frame, panels, gsScreen } = suzuki;
+    gsFrame(m, frame, rolling, fork);
+    for (const { build, steers } of panels) build(steers ? fork : m);
     body.add(gsScreen());
   } else trailBike(m, spec, rolling, fork);
   mesh(body, mat, geometry(m));
@@ -666,24 +682,22 @@ export function bike(spec) {
   }
   const front = wheels.find((w) => w.front);
   mesh(front.hub, mat, geometry(fork), 0, -front.radius, -front.hub.position.z);
-  front.axis = new T.Vector3(0, 1, spec.trail ? -0.471 : spec.id === "gs" ? -0.449 : -0.455).normalize();
-  const plate = spec.trail
-    ? [0.81, -1.002, 0.316]
-    : spec.id === "gs"
-      ? [0.67, -1.005, -0.26]
-      : [0.66, -1.025, 0.325];
-  badge(
-    body,
-    0,
-    plate[0],
-    plate[1],
-    0.187,
-    0.098,
-    spec.id.toUpperCase(),
-    "#132133",
-    "#ececdf",
-    true,
-  ).rotation.x = plate[2];
+  front.axis = new T.Vector3(0, 1, spec.trail ? -0.471 : spec.id === "gs" ? -gsCaster : -0.455).normalize();
+  if (spec.id !== "gs") {
+    const plate = spec.trail ? [0.81, -1.002, 0.316] : [0.66, -1.025, 0.325];
+    badge(
+      body,
+      0,
+      plate[0],
+      plate[1],
+      0.187,
+      0.098,
+      spec.id.toUpperCase(),
+      "#132133",
+      "#ececdf",
+      true,
+    ).rotation.x = plate[2];
+  }
   if (spec.id === "st4") {
     const ink = finish(0xffffff, 0.34, 0.12, { map: drawing(512, 512, tourerMark), alphaTest: 0.32 });
     for (const s of [-1, 1])

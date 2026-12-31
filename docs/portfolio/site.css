@@ -2656,7 +2656,7 @@ body.ready.light-room.explored .room-tools > span {
     max-height: min(62dvh, calc(100dvh - var(--rail) - 166px));
   }
   body.ready[data-page="about"] .shade {
-    background: linear-gradient(#05060c99, transparent 16%, transparent 34%, #0608106e 46%, #070812f7 69%);
+    background: linear-gradient(#05060c99, transparent 16%, transparent 43%, #06081054 54%, #070812f7 69%);
   }
 }
 @media (max-width:369px),(max-height:470px) {

@@ -2,7 +2,9 @@ import { createModel, paint, PI, TAU, randomSequence } from "./model.js";
 import { rearStorage, inspectionLight } from "./storage.js";
 import { nameplate, topDrawer, desktop, lightPlot } from "./desk.js";
 import { helmet } from "./helmet.js";
-import { bikes } from "./bikes.js";
+import { sportTourer } from "./bikes.js";
+import { onStand } from "./tourer.js";
+import { parkedFrame } from "./gs-frame.js";
 import { neighborhood } from "./street.js";
 
 const { metal, timber, rubber, glass, lacquer, cloth, leather } = paint;
@@ -1231,8 +1233,10 @@ export function buildWorkshop(draft = false, drawNotes, furnish, outdoors = true
   bench(m, drawNotes);
   gear(m);
   m.group([wallOffset, 0, 0], [], () => chair(m));
-  bikes(m, wallOffset);
+  m.part("st4", () => onStand(m, () => sportTourer(m)));
   furnish?.(m);
   if (outdoors) neighborhood(m);
+  // Keep the distant GS last so About can swap it out with one draw range.
+  m.part("gs", () => parkedFrame(m, wallOffset));
   return m.finish();
 }

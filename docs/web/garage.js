@@ -513,10 +513,10 @@ export function createGarage(canvas, context, repaint, options = {}) {
     refreshSurface() {
       pass = 0;
     },
-    mount(parts, glass) {
+    mount(parts, glass, bike) {
       shield = glass;
       scene.add(shield);
-      return room.mount(parts);
+      return room.mount(parts, bike);
     },
     park() {
       // Free the screen-sized targets while a second scene uses this GPU.

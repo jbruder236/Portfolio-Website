@@ -72,10 +72,25 @@ Select **Show frame** to reverse the animation, even before it finishes.
 assembly. The fitted parts stay in the garage for the rest of this visit,
 including the view through the open door where 3D is available.
 
-I used [these GS1150ES photographs](https://bringatrailer.com/listing/1984-suzuki-gs1150es/)
-to check the proportions, fairing, controls and four-into-two exhaust. The
-blue paint, clear screen and all the geometry are built locally. The bare
-bike stays on view by default. No gallery photos are served by the site.
+The red and white 1984 GS1150ES comes from my Suzuki workshop model
+(revision `97c3c47`). Its pod filters, four-into-one exhaust and
+ES fairing follow my bike. The website uses simplified geometry for display.
+The workshop, photo library and scanned manuals stay separate.
+
+[The room](../docs/web/workshop.js) draws the parked frame with a lightweight
+mesh. About loads the detailed frame, seven moving groups and paint atlas.
+The preview sits at the end of the room’s index buffer so the renderer can
+hide it when the detailed frame arrives. Garage Seven uses the same parts
+with the stand folded, the front mudguard on the fork and both wheels free
+to spin. The smaller meshes are also used for the view through the door.
+
+The exported meshes in `gs-preview.js` and `gs-parts.js` store a palette,
+vertex count, vertex data and triangle indices per group. The export
+maps workshop coordinates in millimetres to (Z, Y, −X), removes hidden
+internals and simplifies the remaining meshes with meshoptimizer.
+[The decoder](../docs/web/gs-frame.js) restores metres, normals, paint
+and UVs. After a model change, regenerate the still views with
+`python tools/render_views.py closeups`.
 
 ## Build notes
 

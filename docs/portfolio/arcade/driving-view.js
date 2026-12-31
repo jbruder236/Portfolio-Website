@@ -21,6 +21,7 @@ import { angle, raceGap, RAIL } from "./circuit.js";
 import { trackside } from "./replay.js";
 import { car } from "./cars.js";
 import { bike } from "./motorcycles.js";
+import * as suzuki from "../../web/gs.js";
 import { timeGhost } from "./ghost.js";
 import { instruments } from "./instruments.js";
 import { speedScale } from "./readouts.js";
@@ -146,7 +147,7 @@ function brakeLights(holder, lamps) {
   };
 }
 function prepare(spec) {
-  const model = spec.kind === "bike" ? bike(spec) : car(spec);
+  const model = spec.kind === "bike" ? bike(spec, suzuki) : car(spec);
   const holder = group(),
     isBike = !!model.rider;
   holder.add(model.root);

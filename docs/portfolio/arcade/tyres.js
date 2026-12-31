@@ -1,3 +1,4 @@
+import { gsFront, gsRear, gsReach, gsCaster } from "../../web/gs-dimensions.js";
 import { HALF_ROAD, KERB, RAIL, bridgeDeck } from "./circuit.js";
 
 // Physical hub spacing in the meshes, separate from the wheelbase used
@@ -7,7 +8,7 @@ const spans = {
   240: [1.338, 0.768],
   ranger: [1.41732, 0.744],
   st4: [0.722, 0],
-  gs: [0.751, 0],
+  gs: [gsReach, 0],
   ktm: [0.74, 0],
   klr: [0.74, 0],
 };
@@ -163,9 +164,9 @@ export function contact(p, circuit, at = circuit.road(p.s)) {
   return p.tyres;
 }
 
-// A leaned bike rolls onto a rounded shoulder. Use the support of the
-// elliptical tyre section in bikes.js and motorcycles.js, measured from
-// the contact line, so leaning alone can never bury the tread.
+// A leaned bike rolls onto a rounded shoulder. Use its elliptical section
+// to estimate contact height. The GS crown is fitted to the workshop's
+// 110/90 front and 140/80 rear profiles.
 function lift(p, w) {
   const front = w.forward > 0,
     sport = p.spec.id === "st4";
@@ -178,13 +179,23 @@ function lift(p, w) {
         ? 0.0421
         : 0.0525
       : front
-        ? 0.0515
-        : 0.0572;
-  const width = p.spec.trail ? (front ? 0.053 : 0.074) : front ? 0.059 : sport ? 0.088 : 0.071;
-  const radius = p.spec.trail ? (front ? 0.353 : 0.329) : sport ? 0.306 : front ? 0.302 : 0.326;
+        ? 0.074
+        : 0.09;
+  const width = p.spec.trail
+    ? front
+      ? 0.053
+      : 0.074
+    : sport
+      ? front
+        ? 0.059
+        : 0.088
+      : front
+        ? 0.0543
+        : 0.0691;
+  const radius = p.spec.trail ? (front ? 0.353 : 0.329) : sport ? 0.306 : front ? gsFront : gsRear;
   const a = Math.sin(p.lean),
     b = Math.cos(p.lean);
-  const caster = p.spec.trail ? 0.471 : sport ? 0.455 : 0.449;
+  const caster = p.spec.trail ? 0.471 : sport ? 0.455 : gsCaster;
   const axis = front ? a * Math.cos(p.wheel) + ((b * caster) / Math.hypot(1, caster)) * Math.sin(p.wheel) : a;
   const radial = Math.sqrt(Math.max(0, 1 - axis * axis));
   return (

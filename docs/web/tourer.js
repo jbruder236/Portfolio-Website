@@ -30,14 +30,14 @@ function screen(u, v) {
 // The opaque room pass writes the depth of its nearest surface. The same
 // transparent screen can then be drawn over the dials in all three views.
 export function windscreen(parked = false) {
-  return clearScreen(screen, "ST4", parked);
-}
-
-export function clearScreen(profile, model, parked = false) {
   const m = createModel();
-  const shape = () => m.surface(22, 10, profile, 0xffffff, glass);
+  const shape = () => m.surface(22, 10, screen, 0xffffff, glass);
   if (parked) onStand(m, shape);
   else shape();
+  return clearScreen(m.finish(), "ST4");
+}
+
+export function clearScreen(geometry, model) {
   const material = new T.ShaderMaterial({
     uniforms: { visibility: { value: 1 } },
     side: T.DoubleSide,
@@ -69,7 +69,7 @@ export function clearScreen(profile, model, parked = false) {
        #include <colorspace_fragment>
      }`,
   });
-  const shield = new T.Mesh(m.finish(), material);
+  const shield = new T.Mesh(geometry, material);
   shield.name = model + " windscreen";
   return shield;
 }
