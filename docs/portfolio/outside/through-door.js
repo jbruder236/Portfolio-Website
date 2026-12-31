@@ -1,5 +1,6 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { buildWorkshop, heaterCenter } from "../../web/workshop.js";
+import { lot } from "../../web/street.js";
 import { paint } from "../../web/model.js";
 import { fitOut } from "../drafting.js";
 import { placement } from "../arcade/cabinet.js";
@@ -143,8 +144,8 @@ function coinOp(parent, refresh) {
   batch(p);
 }
 export function throughDoor(scene, atlas, refresh) {
-  const room = group(scene, 0.21, 0, 13.482);
-  room.scale.set(1.151, 1.216, 1.135);
+  const room = group(scene, ...lot.garage);
+  room.scale.set(...lot.scale);
   const geometry = buildWorkshop(true, null, fitOut, false);
   const eye = new T.Vector3();
   const material = new T.ShaderMaterial({

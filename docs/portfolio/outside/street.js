@@ -1,7 +1,7 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { throughDoor } from "./through-door.js";
 import { pavement, houses, panes } from "./neighborhood.js";
-import { trees } from "../../web/street.js";
+import { trees, lot, festoon, park } from "../../web/street.js";
 import {
   batch,
   box,
@@ -177,8 +177,8 @@ function lanterns(scene) {
   for (let j = 0; j < 2; j++) {
     const gantry = group(scene),
       line = group(gantry);
-    const z = 3.21 - j * 11.59;
-    const path = (t) => [12 * t - 6, 4.88 - 0.91 * Math.sin(t * Math.PI), z - 0.36 * Math.sin(t * Math.PI)];
+    const z = lot.spans[j];
+    const path = (t) => festoon(t, z);
     for (let s of [-1, 1]) rod(line, silver, [6 * s, 0, z], [6 * s, 4.96, z], 0.046, 12);
     hose(
       line,
@@ -214,8 +214,7 @@ export function street(scene, refresh, software, roomAtlas) {
   const edges = [...lanterns(scene), ...garden(scene, rand)];
   toolTray(scene);
   const coupe = car({ kind: "coupe", color: 0xac191c }, { parked: true }).root;
-  coupe.position.set(-4.54, 0.01, -1.66);
-  coupe.rotation.y = 0.154;
+  park(coupe, "coupe");
   shadow(coupe, 0, 0.012, 0, 3.55, 6.22, 0.99, 0.62);
   scene.add(coupe);
   // Broad, warm light spilling out of the garage. The street is in cool

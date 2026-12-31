@@ -3,9 +3,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildWorkshop, route, heaterCenter } from "../docs/web/workshop.js";
 import { fitOut } from "../docs/portfolio/drafting.js";
-import { paint } from "../docs/web/model.js";
+import { lot, park, threshold } from "../docs/web/street.js";
+import { createModel, paint } from "../docs/web/model.js";
 import { fillStrip, views, setOrbit } from "../docs/web/garage.js";
-import { Triangle, Vector3 } from "../docs/web/vendor/three.module.min.js";
+import { Triangle, Vector3, Group } from "../docs/web/vendor/three.module.min.js";
 
 const close = (a, b, tolerance = 1e-5) => assert.ok(Math.abs(a - b) <= tolerance, a + " differs from " + b);
 
@@ -41,6 +42,25 @@ test("garage has a connected bench-to-window run and finite indexed surfaces", (
     close(contact, 0, 0.002);
     close(shoulder, 1);
     model.dispose();
+  }
+});
+
+test("each vehicle parked outside maps back through the same garage opening", () => {
+  for (const key of ["rv", "volvo", "coupe"]) {
+    const exterior = new Group();
+    park(exterior, key);
+    const [x, z, a] = lot[key];
+    const indoor = createModel(true);
+    threshold(indoor, () =>
+      indoor.group([x, 0, z], [0, a, 0], () => indoor.box(0, 1, 1.37, 0.1, 0.1, 0.1, 0xffffff)),
+    );
+    const shape = indoor.finish();
+    shape.computeBoundingBox();
+    const point = shape.boundingBox.getCenter(new Vector3());
+    point.multiply(new Vector3(...lot.scale)).add(new Vector3(...lot.garage));
+    const outside = exterior.localToWorld(new Vector3(0, 1, 1.37));
+    close(outside.distanceTo(point), 0);
+    shape.dispose();
   }
 });
 

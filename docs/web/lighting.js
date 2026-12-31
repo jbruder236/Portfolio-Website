@@ -1,5 +1,5 @@
 import * as T from "./vendor/three.module.min.js";
-import { trees } from "./street.js";
+import { trees,lot } from "./street.js";
 import { paint, randomSequence } from "./model.js";
 import { route, wallOffset, heaterCenter } from "./workshop.js";
 
@@ -136,6 +136,14 @@ const fragment = `
   float blob(vec2 p, vec2 scale) {
     vec2 d=p/scale;
     return exp(-dot(d,d));
+  }
+  float contact(vec2 point,vec3 parking,vec2 size){
+    vec2 d=point-parking.xy;
+    float c=cos(parking.z),s=sin(parking.z);
+    vec2 local=mat2(c,s,-s,c)*d;
+    vec2 q=local/size;
+    vec2 footprint=q*q;
+    return 1.-.884*exp(-1.22*dot(footprint,footprint));
   }
   float shadow(sampler2D tex,mat4 mat,vec3 p,float bias,float radius){
     vec4 h=mat*vec4(p,1.);
@@ -296,14 +304,19 @@ const fragment = `
     }
     if(kind==MAT_SIDING) base*=.72+.28*fract(y*7.);
     if(kind==MAT_FOLIAGE) base*=.72+.46*noise(uv*8.)+.24*grain;
+    vec3 world=p*vec3(${lot.scale})+vec3(${lot.garage});
     vec3 directLeaf;
     if(kind==MAT_SKY || kind==MAT_TREE) {
       if(kind==MAT_TREE) {
         directLeaf=base+vec3(.04,.06,.102)*sat((-p.z-10.)*.08);
       } else {
-        float clouds=noise(p.xy*.349)*.65+noise(p.xy*vec2(.612,1.66))*.27+noise(p.xy*vec2(2.7,5.1))*.08;
-        float sky=smoothstep(.0,13.,p.y+2.41*clouds);
-        directLeaf=mix(vec3(.652,.706,.758),vec3(.108,.233,.432),sky)+.19*(clouds-.5);
+        float clouds=noise(p.xy*vec2(.3,.693))*.68+noise(p.xy*vec2(.46,2.66))*.32;
+        float sky=smoothstep(1.,17.,p.y+1.8*clouds);
+        directLeaf=mix(vec3(1.,.641,.475),vec3(.187,.22,.376),sky)+.115*(clouds-.5);
+        float line=2.84+sin(x*.68)*.619+.44*sin(x*1.13)+.49*noise(p.xy*4.12);
+        directLeaf=mix(vec3(.354,.299,.419),directLeaf,smoothstep(line,line+.093,p.y));
+        float wood=1.79+.315*cos(x*.487)+.418*noise(p.xy*4.73);
+        directLeaf=mix(vec3(.165,.169,.264),directLeaf,smoothstep(wood,wood+.08,p.y));
       }
       gl_FragColor=vec4(directLeaf+.019*pixel,1.);
       overhead=benchLamp=windowLamp=vec4(0.);
@@ -315,7 +328,10 @@ const fragment = `
     if(outside) {
       vec3 sun=normalize(vec3(-.36,.63,-.32));
       float sky=.52+.34*max(0.,n.y)+.23*max(0.,dot(n,sun));
-      direct=base*vec3(.56,.704,.925)*sky;
+      direct=base*vec3(.597,.642,.874)*sky;
+      float throwLight=exp(-sq((world.z-5.64)*.159)-sq((world.x+2.61)*.166));
+      direct+=base*vec3(.61,.367,.235)*throwLight*(.52+.48*n.z);
+      direct*=.74+.26*smoothstep(0.,.46,world.y);
       if(polished) {
         // Faint amber spill reflected from the bench, cold sky along the roof.
         float haze=sat(.5+.6*r.y-.32*noise(r.xz*5.6+vec2(r.y*3.41))-.08*noise(r.xz*22.));
@@ -331,25 +347,28 @@ const fragment = `
       if(kind==MAT_REFLECTOR) direct=lensGlass(p,r,base);
       if(kind==MAT_PORCH) {
         float blinds=.876+.124*sin(y*63.);
-        direct=base*blinds*(.5+.38*noise(p.xy*3.)+.119*noise(p.xy*21.));
+        direct=base*blinds*(.69+.31*noise(p.xy*3.)+.119*noise(p.xy*21.));
+        if(world.y>3.4 && world.z>-11.)direct=base;
       }
-      if(z< -18.) {
-        float porch=blob(vec2(x-1.94,y-1.92),vec2(.635,.582));
-        direct+=vec3(.651,.288,.111)*porch;
-        direct+=vec3(.137,.088,.034)*blob(p.xy-vec2(-1.386,3.336),vec2(1.542,1.692));
+      if(world.z<-18.) {
+        float lamp=blob(p.xy-vec2(-4.116,1.513),vec2(.922,1.473));
+        direct=direct*.79+vec3(.297,.144,.063)*lamp;
       }
-      direct+=vec3(.017,.034,.062)*min(1.,(-z-3.)*.073);
+      direct+=vec3(.029,.035,.067)*min(1.,(-z-3.)*.067);
       if(kind==MAT_ROAD) {
-        vec2 v=p.xz;
-        float rough=.53+.26*noise(v*72.)+.19*noise(v*13.)+.18*grain;
-        float lane=exp(-sq((x-.09)/1.41));
-        float branches=.38*noise(v*3.6)+.409*noise(v*1.972)+.21*noise(v*15.);
-        float gap=.76+.24*smoothstep(.35,.66,branches);
-        direct=vec3(.266,.338,.453)*rough*(.64+.48*lane)*gap;
-        direct+=vec3(.233,.146,.119)*exp(-sq((x+2.38)*1.24))*exp(-sq((z+4.17)*.68))*rough;
-        direct+=vec3(.178,.121,.086)*exp(-sq((x-.171)*2.1))*exp(-sq((z+12.7)*.43))*rough*gap;
-        direct*=1.-.894*blob(v-vec2(.692,-10.416),vec2(1.333,2.791));
-        direct*=1.-.881*blob(v-vec2(-2.067,-7.6),vec2(1.343,2.617));
+        vec2 v=world.xz;
+        float rough=.618+.21*noise(v*72.)+.19*noise(v*13.)+.18*grain;
+        direct=vec3(.28,.288,.355)*rough;
+        if(v.y< -10.6)direct*=.68;
+        else{
+          vec2 cell=abs(fract(vec2((v.x+2.08)/4.03,(v.y+10.65)/4.06)+.5)-.5);
+          direct*=.77+.23*smoothstep(.002,.006,min(cell.x,cell.y));
+          direct+=vec3(.381,.227,.141)*throwLight*rough;
+          direct*=contact(v,vec3(${lot.volvo}),vec2(1.106,2.681));
+          direct*=contact(v,vec3(${lot.coupe}),vec2(1.074,2.563));
+          if(furnished) direct*=contact(v,vec3(${lot.rv}),vec2(1.438,4.082));
+          direct*=1.-.917*blob(v-vec2(1.15,2.218),vec2(.482,.241));
+        }
       }
     } else {
       vec3 window=vec3(-.43,1.237,-3.53)-p;

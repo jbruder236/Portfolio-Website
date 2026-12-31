@@ -1,4 +1,5 @@
 import * as T from "../../web/vendor/three.module.min.js";
+import { park } from "../../web/street.js";
 import { vec } from "../arcade/parts.js";
 import { route, outsideKey, vehicle, equipment, frameStory } from "./notes.js";
 import { street, reflections } from "./street.js";
@@ -26,10 +27,8 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
   const entrance = new T.Box3(vec(-1.33, 0.02, 9.3), vec(1.75, 2.66, 9.6));
   const volvo = volvo240(),
     rv = coachmen();
-  volvo.root.position.set(-1.57, 0, -0.51);
-  volvo.root.rotation.y = 0.42;
-  rv.root.position.set(2.48, 0, -3.12);
-  rv.root.rotation.y = -0.27;
+  park(volvo.root, "volvo");
+  park(rv.root, "rv");
   scene.add(volvo.root, rv.root);
   reflections(scene);
   const models = { volvo, rv };
