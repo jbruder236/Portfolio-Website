@@ -144,7 +144,7 @@ may have dropped out of the eight-minute recording.
    set a new resting position. Rotating the screen during a drive pauses
    the action until you set neutral again or choose **Use buttons**.
 
-![Choosing a course, checking tilt and racing with the Ranger](images/arcade-mobile.webp)
+![Choosing a course, checking tilt and driving the Volvo 240](images/arcade-mobile.webp)
 
 You can also enable tilt during a race. To switch back, use **Pause → Tilt →
 Use buttons**. Hold an arrow with one thumb and a pedal with the other.
