@@ -804,9 +804,127 @@ function bench(m, drawNotes) {
   });
 }
 
+// Suspended over the chair. The band hugs the top of the backrest and the
+// ear pads bear against the two faces. The left and right cups share a yoke.
+function headphones(m) {
+  const { surface, pipe, ring, rod, box, group } = m;
+  const trim = 0x242633,
+    pad = 0x181921,
+    brushed = 0xa69070;
+  const path = (t, x, r) => [x, 0.033 + (0.106 + r) * Math.cos(t), (0.12 + r) * Math.sin(t)];
+  for (const side of [-1, 1]) {
+    const rail = Array.from({ length: 23 }, (_, i) => path(PI * (i / 22 - 0.5), 0.019 * side, 0));
+    pipe(rail, 0.0038, brushed, metal, 22);
+  }
+  surface(7, 23, (u, v) => path(PI * (v - 0.5), 0.042 * (u - 0.5), 0.004 * Math.sin(u * PI)), trim, leather);
+  surface(
+    7,
+    20,
+    (u, v) => path(2.59 * (v - 0.5), 0.039 * (u - 0.5), -0.008 * Math.sin(u * PI) - 0.003),
+    0x443530,
+    leather,
+  );
+  for (const s of [-1, 1]) {
+    group([0, 0, 0.12 * s], [0, s < 0 ? PI : 0, 0], () => {
+      const a = (z0, z1, r, c, k = metal, n = 24) => rod([0, 0, z0], [0, 0, z1], r, c, k, n);
+      a(-0.044, -0.023, 0.045, pad, cloth);
+      ring(0, 0, -0.047, 0.043, 0.015, pad, leather, [], TAU, 28);
+      a(-0.032, -0.014, 0.057, trim, rubber, 32);
+      a(-0.013, -0.007, 0.055, brushed);
+      a(-0.007, 0.003, 0.053, 0x25272b, metal);
+      a(0.003, 0.009, 0.044, 0x16181f, paint.peg);
+      ring(0, 0, 0.007, 0.042, 0.003, 0x695445, metal, [], TAU, 25);
+      ring(0, 0, 0.009, 0.024, 0.0012, 0xbc6b38, metal, [], TAU, 22);
+      for (let i = -2; i <= 2; i++) {
+        const x = 0.0053 * i,
+          h = 0.016 - 0.004 * Math.abs(i);
+        box(x, 0, 0.01, 0.0028, h * 1.6, 0.002, i === 0 ? orange : rawSilver, metal);
+      }
+      box(0, 0.067, -0.003, 0.041, 0.027, 0.019, trim, rubber, [], 0.004);
+      box(0, 0.081, -0.003, 0.039, 0.004, 0.019, orange);
+      for (const j of [-1, 1]) {
+        pipe(
+          [
+            [j * 0.016, 0.068, 0],
+            [j * 0.043, 0.053, -0.009],
+            [j * 0.064, 0.016, -0.016],
+            [j * 0.064, 0, -0.016],
+          ],
+          0.0031,
+          steel,
+          metal,
+          9,
+        );
+        rod([j * 0.054, 0, -0.016], [j * 0.069, 0, -0.016], 0.009, trim);
+      }
+    });
+  }
+}
+
+function upholsteredBack(m) {
+  const { box, rod, pipe, surface, group } = m;
+  const edge = 0x272833;
+  // One continuous shaped pad wraps back to a dark plastic spine.
+  const pad = (u, v, d = 0) => {
+    const t = u * 2 - 1,
+      k = Math.sin(v * PI);
+    const wide = 0.225 - 0.016 * Math.cos((v - 0.5) * 5.823) - 0.017 * Math.pow(Math.abs(2 * v - 1), 12);
+    const y = 0.512 + 0.52 * v - 0.021 * t ** 6 * Math.pow(2 * v - 1, 7);
+    return [wide * t, y, -0.241 - 0.049 * v + 0.047 * t * t + 0.033 * k + 0.013 * Math.sin(v * 5.78) + d];
+  };
+  surface(30, 20, pad, 0x424653, paint.quilt);
+  surface(25, 17, (u, v) => pad(u, v, -0.039), 0x363943, cloth);
+  for (const s of [-1, 1]) {
+    const limit = s === 1 ? 1 : 0;
+    surface(6, 18, (u, v) => pad(limit, v, -0.039 * u), edge, leather);
+    surface(23, 5, (u, v) => pad(u, limit, -0.039 * v), edge, leather);
+    const line = (d, z) => Array.from({ length: 17 }, (_, i) => pad(0.5 + s * d, i / 16, z));
+    pipe(line(0.489, -0.035), 0.009, edge, leather, 20);
+    pipe(line(0.459, -0.039), 0.0025, 0xb17149, cloth, 20);
+    pipe(line(0.498, 0), 0.006, edge, leather, 20);
+    pipe(
+      [
+        [0.067 * s, 0.401, -0.131],
+        [0.092 * s, 0.434, -0.271],
+        [0.113 * s, 0.53, -0.286],
+        [0.132 * s, 0.607, -0.253],
+        [0.119 * s, 0.729, -0.229],
+      ],
+      0.018,
+      0x252834,
+      metal,
+      16,
+    );
+    for (const v of [0.184, 0.353]) {
+      const [x, y, z] = pad(0.5 + 0.29 * s, v, -0.039);
+      rod([x, y, z - 0.017], [x, y, z + 0.002], 0.012, iron, metal, 10);
+    }
+    pipe(
+      Array.from({ length: 21 }, (_, i) => pad(i / 20, limit, -0.029)),
+      0.01,
+      edge,
+      leather,
+      20,
+    );
+  }
+  pipe(
+    [
+      [-0.125, 0.61, -0.261],
+      [0, 0.608, -0.282],
+      [0.125, 0.61, -0.261],
+    ],
+    0.02,
+    edge,
+    metal,
+    8,
+  );
+  box(0, 0.605, -0.294, 0.078, 0.041, 0.012, 0x51473e, metal, [], 0.004);
+  group([0.079, 0.905, -0.285], [-0.117, 0.079, 0.046], () => headphones(m));
+}
+
 function chair(m) {
-  const { rod, box, oval, group, pipe, surface } = m;
-  box(0.855, 0.004, 0.888, 1.127, 0.008, 1.409, 0x403637, paint.mat, [0, 0.018, 0]);
+  const { rod, box, oval, group, pipe } = m;
+  box(0.855, 0.004, 0.888, 1.127, 0.008, 1.409, 0x333139, paint.mat, [0, 0.018, 0], 0.004);
   group([0.93, 0, 1.226], [0, 1.878, 0], () => {
     for (let i = 0; i < 5; i++) {
       group([0, 0, 0], [0, (TAU * i) / 5, 0], () => {
@@ -822,17 +940,22 @@ function chair(m) {
           rubber,
           8,
         );
-        rod([-0.029, 0.036, 0.32], [0.036, 0.036, 0.32], 0.036, black, rubber);
-        rod([0, 0.038, 0.32], [0, 0.101, 0.32], 0.013, steel);
+        for (const s of [-1, 1]) {
+          rod([s * 0.011, 0.043, 0.32], [s * 0.033, 0.043, 0.32], 0.035, black, rubber, 13);
+          rod([s * 0.031, 0.043, 0.32], [s * 0.035, 0.043, 0.32], 0.022, iron, metal, 9);
+        }
+        rod([0, 0.044, 0.32], [0, 0.097, 0.32], 0.012, steel);
+        rod([0, 0.076, 0.32], [0, 0.094, 0.32], 0.026, black, rubber, 10);
       });
     }
     rod([0, 0.121, 0], [0, 0.292, 0], 0.048, black, rubber);
     rod([0, 0.281, 0], [0, 0.43, 0], 0.031, steel);
     box(0, 0.434, 0, 0.514, 0.105, 0.466, 0x39363a, cloth, [], 0.052);
     oval(0, 0.474, 0, 0.25, 0.04, 0.232, 0x4c4640, cloth);
-    box(0, 0.763, -0.249, 0.469, 0.541, 0.097, 0x4a4548, cloth, [-0.145, 0, 0], 0.048);
-    for (let i = 0; i < 5; i++)
-      oval(0, 0.579 + i * 0.057, -0.188 - i * 0.009, 0.221, 0.054, 0.047, 0x554c49, cloth);
+    upholsteredBack(m);
+    box(0, 0.381, -0.041, 0.247, 0.049, 0.256, iron, metal, [], 0.012);
+    rod([0.041, 0.375, 0.017], [0.314, 0.349, 0.083], 0.008, steel, metal, 9);
+    box(0.304, 0.35, 0.081, 0.043, 0.024, 0.097, black, rubber, [], 0.006);
     for (const s of [-1, 1]) {
       pipe(
         [
@@ -847,90 +970,6 @@ function chair(m) {
       );
       box(s * 0.295, 0.647, -0.04, 0.076, 0.041, 0.292, black, leather, [], 0.022);
     }
-    // The quilted jacket drops over the backrest and spills around one
-    // arm. Its shoulder seam, hem and sleeve are all at different heights.
-    function fold(u, v) {
-      const a = u * 2 - 1,
-        t = (v - 0.45) * PI;
-      const f = Math.sin(t),
-        fall = 1 - Math.cos(t);
-      const seam = 0.005 * Math.cos(60 * v + 1.81 * Math.sin(3 * a + v * 7));
-      const ridge =
-        0.018 * Math.sin(13 * a + 4 * v) +
-        0.011 * Math.sin(a * 23 - v * 4) +
-        0.007 * Math.cos(v * 35 + a * 7);
-      const cuff = Math.max(0.0, -a - 0.54);
-      return [
-        0.333 * a + 0.042 * Math.sin(3.13 * v - 2.426) - 0.044 * fall + 0.012 * Math.cos(v * 16 + u * 4),
-        1.112 -
-          0.111 * a * a -
-          0.49 * fall +
-          0.062 * Math.sin(a * 4 + 3 * v) * fall +
-          0.042 * Math.cos(a * 5) -
-          cuff * 0.217 +
-          ridge * 0.47 +
-          seam,
-        -0.226 -
-          0.167 * Math.sign(f) * Math.abs(f) ** 0.649 +
-          0.028 * a +
-          0.048 * fall +
-          ridge +
-          seam +
-          cuff * 0.163,
-      ];
-    }
-    surface(46, 52, fold, 0x363748, paint.quilt);
-    for (const u of [0, 0.963])
-      pipe(
-        Array.from({ length: 21 }, (_, j) => fold(u, j / 20)),
-        0.0049,
-        0x505365,
-        cloth,
-        32,
-      );
-    pipe(
-      Array.from({ length: 24 }, (_, j) => fold(j / 23, 1)),
-      0.008,
-      0x242633,
-      cloth,
-      30,
-    );
-    m.sleeve(
-      [
-        [-0.072, 1.029, -0.318],
-        [-0.231, 0.944, -0.332],
-        [-0.321, 0.796, -0.277],
-        [-0.354, 0.754, -0.135],
-        [-0.364, 0.649, -0.058],
-        [-0.371, 0.417, -0.037],
-      ],
-      0.092,
-      0x353747,
-    );
-    m.sleeve(
-      [
-        [0.159, 1.015, -0.318],
-        [0.281, 0.89, -0.345],
-        [0.284, 0.763, -0.386],
-        [0.151, 0.656, -0.414],
-        [0.051, 0.5, -0.414],
-      ],
-      0.074,
-      0x282a38,
-    );
-    pipe(
-      [
-        [-0.231, 0.967, -0.357],
-        [-0.287, 0.863, -0.34],
-        [-0.382, 0.829, -0.261],
-        [-0.388, 0.775, -0.127],
-        [-0.393, 0.639, -0.01],
-      ],
-      0.003,
-      0x464a5a,
-      cloth,
-      13,
-    );
   });
 }
 

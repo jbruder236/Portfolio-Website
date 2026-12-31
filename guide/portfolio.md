@@ -16,7 +16,9 @@ The portfolio has no connection to the Pi, SSH, microphones or Studio API.
 Drag anywhere in the room, including over a marker. Pinch or scroll to zoom.
 A marker gets a label when it approaches the center of the screen or when you
 hover over it. Select the object itself or its **+**. Returning to the garage
-keeps your view. Select **JB** to face the workbench again.
+keeps your view. Select **JB** to face the workbench again. Tap the headphones
+on the chair to switch the room sound on or off. The same setting is available
+at the top of the screen.
 
 | Landmark | What to try | Link |
 | --- | --- | --- |
