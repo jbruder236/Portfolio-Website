@@ -1,6 +1,7 @@
 import * as T from "./vendor/three.module.min.js";
 import { buildWorkshop, route, wallOffset } from "./workshop.js";
 import { bakedRoom } from "./lighting.js";
+import { windscreen } from "./tourer.js";
 import { details } from "./details.js";
 
 const clamp = T.MathUtils.clamp;
@@ -440,6 +441,8 @@ export function createGarage(canvas, context, repaint, options = {}) {
   const backdrop = relight(cache, strip, levels, null, stereo);
   scene.add(backdrop);
   const leds = lightStrip(scene, strip);
+  const screen = windscreen(true);
+  scene.add(screen);
   // Send shader work to the driver before constructing the workshop.
   renderer.compile(scene, camera);
   const room = bakedRoom(renderer, model, atlas, software, options.upright, camera);
@@ -507,7 +510,7 @@ export function createGarage(canvas, context, repaint, options = {}) {
       const motionLimit = document.fullscreenElement ? 665000 : 448000;
       const inspect = !!exhibit?.inspecting();
       backdrop.material.uniforms.inspect.value = inspect;
-      leds.visible = !inspect;
+      leds.visible = screen.visible = !inspect;
       const budget = inspect
         ? moving
           ? software

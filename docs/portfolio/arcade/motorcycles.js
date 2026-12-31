@@ -1,7 +1,8 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { createModel, paint } from "../../web/model.js";
 import { inlineFour, sportTourer } from "../../web/bikes.js";
-import { group, mesh, finish, turn, half } from "./parts.js";
+import { group, mesh, finish, turn, half, plane, drawing } from "./parts.js";
+import { discFinish, optic, windscreen, tourerMark } from "../../web/tourer.js";
 import { badge } from "./cars.js";
 
 const { metal, lacquer, rubber, leather, glass, tread, tailLens, reflector } = paint;
@@ -18,10 +19,15 @@ function material(brake) {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.brake = brake;
     shader.vertexShader =
-      "attribute vec4 paint; varying float coat;\n" +
-      shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n coat=paint.w;");
+      "attribute vec4 paint; varying float coat; varying vec2 lensUV;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n coat=paint.w; lensUV=uv;",
+      );
     shader.fragmentShader =
-      "varying float coat; uniform float brake;\n" +
+      "varying float coat; varying vec2 lensUV; uniform float brake;\n" +
+      optic +
+      discFinish +
       shader.fragmentShader
         .replace(
           "#include <roughnessmap_fragment>",
@@ -42,6 +48,14 @@ function material(brake) {
       else if(abs(coat-7.)<.5 || abs(coat-34.)<.5)metalnessFactor=.67;
       if(abs(coat-36.)<.5)totalEmissiveRadiance+=vColor.rgb*(.43+brake*2.6);
       if(abs(coat-35.)<.5)totalEmissiveRadiance+=vColor.rgb*.55;
+      if(abs(coat-52.)<.5){diffuseColor.rgb*=rotorTone(lensUV);metalnessFactor=.66;roughnessFactor=.416;}
+      if(abs(coat-51.)<.5){
+        vec3 glass=touringLens(lensUV,normalize(vViewPosition));
+        totalEmissiveRadiance+=glass*glass*.82;
+        diffuseColor.rgb*=.087;
+        metalnessFactor=.3;
+        roughnessFactor=.29;
+      }
      `,
         );
   };
@@ -845,8 +859,10 @@ export function bike(spec) {
     wheels.push({ hub, rotor, radius, front, builder });
     return builder;
   }
-  if (spec.id === "st4") sportTourer(m, rolling);
-  else if (spec.id === "gs") {
+  if (spec.id === "st4") {
+    sportTourer(m, rolling);
+    body.add(windscreen());
+  } else if (spec.id === "gs") {
     inlineFour(m, rolling);
     suzuki(m, spec.color);
   } else trailBike(m, spec, rolling);
@@ -872,22 +888,13 @@ export function bike(spec) {
     "#ececdf",
     true,
   ).rotation.x = plate[2];
-  if (spec.id === "gs" || spec.id === "st4") {
-    for (const s of [-1, 1]) {
-      const gs = spec.id === "gs";
-      const brand = badge(
-        body,
-        s * (gs ? 0.2 : 0.266),
-        gs ? 0.888 : 0.806,
-        gs ? 0.199 : 0.441,
-        0.167,
-        0.046,
-        gs ? "SUZUKI" : "DUCATI",
-        gs ? "#163977" : "#fff",
-        gs ? "#eee" : "#b80e1b",
-      );
-      brand.rotation.y = s * half;
-    }
+  if (spec.id === "st4") {
+    const ink = finish(0xffffff, 0.34, 0.12, { map: drawing(512, 512, tourerMark), alphaTest: 0.32 });
+    for (const s of [-1, 1])
+      plane(body, ink, s * 0.259, 0.638, 0.542, 0.181, 0.089).rotation.set(0.168, s * half, 0);
+  } else if (spec.id === "gs") {
+    for (const s of [-1, 1])
+      badge(body, s * 0.2, 0.888, 0.199, 0.167, 0.046, "SUZUKI", "#163977", "#eee").rotation.y = s * half;
   }
   if (spec.trail && !spec.packed) {
     const klr = spec.id === "klr";

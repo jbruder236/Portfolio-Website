@@ -2,6 +2,7 @@ import * as T from "../../web/vendor/three.module.min.js";
 import { buildWorkshop, heaterCenter } from "../../web/workshop.js";
 import { lot } from "../../web/street.js";
 import { paint } from "../../web/model.js";
+import { discFinish, optic, windscreen } from "../../web/tourer.js";
 import { fitOut } from "../drafting.js";
 import { workshopCabinet } from "../arcade/upright.js";
 import { group, mesh } from "../arcade/parts.js";
@@ -28,6 +29,8 @@ varying vec2 tile;
 uniform sampler2D atlas,plates;
 uniform vec3 heater;
 uniform vec3 eye;
+${optic}
+${discFinish}
 vec3 light(vec3 source,vec3 color,vec3 normal,vec3 r,float polish){
   vec3 d=source-p;
   float atten=1./(.42+dot(d,d));
@@ -45,6 +48,9 @@ void main(){
     color*=texture2D(atlas,(st+mix(vec2(.004),vec2(.996),vec2(tile.x,1.-tile.y)))/grid).rgb;
   }
   if(id==MAT_LIGHTBOX || id==MAT_DECAL) color*=texture2D(plates,tile).rgb;
+  if(id==MAT_DISC){color*=rotorTone(tile);id=MAT_METAL;}
+  if(id==MAT_TANK && color.r<.32)discard;
+  if(id==MAT_PROJECTOR)color=touringLens(tile,normalize(eye-p));
   vec3 nameplate=pow(max(color,vec3(0.)),vec3(2.12));
   vec3 normal=normalize(n+vec3(.00001));
   vec3 r=reflect(normalize(p-eye),normal);
@@ -98,6 +104,6 @@ export function throughDoor(scene, atlas, refresh) {
   inside.onBeforeRender = (_renderer, _scene, camera) => room.worldToLocal(eye.copy(camera.position));
   cabinet.mesh.material = material;
   cabinet.mesh.onBeforeRender = inside.onBeforeRender;
-  room.add(cabinet.mesh);
+  room.add(cabinet.mesh, windscreen(true));
   return room;
 }

@@ -1,4 +1,5 @@
 import * as T from "./vendor/three.module.min.js";
+import { tourerMark } from "./tourer.js";
 import { randomSequence } from "./model.js";
 
 // Painted details on electronics, stationery and tools. All marks are drawn
@@ -153,7 +154,7 @@ export function details() {
     }
     text("S", 256, 325, 212, "#f0bd57");
   });
-  tile(8, "#b82021", () => text("ST4", 256, 389, 256, "#dfcfba"));
+  tile(8, "#111111", () => tourerMark(g));
   tile(9, "#07161d", () => {
     for (let i = 0; i < 28; i++) rect(0, 18 * i, 512, 5, "#0d2b31");
     text("FM", 64, 79, 42, "#e6b35c");

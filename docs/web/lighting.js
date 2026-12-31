@@ -1,5 +1,6 @@
 import * as T from "./vendor/three.module.min.js";
 import { visibleRuns } from "./visible.js";
+import { discFinish, optic } from "./tourer.js";
 import { trees, lot } from "./street.js";
 import { paint, randomSequence } from "./model.js";
 import { route, wallOffset, heaterCenter } from "./workshop.js";
@@ -30,6 +31,7 @@ const surfaces = `
   varying vec3 axis;
   varying vec2 tile;
   uniform sampler2D atlas, tree, plates;
+  ${discFinish}
   void main(){
     vec3 n=normalize(axis+1e-7);
     n/=dot(abs(n),vec3(1.));
@@ -48,7 +50,9 @@ const surfaces = `
       vec2 grid=vec2(textureSize(atlas,0))/512.;
       color*=texture2D(atlas,(st+mix(vec2(.004),vec2(.996),vec2(tile.x,1.-tile.y)))/grid).rgb;
     }
-    gl_FragColor=vec4(color,ink.a/255.);
+    if(kind==MAT_DISC){color*=rotorTone(tile);kind=MAT_METAL;}
+    if(kind==MAT_TANK && color.r<.32)discard;
+    gl_FragColor=vec4(color,float(kind)/255.);
     surface=vec4(.5*n.xy+.5,tile);
   }`;
 const quadVertex = `
@@ -223,6 +227,7 @@ const fragment = `
     float line=exp(-sq((u-.217+.198*v-r.x*.25)*42.))+.57*exp(-sq((u-.28+.198*v-r.x*.25)*70.));
     return (inside*.65+sky*(.724+edge*.4)+.062*line)*tint;
   }
+  ${optic}
   vec3 lensGlass(vec3 p,vec3 r,vec3 base) {
     float rib=.83+.17*cos(p.x*324.);
     float line=exp(-sq((r.y-.035)*9.));
@@ -587,6 +592,10 @@ const fragment = `
     if(kind==MAT_LIGHT || kind==MAT_HEATER || kind==MAT_MONITOR || kind==MAT_SCREEN) {
       direct=base;
       desk=sill=beam=vec3(.0);
+    }
+    if(kind==MAT_PROJECTOR){
+      direct=touringLens(tile,eye)*vec3(.76,.818,.932)+.073*direct;
+      beam*=.29;desk*=.25;sill*=.25;
     }
     if(kind==MAT_DECAL){
       // A continuous wash from the aisle across the printed vinyl.

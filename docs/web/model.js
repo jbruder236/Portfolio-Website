@@ -59,6 +59,8 @@ export const paint = {
   pixels: 48,
   decal: 49,
   lightbox: 50,
+  projector: 51,
+  disc: 52,
 };
 
 export function randomSequence(seed) {
@@ -77,8 +79,9 @@ function grid(u, v, fn) {
     uv = [];
   for (let j = 0; j <= v; j++) {
     for (let i = 0; i <= u; i++) {
-      points.push(...fn(i / u, j / v));
-      uv.push(i / u, j / v);
+      const [x, y, z, s = i / u, t = j / v] = fn(i / u, j / v);
+      points.push(x, y, z);
+      uv.push(s, t);
       if (i && j) {
         const k = j * (u + 1) + i;
         indices.push(k - u - 2, k - u - 1, k, k - u - 2, k, k - 1);

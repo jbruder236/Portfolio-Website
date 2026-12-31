@@ -191,6 +191,12 @@ ratios, handling, opponents and synthesized motor sounds are creative choices
 for play. The vehicle list reflects the owner's garage. No commercial game
 software, music or game assets are required.
 
+The [ST4 bodywork](../docs/web/tourer.js) is shared across the garage,
+showroom and track. The [2001 ST4 gallery](https://bringatrailer.com/listing/2001-ducati-st4-4/)
+helped shape the shoulder vents, scalloped tank and offset projector.
+The dimensions are visual estimates. The lamp fluting, cutouts in the
+brake discs and instrument markings are drawn in code.
+
 ## What runs in the browser
 
 - [Upright](../docs/portfolio/arcade/upright.js) puts a 7,136-triangle

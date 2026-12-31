@@ -140,6 +140,7 @@ FILES = (
     "web/garage.js",
     "web/workshop.js",
     "web/bikes.js",
+    "web/tourer.js",
     "web/details.js",
     "web/lighting.js",
     "web/visible.js",

@@ -1,6 +1,8 @@
 // Optional pure JS tests. No network, audio device or browser is involved.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { sportTourer } from "../docs/web/bikes.js";
+import { windscreen } from "../docs/web/tourer.js";
 import { visibleRuns } from "../docs/web/visible.js";
 import { buildWorkshop, route, heaterCenter } from "../docs/web/workshop.js";
 import { standingCabinet, placement } from "../docs/portfolio/arcade/upright.js";
@@ -57,6 +59,43 @@ test("garage has a connected bench-to-window run and finite indexed surfaces", (
     close(shoulder, 1);
     model.dispose();
   }
+});
+
+test("the ST4 fairing leaves the full lamp open and the visor clear of the gauges", () => {
+  for (const draft of [false, true]) {
+    const parts = createModel(draft);
+    sportTourer(parts);
+    const geometry = parts.finish();
+    const { paint: ink, uv } = geometry.attributes;
+    const mesh = new Mesh(geometry, new MeshBasicMaterial({ side: DoubleSide }));
+    const ray = new Raycaster();
+    const center = new Vector3(0, 0, -1);
+    for (const x of [-0.094, 0, 0.094])
+      for (const y of [0.79, 0.827, 0.85]) {
+        ray.set(new Vector3(x, y, 1.3), center);
+        const [contact] = ray.intersectObject(mesh, false);
+        assert.equal(ink.getW(contact.face.a), paint.projector);
+        close(contact.uv.x, 0.5 + x / 0.26, 0.035);
+      }
+    const coatings = new Set();
+    for (let i = 0; i < ink.count; i++) {
+      const finish = ink.getW(i);
+      if (finish !== paint.disc && finish !== paint.projector) continue;
+      coatings.add(finish);
+      assert.ok(uv.getX(i) >= 0 && uv.getX(i) <= 1);
+      assert.ok(uv.getY(i) >= 0 && uv.getY(i) <= 1);
+    }
+    assert.equal(coatings.size, 2);
+    geometry.dispose();
+    mesh.material.dispose();
+  }
+  const screen = windscreen();
+  screen.geometry.computeBoundingBox();
+  assert.ok(screen.geometry.boundingBox.max.y > 1.2);
+  assert.equal(screen.material.transparent, true);
+  assert.equal(screen.material.depthWrite, false);
+  screen.geometry.dispose();
+  screen.material.dispose();
 });
 
 test("each vehicle parked outside maps back through the same garage opening", () => {
