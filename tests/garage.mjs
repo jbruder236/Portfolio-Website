@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildWorkshop, route, heaterCenter } from "../docs/web/workshop.js";
+import { fitOut } from "../docs/portfolio/drafting.js";
 import { paint } from "../docs/web/model.js";
 import { fillStrip, views, setOrbit } from "../docs/web/garage.js";
 import { Triangle, Vector3 } from "../docs/web/vendor/three.module.min.js";
@@ -41,6 +42,23 @@ test("garage has a connected bench-to-window run and finite indexed surfaces", (
     close(shoulder, 1);
     model.dispose();
   }
+});
+
+test("the room visible from the driveway ends at the door and reuses both parked bikes", () => {
+  const room = buildWorkshop(true, null, fitOut, false);
+  room.computeBoundingBox();
+  assert.ok(room.boundingBox.min.z > -3.5);
+  const { position, paint: ink } = room.attributes;
+  const tires = new Set();
+  for (let i = 0; i < position.count; i++) {
+    const id = ink.getW(i);
+    assert.ok(![paint.road, paint.tree, paint.sky].includes(id));
+    if (id === paint.tread && position.getY(i) < 0.01)
+      tires.add(position.getZ(i) > -0.5 ? "stripped" : "tourer");
+  }
+  assert.equal(tires.size, 2);
+  assert.ok(room.index.count < 3 * 80000);
+  room.dispose();
 });
 
 test("heater stays level across its joist and both ladder feet sit on the slab", () => {

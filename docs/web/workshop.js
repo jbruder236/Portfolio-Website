@@ -1194,7 +1194,7 @@ function gear(m) {
   });
 }
 
-export function buildWorkshop(draft = false, drawNotes, furnish) {
+export function buildWorkshop(draft = false, drawNotes, furnish, outdoors = true) {
   const m = createModel(draft);
   framing(m);
   rearWall(m);
@@ -1204,6 +1204,6 @@ export function buildWorkshop(draft = false, drawNotes, furnish) {
   m.group([wallOffset, 0, 0], [], () => chair(m));
   bikes(m, wallOffset);
   furnish?.(m);
-  neighborhood(m);
+  if (outdoors) neighborhood(m);
   return m.finish();
 }

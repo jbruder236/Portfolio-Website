@@ -47,6 +47,7 @@ FILES = (
     "portfolio/outside/outside.css",
     "portfolio/outside/yard.js",
     "portfolio/outside/street.js",
+    "portfolio/outside/through-door.js",
     "portfolio/outside/volvo.js",
     "portfolio/outside/redblock.js",
     "portfolio/outside/coach.js",

@@ -194,11 +194,17 @@ def phone(browser, url):
         stop(page, key)
 
     # The entrance is also an object on the far side of the cars.
-    for _ in range(2):
+    for turn in range(2):
         finger("Start", (336, 265))
         finger("Move", (191, 265))
         finger("Move", (62, 265))
         finger("End")
+        if turn == 0:
+            # The Coachmen blocks the line of sight to the Volvo.
+            expect(pin("volvo")).to_be_hidden()
+            expect(pin("rv")).to_be_visible()
+    expect(pin("volvo")).to_be_visible()
+    page.screenshot(path=RESULTS / "driveway-return.png")
     page.tap("#yard-pins a[href='#home']")
     expect(door).to_be_visible(timeout=20000)
     expect(door).to_have_attribute("style", inside)

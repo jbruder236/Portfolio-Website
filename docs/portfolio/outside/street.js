@@ -1,4 +1,5 @@
 import * as T from "../../web/vendor/three.module.min.js";
+import { throughDoor } from "./through-door.js";
 import { trees } from "../../web/street.js";
 import {
   batch,
@@ -456,10 +457,9 @@ export function reflections(scene) {
   });
 }
 
-// Across the drive, the brickwork, door track, eaves and pool of light
-// frame a render from the actual workshop. Return through the opening to
-// the interactive room, leaving the outside scene unloaded on first visit.
-export function workshop(scene, refresh) {
+// Leave the lower facade open for the three-dimensional workshop. Boot
+// from a small still, and only construct the interior on a return view.
+export function workshop(scene, refresh, software, roomAtlas) {
   const shell = group(scene, 0.21, 0, 9.46);
   shell.rotation.y = Math.PI;
   const wall = finish(0x485169, 0.83),
@@ -487,8 +487,12 @@ export function workshop(scene, refresh) {
   map.colorSpace = T.SRGBColorSpace;
   map.repeat.set(0.726, 0.839);
   map.offset.set(0.137, 0);
-  box(shell, wall, 0, 2.839, -3.733, 13.9, 5.681, 5.551);
-  box(shell, facade, 0, 1.59, -0.719, 13.862, 3.252, 1.073);
+  box(shell, wall, 0, 4.5, -3.733, 13.9, 2.683, 5.551);
+  for (const s of [-1, 1]) {
+    box(shell, wall, s * 4.897, 1.584, -3.733, 4.106, 3.178, 5.551);
+    box(shell, facade, s * 4.285, 1.59, -0.719, 5.292, 3.252, 1.073);
+  }
+  box(shell, facade, 0, 2.973, -0.719, 3.299, 0.503, 1.073);
   box(shell, wall, 0, 4.504, -0.537, 13.988, 2.663, 0.84, 0.029);
   for (let i = 0; i < 16; i++) box(shell, iron, 0, 3.294 + i * 0.154, -0.103, 14.023, 0.021, 0.045);
   for (const s of [-1, 1]) {
@@ -503,8 +507,11 @@ export function workshop(scene, refresh) {
     box(shell, wall, x, 4.49, 0.076, 0.061, 1.607, 0.045);
     for (let j = 0; j < 6; j++) box(shell, door, x, 5.269 - j * 0.056, 0.068, 1.276, 0.024, 0.021);
   }
-  box(shell, iron, 0, 1.372, -0.147, 3.266, 2.784, 0.041);
-  plane(shell, dusk(0xffffff, { map, fog: false }), 0, 1.314, -0.102, 3.1, 2.634);
+  const poster = group(shell.parent, 0.21, 0, 9.46);
+  poster.rotation.y = Math.PI;
+  box(poster, iron, 0, 1.372, -0.147, 3.266, 2.784, 0.041);
+  plane(poster, dusk(0xffffff, { map, fog: false }), 0, 1.314, -0.102, 3.1, 2.634);
+  batch(poster);
   for (const s of [-1, 1]) {
     box(shell, trim, s * 1.621, 1.352, 0.048, 0.176, 2.702, 0.292, 0.021);
     box(shell, iron, s * 1.619, 1.354, 0.21, 0.051, 2.682, 0.043, 0.011);
@@ -528,5 +535,20 @@ export function workshop(scene, refresh) {
   box(shell, trim, 0, 2.732, 0.06, 3.462, 0.15, 0.279, 0.018);
   box(shell, wall, 0, 2.992, 0.01, 13.96, 0.13, 0.374, 0.019);
   batch(shell);
+  let workshop;
   shadow(scene, 0.21, 0.024, 8.948, 4.07, 4.118, 0.45, 0.21, 0xe99d6b).material.blending = T.AdditiveBlending;
+  const frustum = new T.Frustum(),
+    clip = new T.Matrix4();
+  return (camera, entrance, exterior) => {
+    if (software) return;
+    frustum.setFromProjectionMatrix(
+      clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    const visible = camera.position.z < 9.4 && frustum.intersectsBox(entrance);
+    if (!workshop && exterior && visible) {
+      workshop = throughDoor(scene, roomAtlas(), refresh);
+      poster.visible = false;
+    }
+    if (workshop) workshop.visible = visible;
+  };
 }

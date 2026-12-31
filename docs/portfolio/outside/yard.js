@@ -19,11 +19,11 @@ const yardView = {
   width: 6.88,
 };
 
-export function outdoors({ canvas, renderer, software, sound, reduce, request, active }) {
+export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce, request, active }) {
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(40, 1, 0.025, 72);
   const { lamp, work, wall, coupe, clearView } = street(scene);
-  workshop(scene, request);
+  const doorway = workshop(scene, request, software, roomAtlas);
   const entrance = new T.Box3(vec(-1.33, 0.02, 9.3), vec(1.75, 2.66, 9.6));
   const volvo = volvo240(),
     rv = coachmen();
@@ -34,6 +34,29 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
   scene.add(volvo.root, rv.root);
   reflections(scene);
   const models = { volvo, rv };
+  // Test the line to a marker against the other parked vehicle in its own
+  // coordinates. A tap on a visible corner can still open the real mesh.
+  const blockers = [
+    [volvo.root, new T.Box3(vec(-0.87, 0.18, -2.25), vec(0.87, 1.31, 2.2))],
+    [rv.root, new T.Box3(vec(-1.19, 0.23, -3.72), vec(1.19, 3.19, 1.81))],
+    [rv.root, new T.Box3(vec(-1.04, 0.31, 1.81), vec(1.04, 2.22, 3.27))],
+    [rv.root, new T.Box3(vec(-1.09, 2.22, 1.81), vec(1.09, 3.11, 3.49))],
+  ];
+  const sightline = new T.Ray(),
+    intercept = vec();
+  function obscured(to, target) {
+    for (const [root, bounds] of blockers) {
+      if (root === models[to]?.root) continue;
+      const { origin, direction } = sightline;
+      root.worldToLocal(origin.copy(camera.position));
+      root.worldToLocal(direction.copy(target)).sub(origin);
+      const range = direction.lengthSq();
+      direction.normalize();
+      if (sightline.intersectBox(bounds, intercept) && origin.distanceToSquared(intercept) < range)
+        return true;
+    }
+    return false;
+  }
   const filmPass = film(renderer, software);
   let key,
     type,
@@ -236,6 +259,10 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
           back,
         );
       }
+      if (!type && obscured(pin.to, p)) {
+        link.hidden = true;
+        continue;
+      }
       p.project(camera);
       const x = (pin.x = (p.x + 1) * w * 0.5),
         y = (pin.y = (1 - p.y) * h * 0.5);
@@ -277,10 +304,12 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     const { center, distance, yaw, pitch, height, width } = view;
 
     const rear = type ? 0 : 0.5 - 0.5 * Math.cos(cameraState.dx);
-    const tilt = pitch + cameraState.dy + 0.088 * rear,
+    const tilt = pitch + cameraState.dy + 0.162 * rear,
       turn = yaw + cameraState.dx + 0.286 * rear;
-    const r = distance * Math.cos(tilt);
-    const offset = vec(r * Math.sin(turn), distance * Math.sin(tilt), r * Math.cos(turn));
+    // Step back past the tail of the longer vehicle on the return arc.
+    const radius = distance + 2.74 * rear;
+    const r = radius * Math.cos(tilt);
+    const offset = vec(r * Math.sin(turn), radius * Math.sin(tilt), r * Math.cos(turn));
     const eye = view.station ? model.root.localToWorld(vec(...view.station)) : offset.clone().add(center);
     const margin = portrait
       ? 0
@@ -317,6 +346,7 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     camera.lookAt(next.center);
     camera.setViewOffset(w, h, w * next.x, h * next.y, w, h);
     camera.updateMatrixWorld();
+    doorway(camera, entrance, key === "driveway" || key === "rv" || key === "frame" || animating);
     place(w, h);
   }
   function updateLight() {

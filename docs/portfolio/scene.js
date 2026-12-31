@@ -241,16 +241,20 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
     ["driveway", { load: () => import("./outside/yard.js") }],
     ["road", { load: () => import("./road/trip.js") }],
   ]);
-  function enterRoom() {
+  function roomAtlas() {
+    if (texture) return texture;
     texture = details();
     prints(texture);
     paintArcade(texture, 0);
     paintWord(texture, word, step);
+    return texture;
+  }
+  function enterRoom() {
     room = createGarage(canvas, gl, request, {
       device,
       bindCamera,
       exhibit: inspector.setup,
-      atlas: () => texture,
+      atlas: roomAtlas,
       stereo: false,
       model: (draft) =>
         buildWorkshop(draft, null, (m) => {
@@ -279,6 +283,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
       .then(async ({ outdoors }) => {
         const world = outdoors({
           ...device,
+          roomAtlas,
           canvas,
           request,
           reduce,
