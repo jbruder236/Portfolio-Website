@@ -5,7 +5,7 @@ import { group, mesh, finish, turn, half, plane, drawing } from "./parts.js";
 import { discFinish, optic, windscreen, tourerMark } from "../../web/tourer.js";
 import { panels, gsScreen } from "../../web/gs.js";
 import { outfit } from "./rider.js";
-import { badge } from "./cars.js";
+import { badge } from "./finishes.js";
 
 const { metal, lacquer, rubber, leather, glass, tread, tailLens, reflector } = paint;
 const black = 0x181a20,

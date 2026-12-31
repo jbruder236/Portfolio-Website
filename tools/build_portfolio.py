@@ -103,6 +103,8 @@ FILES = (
     "portfolio/arcade/cars.js",
     "portfolio/arcade/body-panels.js",
     "portfolio/arcade/glazing.js",
+    "portfolio/arcade/ranger.js",
+    "portfolio/arcade/finishes.js",
     "portfolio/arcade/wheels.js",
     "portfolio/arcade/circuit.js",
     "portfolio/arcade/tyres.js",

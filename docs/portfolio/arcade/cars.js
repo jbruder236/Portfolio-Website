@@ -1,168 +1,9 @@
 import { wheel } from "./wheels.js";
 import { cabin } from "./glazing.js";
 import { bonnet, coachwork, formedBox as box, patch, profile, wings } from "./body-panels.js";
-import { group, disc, oval, ring, rod, hose, plane, batch, half, finish, drawing } from "./parts.js";
-
-// Fine fluting and a bright bowl behind the lens. One grayscale moulding
-// serves the clear, red and amber plastics on a car.
-function optics(headlight) {
-  return drawing(288, 176, (g, w, h) => {
-    const sky = g.createLinearGradient(0, 0, 0, h);
-    for (const [t, a] of [
-      [0, "#5c626a"],
-      [0.12, "#abb2b7"],
-      [0.29, "#f4f5fa"],
-      [0.38, "#c2c6d0"],
-      [0.47, "#7e8287"],
-      [0.56, "#d9d9d3"],
-      [0.78, "#f3f2dd"],
-      [0.94, "#b0afa6"],
-      [1, "#656262"],
-    ])
-      sky.addColorStop(t, a);
-    g.fillStyle = sky;
-    g.fillRect(0, 0, w, h);
-    g.save();
-    g.translate(w * 0.5, h * 0.51);
-    g.scale(1.72, 0.812);
-    const bowl = g.createRadialGradient(0, 0, 0, 0, 0, 100);
-    for (const [t, c] of [
-      [0, "#77757463"],
-      [0.18, "#fffffd86"],
-      [0.25, "#edede87d"],
-      [0.43, "#7978722b"],
-      [0.62, "#fffde95f"],
-      [0.76, "#2a27253d"],
-      [1, "#52576300"],
-    ])
-      bowl.addColorStop(t, c);
-    g.fillStyle = bowl;
-    g.fillRect(-120, -98, 240, 196);
-    g.restore();
-    for (const sign of [-1, 1]) {
-      g.save();
-      g.translate(144, 87);
-      g.scale(sign, 1);
-      g.fillStyle = "#44495565";
-      g.beginPath();
-      g.moveTo(119, -49);
-      g.lineTo(80, -37);
-      g.lineTo(58, 24);
-      g.lineTo(112, 42);
-      g.fill();
-      g.fillStyle = "#fff9dcac";
-      g.beginPath();
-      g.moveTo(27, -36);
-      g.lineTo(104, -42);
-      g.lineTo(66, 4);
-      g.lineTo(2, -4);
-      g.fill();
-      g.restore();
-    }
-    g.fillStyle = "#696e745a";
-    g.fillRect(123, 79, 42, 16);
-    g.fillStyle = "#fffeded2";
-    g.fillRect(129, 81, 28, 9);
-    for (let y = 0; y < h;) {
-      const dy = headlight ? (y === 0 || y > 131 ? 27 : y === 27 ? 42 : 69) : 20;
-      for (let x = 0; x < w;) {
-        const dx = headlight ? (x < 52 || x > 218 ? 5 : y === 27 ? 9 : 14) : 12;
-        const flute = g.createLinearGradient(x, 0, x + dx, 0);
-        flute.addColorStop(0, "#12111d88");
-        flute.addColorStop(0.26, "#34343c28");
-        flute.addColorStop(0.78, "#ffffffe0");
-        flute.addColorStop(1, "#dad9ca56");
-        g.fillStyle = flute;
-        g.fillRect(x, y, dx, dy);
-        if (!headlight) {
-          g.fillStyle = "#ffffffa8";
-          g.fillRect(x + 2, y + 3, 6, 6);
-          g.fillStyle = "#2827368c";
-          g.fillRect(x + 3, y + 12, 5, 5);
-        }
-        x += dx;
-      }
-      g.fillStyle = "#28273585";
-      g.fillRect(0, y, w, 2);
-      g.fillStyle = "#f9f9ff91";
-      g.fillRect(0, y + 2, w, 2);
-      y += dy;
-    }
-    g.lineWidth = 12;
-    g.strokeStyle = "#22233290";
-    g.strokeRect(0, 0, w, h);
-    g.lineWidth = 3;
-    g.strokeStyle = "#fffaeaa8";
-    g.strokeRect(7, 7, w - 14, h - 14);
-  });
-}
-
-// Project a rounded housing onto its face. The stock UVs on the flat
-// portion of a fillet would show only the very centre of the reflector.
-function lens(parent, material, x, y, z, w, h, d, r) {
-  const part = box(parent, material, x, y, z, w, h, d, r);
-  const { position: p, normal: n, uv } = part.geometry.attributes;
-  for (let i = 0; i < p.count; i++) {
-    const rear = n.getZ(i) < 0;
-    uv.setXY(i, 0.5 + (p.getX(i) * (rear ? -1 : 1)) / w, 0.5 + p.getY(i) / h);
-  }
-  return part;
-}
-
-function paint(spec, parked) {
-  const head = optics(true),
-    color = optics(false);
-  const facets = { map: color, emissiveMap: color };
-
-  return {
-    body: finish(spec.color, 0.23, 0.38, { vertexColors: true }),
-    black: finish(0x14151a, 0.39, 0.26),
-    trim: finish(0x292934, 0.46, 0.19),
-    glass: finish(0x162235, 0.095, 0.7),
-    rubber: finish(0x161719, 0.79, 0.06),
-    chrome: finish(0xd2d4d6, 0.16, 0.91),
-    rim: finish(0xbcb9b5, 0.32, 0.78),
-    rotor: finish(0x595a62, 0.58, 0.63),
-    lamp: finish(0xe1e3e6, 0.19, 0.19, {
-      map: head,
-      bumpMap: head,
-      bumpScale: 0.007,
-      emissiveMap: head,
-      emissive: 0xfff3d5,
-      emissiveIntensity: parked ? 0.14 : 0.51,
-    }),
-    tail: finish(0xe1241d, 0.19, 0.21, {
-      ...facets,
-      emissive: 0xdf0420,
-      emissiveIntensity: parked ? 0.07 : 0.25,
-    }),
-    stop: finish(0xe3251c, 0.19, 0.19, {
-      ...facets,
-      emissive: 0xff0b0d,
-      emissiveIntensity: parked ? 0.07 : 0.31,
-    }),
-    indicator: finish(0xff953a, 0.19, 0.18, {
-      ...facets,
-      emissive: 0xe84d08,
-      emissiveIntensity: parked ? 0.13 : 0.29,
-    }),
-    clear: finish(0xd6d6cd, 0.18, 0.33, { map: color }),
-  };
-}
-
-export function badge(parent, x, y, z, w, h, title, fg, bg, back = false) {
-  const map = drawing(512, 160, (c, w, h) => {
-    c.fillStyle = bg;
-    c.fillRect(0, 0, w, h);
-    c.textAlign = "center";
-    c.fillStyle = fg;
-    c.font = "900 125px Arial, sans-serif";
-    c.fillText(title, w / 2, 126, w - 40);
-  });
-  const panel = plane(parent, finish(0xffffff, 0.36, 0.15, { map }), x, y, z, w, h);
-  if (back) panel.rotation.y = Math.PI;
-  return panel;
-}
+import { group, disc, oval, ring, rod, hose, batch, half, finish } from "./parts.js";
+import { badge, lens, paint, plate } from "./finishes.js";
+import { ranger } from "./ranger.js";
 
 function headrest(parent, m, cloth, slats, back = false) {
   for (const i of [-1, 1]) {
@@ -291,10 +132,10 @@ function lower(parent, m, d) {
       parent,
       m.body,
       0,
-      (belt + base) * 0.5,
+      (belt + base) * 0.5 - 0.064,
       (l - 0.42) / 2,
       w * 2 - 0.512,
-      belt - base - 0.102,
+      belt - base - 0.251,
       l + 0.352,
       0.043,
     );
@@ -312,7 +153,7 @@ function lower(parent, m, d) {
     );
   for (const end of [-1, 1]) {
     const tail = truck && end < 0,
-      h = (belt - base) * (tail ? 1 : zcar && end > 0 ? 0.563 : 0.89);
+      h = (belt - base) * (tail ? 1 : truck ? 0.755 : zcar && end > 0 ? 0.563 : 0.89);
     box(
       parent,
       m.body,
@@ -341,6 +182,7 @@ function lower(parent, m, d) {
     );
   }
   box(parent, m.black, 0, base - 0.034, 0, w * 1.27, 0.083, l * 1.53, 0.025, 1);
+  if (truck) return;
   for (let i = 0; i < (zcar ? 2 : 1); i++) {
     const x = -w * 0.666 + i * 0.076;
     disc(parent, m.chrome, x, base - 0.013, -l + 0.09, 0.036, 0.39);
@@ -506,7 +348,7 @@ function nissan(parent, m, d, lifts) {
     lens(parent, m.stop, s * 0.871, 0.468, -l + 0.29, 0.018, 0.041, 0.163, 0.005);
   }
   badge(parent, 0, 0.733, -l - 0.09, 0.238, 0.048, "300ZX", "#181921", "#991e20", true);
-  badge(parent, 0, 0.599, -l - 0.085, 0.335, 0.166, "JB  31", "#101329", "#ecebd8", true);
+  plate(parent, m, 0.599, -l - 0.103, "31");
   badge(parent, 0.694, 0.804, -l - 0.05, 0.157, 0.027, "NISSAN", "#eee", "#222326", true);
 }
 
@@ -557,64 +399,12 @@ function volvo(parent, m, d) {
     box(parent, m.trim, s * 0.848, 0.669, -l + 0.009, 0.016, 0.009, 0.16);
     box(parent, m.black, s * 0.733, 0.238, l - 0.022, 0.121, 0.085, 0.061);
   }
-  badge(parent, 0, 0.348, l + 0.143, 0.337, 0.135, "JB  240", "#192436", "#efeeda");
-  box(parent, m.black, 0, 0.615, -l - 0.032, 0.542, 0.207, 0.062, 0.016);
-  badge(parent, 0, 0.613, -l - 0.071, 0.345, 0.139, "JB  240", "#192436", "#efeeda", true);
+  plate(parent, m, 0.357, l + 0.165, "240");
+  box(parent, m.body, 0, 0.619, -l - 0.031, 0.758, 0.274, 0.073, 0.019);
+  plate(parent, m, 0.627, -l - 0.092, "240");
   badge(parent, 0.532, 0.858, -l - 0.032, 0.238, 0.041, "VOLVO", "#f4f6fa", "#2c2b32", true);
   badge(parent, -0.565, 0.858, -l - 0.032, 0.144, 0.041, "240", "#f4f6fa", "#2c2b32", true);
   box(parent, m.black, 0, 0.757, -l - 0.023, 0.271, 0.04, 0.038, 0.01);
-}
-
-function ranger(parent, m, d) {
-  const { l, w, belt } = d;
-  box(parent, m.chrome, 0, 0.445, l + 0.046, w * 2 + 0.067, 0.203, 0.209, 0.044);
-  box(parent, m.trim, 0, 0.321, l + 0.077, w * 2 + 0.032, 0.13, 0.125, 0.033);
-  box(parent, m.black, 0, 0.743, l + 0.047, 0.888, 0.349, 0.063, 0.021);
-  for (let i = -5; i <= 5; i++) box(parent, m.rim, i * 0.075, 0.732, l + 0.089, 0.016, 0.324, 0.022);
-  for (let i = -2; i <= 2; i++) box(parent, m.chrome, 0, 0.737 + i * 0.068, l + 0.1, 0.896, 0.028, 0.022);
-  const logo = (z) => {
-    disc(parent, m.chrome, 0, 0.749, z, 0.063, 0.018).scale.x = 2.04;
-    disc(parent, m.glass, 0, 0.749, z + Math.sign(z) * 0.012, 0.055, 0.017).scale.x = 2.04;
-    badge(parent, 0, 0.749, z + Math.sign(z) * 0.023, 0.172, 0.058, "Ford", "#fff", "#203557", z < 0);
-  };
-  logo(l + 0.115);
-  for (const s of [-1, 1]) {
-    lens(parent, m.lamp, s * 0.608, 0.773, l + 0.048, 0.316, 0.197, 0.073, 0.022);
-    lens(parent, m.indicator, s * 0.607, 0.623, l + 0.047, 0.306, 0.082, 0.068, 0.013);
-    lens(parent, m.indicator, s * 0.815, 0.758, l - 0.023, 0.109, 0.241, 0.176, 0.019);
-    box(parent, m.trim, s * 0.79, 0.767, -l - 0.023, 0.174, 0.395, 0.092, 0.02);
-    lens(parent, m.stop, s * 0.79, 0.829, -l - 0.064, 0.154, 0.227, 0.048, 0.016);
-    lens(parent, m.clear, s * 0.79, 0.666, -l - 0.066, 0.152, 0.077, 0.047, 0.015);
-    lens(parent, m.stop, s * 0.79, 0.593, -l - 0.064, 0.148, 0.046, 0.048, 0.015);
-    box(parent, m.trim, s * (w - 0.02), belt + 0.024, (-l - 0.399) / 2, 0.084, 0.046, l - 0.38, 0.014);
-    box(parent, m.black, s * 0.697, 0.764, -l - 0.035, 0.011, 0.421, 0.013);
-  }
-  box(parent, m.black, 0, 0.338, l + 0.165, 0.665, 0.113, 0.022, 0.009);
-  box(parent, m.trim, 0, 0.321, l + 0.192, 0.48, 0.043, 0.021, 0.006);
-  for (const s of [-1, 1]) {
-    box(parent, m.black, s * 0.619, 0.326, l + 0.15, 0.256, 0.096, 0.044, 0.019);
-    lens(parent, m.clear, s * 0.619, 0.326, l + 0.176, 0.204, 0.064, 0.016, 0.014);
-    const edge = s * 0.912;
-    rod(parent, m.chrome, [edge, 0.249, -0.641], [edge, 0.249, 0.876], 0.044, 14);
-    box(parent, m.rubber, edge, 0.287, 0.083, 0.118, 0.029, 0.897, 0.009);
-    for (const z of [-0.63, 0.867]) rod(parent, m.chrome, [s * 0.77, 0.301, z], [edge, 0.249, z], 0.043);
-  }
-  // Recessed, ribbed pickup bed.
-  const bed = l - 0.395,
-    cz = -0.414 - bed / 2;
-  box(parent, m.rubber, 0, 0.626, cz, 1.47, 0.046, bed - 0.06, 0.009);
-  for (const side of [-1, 1]) box(parent, m.trim, 0.616 * side, 0.699, -d.axle, 0.19, 0.25, 0.783, 0.085);
-  for (let i = -9; i <= 9; i++) box(parent, m.trim, 0.07 * i, 0.653, cz, 0.024, 0.017, bed - 0.118);
-  box(parent, m.body, 0, 0.883, -0.367, w * 2 - 0.18, 0.534, 0.099, 0.021);
-  box(parent, m.trim, 0, 0.999, -l + 0.02, w * 2 - 0.077, 0.053, 0.095, 0.019);
-  box(parent, m.black, 0, 0.89, -l - 0.053, 0.212, 0.068, 0.054, 0.017);
-  logo(-l - 0.063);
-  box(parent, m.chrome, 0, 0.426, -l - 0.043, w * 2 + 0.064, 0.173, 0.205, 0.043);
-  box(parent, m.trim, 0, 0.526, -l - 0.069, w * 2 + 0.056, 0.052, 0.181, 0.019);
-  badge(parent, 0, 0.434, -l - 0.149, 0.35, 0.131, "JB  XLT", "#13213c", "#f3f0d7", true);
-  badge(parent, 0.441, 0.637, -l - 0.063, 0.26, 0.049, "RANGER", "#eee", "#27282d", true);
-  badge(parent, -0.514, 0.636, -l - 0.063, 0.119, 0.049, "XLT", "#eee", "#27282d", true);
-  lens(parent, m.stop, 0, 1.61, -0.38, 0.317, 0.048, 0.041, 0.012);
 }
 
 export function car(spec, { open = false, parked = open } = {}) {
@@ -625,15 +415,15 @@ export function car(spec, { open = false, parked = open } = {}) {
     truck,
     zcar,
     w: truck ? 0.89 : zcar ? 0.866 : 0.86,
-    l: truck ? 2.383 : zcar ? 2.163 : 2.319,
-    r: truck ? 0.35 : 0.311,
-    axle: truck ? 1.47 : zcar ? 1.205 : 1.338,
-    top: truck ? 1.625 : zcar ? 1.261 : 1.423,
-    belt: truck ? 0.98 : zcar ? 0.826 : 0.91,
+    l: truck ? 2.244 : zcar ? 2.163 : 2.319,
+    r: truck ? 0.348 : 0.311,
+    axle: truck ? 1.41732 : zcar ? 1.205 : 1.338,
+    top: truck ? 1.59 : zcar ? 1.261 : 1.423,
+    belt: truck ? 1.07 : zcar ? 0.826 : 0.91,
     windscreen: truck ? 1.068 : zcar ? 1.056 : 0.932,
     roofFront: truck ? 0.569 : zcar ? 0.272 : 0.428,
-    roofBack: truck ? -0.314 : zcar ? -0.732 : -1.166,
-    tail: truck ? -0.414 : zcar ? -1.968 : -1.592,
+    roofBack: truck ? -0.258 : zcar ? -0.732 : -1.166,
+    tail: truck ? -0.362 : zcar ? -1.968 : -1.592,
   };
   const m = paint(spec, parked),
     root = group(),
@@ -668,7 +458,7 @@ export function car(spec, { open = false, parked = open } = {}) {
   const original = wheel(m, d.r, spec.kind);
   for (const s of [-1, 1])
     for (const end of [-1, 1]) {
-      const hub = group(root, s * (d.w - 0.092), d.r, end * d.axle);
+      const hub = group(root, s * (truck ? 0.744 : d.w - 0.092), d.r, end * d.axle);
       const rotor = group(hub),
         wheel = original.clone();
       wheel.rotation.y = s * half;
@@ -678,7 +468,7 @@ export function car(spec, { open = false, parked = open } = {}) {
   // Tail lamp centres for the light spread in the chase camera.
   const lamps = {
     x: truck ? 0.79 : zcar ? 0.597 : 0.767,
-    y: truck ? 0.813 : zcar ? 0.71 : 0.611,
+    y: truck ? 0.806 : zcar ? 0.71 : 0.611,
     z: -d.l - 0.136,
     width: zcar ? 0.88 : truck ? 0.56 : 0.476,
   };

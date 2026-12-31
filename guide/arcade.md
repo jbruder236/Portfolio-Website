@@ -228,6 +228,13 @@ have a domed centre. The Ranger wears the silver steel wheels shown on
 The tread and tyre lettering are drawn onto the sidewalls and shoulders
 in code. The wheelhouses stop above the road, even in the floor reflection.
 
+The [pickup](../docs/portfolio/arcade/ranger.js) uses the regular cab and
+short bed proportions from [Ford's 1999 table](https://www.therangerstation.com/resources/pdf_documents/1999_ford_ranger_brochure.pdf#page=20).
+Its 111.6-inch wheelbase also sets the contact points in the driving model.
+The grille and lamps draw on [another 1999 Ranger](https://bringatrailer.com/listing/1999-ford-ranger-17/).
+The blue finish, straight bed sides, steps and rear receiver are styling
+choices. All plates in the game use fictional Garage Seven numbers.
+
 The [ST4 bodywork](../docs/web/tourer.js) is shared across the garage,
 showroom and track. The [2001 ST4 gallery](https://bringatrailer.com/listing/2001-ducati-st4-4/)
 helped shape the shoulder vents, scalloped tank and offset projector.

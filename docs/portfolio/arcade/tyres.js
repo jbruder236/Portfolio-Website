@@ -5,7 +5,7 @@ import { HALF_ROAD, KERB, RAIL, bridgeDeck } from "./circuit.js";
 const spans = {
   z31: [1.205, 0.774],
   240: [1.338, 0.768],
-  ranger: [1.47, 0.798],
+  ranger: [1.41732, 0.744],
   st4: [0.722, 0],
   gs: [0.751, 0],
   ktm: [0.74, 0],

@@ -116,8 +116,8 @@ export function extrude(parent, m, outline, depth, bevel = 0) {
   geometry.translate(0, 0, -depth / 2);
   return mesh(parent, m, geometry);
 }
-export function plane(parent, m, x, y, z, w, h) {
-  return mesh(parent, m, new T.PlaneGeometry(w, h), x, y, z);
+export function plane(parent, m, x, y, z, w, h, columns = 1) {
+  return mesh(parent, m, new T.PlaneGeometry(w, h, columns), x, y, z);
 }
 
 // Combine static parts that share a finish. This leaves moving controls,
