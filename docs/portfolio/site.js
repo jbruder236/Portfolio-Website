@@ -15,7 +15,9 @@ const closeMenu = () => menu.close();
 let page,
   scene,
   game,
-  launching = false;
+  launching = false,
+  launchId = 0;
+const isDrive = (hash = location.hash) => hash === "#arcade/drive" || hash === "#arcade/drive/300zx";
 
 const notes = fieldNotes();
 const mixer = createMixer(sound, () => scene?.light());
@@ -61,6 +63,16 @@ const oldSections = new Map([
 function navigate(recenter = false) {
   const destination = oldSections.get(location.hash);
   if (destination) history.replaceState(history.state, "", destination);
+  const drive = isDrive();
+  if (launching && launching !== location.hash) {
+    closeGame();
+    // Keep the opened cabinet and control view, including full screen.
+    if (location.hash === "#arcade") return;
+  }
+  if (drive && page === "arcade" && !notes.open && !menu.open) {
+    startGame(true);
+    return;
+  }
   const note = notes.key();
   // Opening a note from the page should leave the demonstrator alone.
   // In particular, keep the selected track, camera and control positions.
@@ -72,12 +84,12 @@ function navigate(recenter = false) {
   if (notes.open) notes.show();
   const room = location.hash === "#lights/room";
   body.classList.toggle("light-room", room);
-  const name =
-    note || (room ? "lights" : tripKey() ? "road" : outsideKey() ? "driveway" : location.hash.slice(1));
+  const name = drive
+    ? "arcade"
+    : note || (room ? "lights" : tripKey() ? "road" : outsideKey() ? "driveway" : location.hash.slice(1));
   const section = sections.find((el) => el.id === name) || sections[0];
   if (name === "driveway") describe(section);
   if (name === "road") openPrint(section);
-  if (launching && (note || section.id !== "arcade")) closeGame();
   if (menu.open) closeMenu();
   const previous = page;
   page = section.id;
@@ -120,6 +132,7 @@ function navigate(recenter = false) {
             : "3D garage. Drag or use arrow keys to look around. Pinch or press plus or minus to zoom. Home resets the view. Tab to highlighted objects or open the menu for the project list.",
   );
   scene?.select(page, recenter);
+  if (drive && scene) startGame(false);
   if (note) notes.show(note);
 }
 
@@ -127,6 +140,11 @@ let resetOnEntry = false;
 document.addEventListener("click", (event) => {
   const link = event.target.closest("a[href^='#']");
   if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey) return;
+  if (isDrive(link.hash) && !event.altKey) {
+    event.preventDefault();
+    play(link.hash);
+    return;
+  }
   if (link.matches(".read-notes") && !event.altKey) {
     event.preventDefault();
     history.pushState({ fromProject: page }, "", link.hash);
@@ -216,7 +234,9 @@ writeWord();
 
 const launchButton = $("#play");
 function closeGame() {
+  launchId++;
   launching = false;
+  document.title = $("#arcade h2").textContent.trim().replace(/\.$/, "") + " · James Bruder";
   game?.close();
   body.classList.remove("launching", "playing");
   scene?.suspend(false);
@@ -226,31 +246,46 @@ function closeGame() {
   if (page === "arcade" && document.hasFocus())
     (body.classList.contains("full") ? $("#garage") : launchButton).focus({ preventScroll: true });
 }
-async function play() {
+function play(hash = "#arcade/drive") {
   if (launching || !scene) return;
-  launching = true;
+  history.pushState({ fromDrive: location.hash }, "", hash);
+  navigate();
+}
+function exitGame() {
+  if (!launching) return;
+  if (history.state?.fromDrive) history.back();
+  else location.replace(launching.endsWith("/300zx") ? "#driveway/300zx" : "#arcade");
+}
+async function startGame(fromCabinet) {
+  if (launching || !scene || !isDrive()) return;
+  const id = ++launchId;
+  launching = location.hash;
+  const nissan = launching.endsWith("/300zx");
   launchButton.disabled = true;
-  const wait = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 780;
+  const wait = fromCabinet && !matchMedia("(prefers-reduced-motion: reduce)").matches ? 780 : 0;
   try {
     body.classList.add("launching");
-    scene.zoomIn();
+    if (fromCabinet) scene.zoomIn();
     sound.pause(true);
     const [{ createGame }] = await Promise.all([
       import("./arcade/game.js"),
       new Promise((res) => setTimeout(res, wait)),
     ]);
-    if (!launching || page !== "arcade") return;
-    game ??= createGame($("#game"), closeGame, scene.cabinet);
+    if (id !== launchId || launching !== location.hash) return;
+    game ??= createGame($("#game"), exitGame, scene.cabinet);
     scene.suspend(true);
-    game.open(sound.muted);
+    game.open(sound.muted, nissan);
+    document.title = "Garage Seven · James Bruder";
     body.classList.add("playing");
   } catch (error) {
+    if (id !== launchId) return;
     console.warn("Could not start Garage Seven", error);
     closeGame();
+    history.replaceState(null, "", "#arcade");
     launchButton.lastChild.textContent = "Retry Garage Seven";
   }
 }
-launchButton.onclick = play;
+launchButton.onclick = () => play();
 
 function fallback() {
   mixer.fallback();
@@ -271,6 +306,7 @@ import("./scene.js")
       play,
     });
     if (!scene) fallback();
+    else if (isDrive()) startGame(false);
     else if (stage) scene.write(example, stage);
   })
   .catch((error) => {

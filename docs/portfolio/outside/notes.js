@@ -1,7 +1,11 @@
 // Shareable stops work with browser Back and the project menu. Keep the
 // text available when a small device can't create the WebGL scene.
 const stops = {
-  driveway: ["The driveway", "Lift the hood of my Volvo or step inside the RV rebuild."],
+  driveway: ["The driveway", "Lift the Volvo’s hood, step inside the RV or turn to find the red Z."],
+  "300zx": [
+    "Nissan 300ZX",
+    "My ’86 Z has a five-speed and a naturally aspirated V6. Tap a headlight to raise the pair, then take it out on track.",
+  ],
   volvo: [
     "Volvo 240",
     "Start the B230F and pick a part. I slowed the highlights down so you can follow the spark, air and coolant.",
@@ -62,15 +66,24 @@ const stops = {
 // Some browsers can display renders of the model but cannot
 // turn it or operate its switches. Keep each stop useful in that case.
 const captions = {
-  driveway: "Under the hood of my Volvo 240 and inside the Coachmen I rebuilt.",
-  volvo: "The B230F is a four-cylinder redblock. Its intake runners curve along one side of the valve cover, and the exhaust manifold sits on the other.",
+  driveway: "My Volvo 240 and Nissan 300ZX share the driveway with the Coachmen I rebuilt.",
+  "300zx":
+    "On my ’86 Z you can still see the tops of the headlights when they’re folded down. Under the hood is a naturally aspirated V6.",
+  volvo:
+    "The B230F is a four-cylinder redblock. Its intake runners curve along one side of the valve cover, and the exhaust manifold sits on the other.",
   rv: "Above the windshield of my Coachmen, the plywood follows a tight curve. I had to rebuild the structure beneath the skin.",
-  aisle: "My drawing of the replacement cab-over sits on the dinette table. The battery and inverter fit under the benches.",
-  power: "The dinette hides a run of cables. One crosses the aisle, passes through the panel and climbs the wall to the ceiling light.",
-  inverter: "The Victron Phoenix 12/1200 converts the house battery’s DC power to AC. It fits under the opposite bench.",
-  breakers: "Six breakers share the enclosure with two rows of screw terminals. The wiring comes in along the bottom edge.",
-  monitor: "The switch labels line up with the contacts on the green board. Four LEDs serve as a gauge for every tank and the battery.",
-  galley: "I wrapped the dark green tile around the sink. Under the window, the pattern carries from the stove to the steel basin.",
+  aisle:
+    "My drawing of the replacement cab-over sits on the dinette table. The battery and inverter fit under the benches.",
+  power:
+    "The dinette hides a run of cables. One crosses the aisle, passes through the panel and climbs the wall to the ceiling light.",
+  inverter:
+    "The Victron Phoenix 12/1200 converts the house battery’s DC power to AC. It fits under the opposite bench.",
+  breakers:
+    "Six breakers share the enclosure with two rows of screw terminals. The wiring comes in along the bottom edge.",
+  monitor:
+    "The switch labels line up with the contacts on the green board. Four LEDs serve as a gauge for every tank and the battery.",
+  galley:
+    "I wrapped the dark green tile around the sink. Under the window, the pattern carries from the stove to the steel basin.",
 };
 
 const frameStory = {
@@ -81,10 +94,11 @@ const frameStory = {
 };
 export const equipment = ["battery", "inverter", "breakers", "monitor"];
 const walk = {
+  "300zx": ["300zx"],
   volvo: ["volvo", "spark", "intake", "cooling"],
   rv: ["rv", "frame", "house", "aisle", "galley", "power", ...equipment],
 };
-export const vehicle = (key) => (walk.volvo.includes(key) ? "volvo" : walk.rv.includes(key) ? "rv" : "");
+export const vehicle = (key) => Object.keys(walk).find((model) => walk[model].includes(key)) || "";
 export const route = (key) => {
   if (key === "home") return "#home";
   const parent = vehicle(key);
@@ -143,16 +157,20 @@ export function describe(section) {
     if (captions[key]) {
       note.replaceChildren(
         Object.assign(document.createElement("span"), { className: "live-note", textContent: story }),
-        Object.assign(document.createElement("span"), { className: "still-note", textContent: captions[key] }),
+        Object.assign(document.createElement("span"), {
+          className: "still-note",
+          textContent: captions[key],
+        }),
       );
     }
   }
   const cycle = walk[type] || walk.volvo;
   const next = cycle[(cycle.indexOf(key) + 1) % cycle.length];
   const link = section.querySelector("#next-stop");
-  link.href = route(next);
+  link.href = key === "300zx" ? "#arcade/drive/300zx" : route(next);
   const labels = {
     driveway: "Volvo 240",
+    "300zx": "Drive the Z",
     rv: "See the frame",
     frame: "Inside",
     volvo: "Trace the spark",
@@ -162,6 +180,8 @@ export function describe(section) {
   link.querySelector("span").textContent = labels[key] || stops[next][0];
   section.querySelector("#repair").hidden = key !== "frame";
   section.querySelector("#panel-test").hidden = key !== "monitor";
+  section.querySelector("#popups").hidden = key !== "300zx";
+  section.querySelector("#find-z").hidden = !!type;
   section.querySelector("#ignition").hidden = type !== "volvo";
   section.querySelector("#cabin-light").hidden = !["house", "aisle", "galley", "power"].includes(key);
   section.querySelector("#next-vehicle").hidden = !!type;

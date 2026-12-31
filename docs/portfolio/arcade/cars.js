@@ -213,15 +213,33 @@ function wheel(m, r, type) {
   disc(w, m.black, 0, 0, 0, rim, 0.172, 40);
   disc(w, m.rotor, 0, 0, 0.088, rim - 0.027, 0.007, 40);
   ring(w, m.chrome, 0, 0, 0.105, rim, 0.011, 40);
-  ring(w, m.rim, 0, 0, 0.097, rim - 0.014, 0.018, 40);
+  if (type !== "coupe") ring(w, m.rim, 0, 0, 0.097, rim - 0.014, 0.018, 40);
   disc(w, m.rim, 0, 0, 0.121, 0.054, 0.043, 24);
-  const count = type === "coupe" ? 16 : type === "sedan" ? 14 : 5;
+  if (type === "coupe") {
+    // Flat, turned face with a dozen rectangular vents and five lug pockets.
+    disc(w, m.black, 0, 0, 0.096, 0.177, 0.006, 48);
+    ring(w, m.rim, 0, 0, 0.114, 0.183, 0.009, 48, 6);
+    disc(w, m.rim, 0, 0, 0.108, 0.148, 0.024, 48);
+    ring(w, m.chrome, 0, 0, 0.122, 0.147, 0.004, 48, 6);
+    for (let i = 0; i < 12; i++) {
+      const slot = group(w);
+      slot.rotation.z = (i * turn) / 12;
+      box(slot, m.rim, 0, 0.164, 0.109, 0.012, 0.048, 0.024);
+    }
+    for (let i = 0; i < 5; i++) {
+      const pocket = group(w);
+      pocket.rotation.z = (i * turn) / 5;
+      disc(pocket, m.rotor, 0, 0.079, 0.121, 0.038, 0.009, 10);
+      disc(pocket, m.rubber, 0, 0.081, 0.127, 0.033, 0.004, 10);
+    }
+    disc(w, m.black, 0, 0, 0.142, 0.029, 0.007, 24);
+  }
+  const count = type === "coupe" ? 0 : type === "sedan" ? 14 : 5;
   for (let i = 0; i < count; i++) {
     const a = group(w);
     a.rotation.z = (i * turn) / count;
     const spoke = box(a, m.rim, 0, 0.106, 0.117, type === "pickup" ? 0.063 : 0.027, 0.146, 0.021);
     spoke.rotation.x = -0.095;
-    if (type === "coupe") spoke.rotation.z = 0.123;
     if (type === "pickup") {
       box(a, m.rotor, 0, 0.133, 0.124, 0.024, 0.072, 0.008);
       box(a, m.chrome, 0.023, 0.117, 0.128, 0.008, 0.119, 0.007);
@@ -230,7 +248,16 @@ function wheel(m, r, type) {
   if (type === "sedan") disc(w, m.rim, 0, 0, 0.124, 0.109, 0.016, 32, 0.091);
   for (let i = 0; i < 5; i++) {
     const a = (turn * i) / 5;
-    disc(w, m.black, Math.cos(a) * 0.04, Math.sin(a) * 0.04, 0.142, 0.008, 0.008, 6);
+    disc(
+      w,
+      type === "coupe" ? m.chrome : m.black,
+      Math.cos(a) * 0.04,
+      Math.sin(a) * 0.04,
+      0.142,
+      0.008,
+      0.008,
+      6,
+    );
   }
   disc(w, m.trim, 0, 0, 0.144, 0.023, 0.01, 24);
   return batch(w);
@@ -468,19 +495,38 @@ function lower(parent, m, d) {
     }
     line.push([centre + well, base]);
   }
-  line.push(
-    [l, base],
-    [l, belt - (zcar ? 0.15 : truck ? 0.047 : 0.073)],
-    [l - 0.253, belt - (zcar ? 0.091 : 0.036)],
-    [0.87, belt],
-  );
+  if (zcar)
+    line.push(
+      [l + 0.041, base],
+      [l + 0.041, 0.549],
+      [l - 0.174, profile(d, w, l - 0.174) - 0.027],
+      [l - 0.516, profile(d, w, l - 0.516) - 0.022],
+      [0.87, belt],
+    );
+  else
+    line.push(
+      [l, base],
+      [l, belt - (zcar ? 0.15 : truck ? 0.047 : 0.073)],
+      [l - 0.253, belt - (zcar ? 0.091 : 0.036)],
+      [0.87, belt],
+    );
   if (truck) line.push([-0.28, belt], [-l, belt]);
   else line.push([-1, belt + 0.016], [-l, belt - 0.02]);
   for (const s of [-1, 1]) {
-    const flank = extrude(parent, m.body, line, 0.25, 0.018);
+    const flank = extrude(parent, m.body, line, zcar ? 0.082 : 0.25, 0.018);
     flank.rotation.y = -half;
-    flank.position.x = (w - 0.144) * s;
-    box(parent, m.trim, s * (w - 0.024), base + 0.025, 0, 0.049, 0.081, axle * 2 - 2 * well, 0.015);
+    flank.position.x = (w - (zcar ? 0.06 : 0.144)) * s;
+    box(
+      parent,
+      zcar ? m.body : m.trim,
+      s * (w - 0.024),
+      base + 0.025,
+      0,
+      0.049,
+      0.081,
+      axle * 2 - 2 * well,
+      0.015,
+    );
     for (const z of [-axle, axle]) {
       const points = Array.from({ length: 17 }, (_, i) => {
         const a = (i * Math.PI) / 16;
@@ -496,8 +542,27 @@ function lower(parent, m, d) {
       [axle + well, l],
     ]) {
       const h = truck ? 0.531 : zcar ? 0.47 : 0.554;
-      box(parent, m.black, s * w, h, (from + to) / 2, 0.025, truck ? 0.045 : 0.056, to - from, 0.008);
-      box(parent, m.chrome, s * (w + 0.009), h + 0.025, (from + to) / 2, 0.008, 0.009, to - from);
+      box(
+        parent,
+        zcar ? m.body : m.black,
+        s * w,
+        h,
+        (from + to) / 2,
+        0.025,
+        truck ? 0.045 : 0.056,
+        to - from,
+        0.008,
+      );
+      box(
+        parent,
+        zcar ? m.black : m.chrome,
+        s * (w + 0.009),
+        h + 0.025,
+        (from + to) / 2,
+        0.008,
+        0.009,
+        to - from,
+      );
     }
     const gaps = truck ? [-0.414, -0.352, 1.07] : zcar ? [-0.63, 0.974] : [-1.106, -0.186, 0.897];
     for (const z of gaps) {
@@ -541,13 +606,13 @@ function lower(parent, m, d) {
       (belt + base) * 0.5,
       d.open ? (d.windscreen - l) / 2 : -0.14,
       w * 2 - 0.512,
-      belt - base - (zcar ? 0.224 : 0.13),
+      belt - base - (zcar ? 0.259 : 0.13),
       d.open ? d.windscreen + l - 0.03 : 2 * l - 0.311,
       0.042,
     );
   for (const end of [-1, 1]) {
     const tail = truck && end < 0,
-      h = (belt - base) * (tail ? 1 : zcar && end > 0 ? 0.78 : 0.89);
+      h = (belt - base) * (tail ? 1 : zcar && end > 0 ? 0.563 : 0.89);
     box(
       parent,
       m.body,
@@ -569,8 +634,8 @@ function lower(parent, m, d) {
       d.windscreen + (l - d.windscreen + 0.01) * v,
     ];
   };
-  if (!d.open) patch(parent, m.body, bonnet, 28, 15);
-  for (const s of d.open ? [] : [-1, 1]) {
+  if (!d.open && !zcar) patch(parent, m.body, bonnet, 28, 15);
+  for (const s of d.open || zcar ? [] : [-1, 1]) {
     hose(
       parent,
       m.trim,
@@ -635,6 +700,34 @@ function cabin(parent, m, d) {
     0.037,
     4,
   );
+  if (zcar) {
+    for (const s of [-1, 1]) {
+      box(
+        parent,
+        m.black,
+        s * 0.356,
+        top + 0.031,
+        (roofBack + roofFront) * 0.5,
+        0.634,
+        0.024,
+        0.819,
+        0.012,
+        1,
+      );
+      box(
+        parent,
+        m.glass,
+        s * 0.356,
+        top + 0.041,
+        (roofBack + roofFront) * 0.5,
+        0.601,
+        0.014,
+        0.78,
+        0.006,
+        1,
+      );
+    }
+  }
   for (const [zBottom, zTop, dir] of [
     [windscreen, roofFront, 1],
     [tail, roofBack, -1],
@@ -694,7 +787,7 @@ function cabin(parent, m, d) {
     const post = zcar ? -0.558 : truck ? -0.162 : -0.175;
     const lower = [s * (width(0) + 0.024), start, post];
     const upper = [s * (width(1) + 0.027), top, post - (zcar ? 0.1 : 0)];
-    rod(parent, m.black, lower, upper, truck ? 0.063 : 0.047);
+    rod(parent, zcar ? m.body : m.black, lower, upper, truck ? 0.063 : zcar ? 0.071 : 0.047);
     rod(parent, zcar ? m.black : m.body, side(0.031, 0), side(0.032, 1), zcar ? 0.031 : 0.054);
     if (truck) rod(parent, m.body, side(0, 0), side(0, 1), 0.076);
     rod(parent, m.chrome, side(0, 0.032), side(1, 0.032), 0.008);
@@ -725,63 +818,171 @@ function cabin(parent, m, d) {
   }
 }
 
-function nissan(parent, m, d) {
-  const { l, w } = d;
-  box(parent, m.body, 0, 0.385, l - 0.017, w * 2 + 0.01, 0.235, 0.289, 0.058);
-  box(parent, m.black, 0, 0.565, l + 0.023, w * 2 - 0.036, 0.145, 0.089, 0.028);
-  box(parent, m.black, 0, 0.308, l + 0.128, 1.043, 0.089, 0.02, 0.008);
-  for (let i = -4; i <= 4; i++) box(parent, m.trim, 0.108 * i, 0.308, l + 0.139, 0.011, 0.083, 0.011);
+const liftAngle = 0.372;
+function profile(d, x, z) {
+  const t = (z - d.windscreen) / (d.l - d.windscreen + 0.01);
+  const crease = 0.013 * Math.exp(-(((Math.abs(x) - (0.333 - 0.129 * t)) / 0.039) ** 2));
+  return d.belt + 0.029 - 0.037 * (x / d.w) ** 2 - 0.154 * Math.max(t, 0) ** 1.44 + crease;
+}
+
+// A continuous crown surrounds two real openings. The lower shelf still
+// exposes the top part of the lenses when the mechanisms have retracted.
+function nose(parent, m, d) {
+  const { w, l } = d;
+  const hinge = l - 0.516,
+    lip = l - 0.174;
+  const strip = (x0, x1, z0, z1, n, k, material = m.body, drop = 0) =>
+    patch(
+      parent,
+      material,
+      (u, v) => {
+        const x = x0 + (x1 - x0) * u,
+          z = z0 + (z1 - z0) * v;
+        return [x, profile(d, x, z) + drop, z];
+      },
+      n,
+      k,
+    );
+  strip(-w, w, d.windscreen, hinge, 48, 9);
+  strip(-0.341, 0.341, hinge, lip, 24, 6);
   for (const s of [-1, 1]) {
-    box(parent, m.black, s * 0.53, 0.59, l + 0.061, 0.38, 0.103, 0.024, 0.009);
-    box(parent, m.black, s * 0.703, 0.43, l + 0.128, 0.22, 0.073, 0.009, 0.004);
-    lens(parent, m.clear, s * 0.742, 0.308, l + 0.128, 0.116, 0.046, 0.009, 0.003);
-    box(parent, m.trim, s * 0.817, 0.259, 0, 0.059, 0.067, 1.63, 0.019);
-    for (let n = 0; n < 3; n++)
-      box(parent, m.black, s * 0.844, 0.674, -0.663 - 0.037 * n, 0.011, 0.103, 0.01, 0.003).rotation.x = 0.19;
-  }
-  // Flush edge on the glass hatch and a low, body-colour lip.
-  box(parent, m.black, 0, 0.842, -l + 0.028, 1.591, 0.033, 0.138, 0.013);
-  box(parent, m.body, 0, 0.873, -l + 0.014, 1.62, 0.052, 0.146, 0.022).rotation.x = 0.115;
-  for (const s of [-1, 1]) box(parent, m.body, s * 0.781, 0.855, -l + 0.085, 0.082, 0.068, 0.229, 0.022);
-  box(parent, m.black, 0, 0.246, l + 0.043, w * 2 - 0.06, 0.044, 0.184, 0.014);
-  for (const s of [-1, 1]) {
-    // Follow the double curvature of the hood. The upper lens sits in
-    // the recess ahead of each lid rather than floating above the paint.
-    const lid = (x, z, h) => {
-      const v = (z - d.windscreen) / (l - d.windscreen + 0.01);
-      return [s * x, d.belt + 0.029 - 0.037 * (x / w) ** 2 - 0.154 * v ** 1.44 + h, z];
-    };
-    patch(parent, m.black, (u, v) => lid(0.349 + 0.379 * u, l - 0.425 + 0.351 * v, 0.004), 8, 5);
-    patch(parent, m.body, (u, v) => lid(0.358 + 0.36 * u, l - 0.415 + 0.332 * v, 0.009 + 0.012 * v), 8, 5);
-    patch(parent, m.black, (u, v) => lid(0.358 + 0.36 * u, l - 0.083, 0.022 * v), 7, 2);
-    for (const z of [0.484, 0.52, 0.556])
-      hose(
+    strip(s * 0.735, s * w, hinge, lip, 6, 6);
+    strip(s * 0.341, s * 0.735, hinge, lip, 10, 6, m.black, -0.007);
+    hose(
+      parent,
+      m.black,
+      Array.from({ length: 12 }, (_, i) => {
+        const z = d.windscreen + ((hinge - d.windscreen) * i) / 11;
+        const x = s * (0.689 + (0.046 * i) / 11);
+        return [x, profile(d, x, z) + 0.001, z];
+      }),
+      0.003,
+      false,
+      16,
+      6,
+    );
+    // Fold the return at either side of each recess into the front valance.
+    for (const x of [0.341 * s, 0.735 * s]) {
+      patch(
         parent,
-        m.black,
-        [lid(0.412, l - z, 0.003), lid(0.542, l - z, 0.003), lid(0.67, l - z, 0.003)],
-        0.004,
+        m.body,
+        (u, v) => {
+          const z = lip + 0.248 * u;
+          return [x, 0.587 + (profile(d, x, lip) - 0.587) * (1 - u) * v, z];
+        },
+        6,
+        1,
       );
-    lens(parent, m.lamp, s * 0.536, 0.593, l + 0.068, 0.337, 0.072, 0.018, 0.007);
-    lens(parent, m.indicator, s * 0.709, 0.426, l + 0.129, 0.193, 0.054, 0.02, 0.008);
-    box(parent, m.black, s * 0.772, 0.309, l + 0.107, 0.154, 0.069, 0.037, 0.012);
-    box(parent, m.black, s * (w - 0.001), 0.704, l - 0.161, 0.028, 0.042, 0.167, 0.007);
-    lens(parent, m.indicator, s * (w + 0.011), 0.706, l - 0.161, 0.011, 0.029, 0.117);
+    }
+    box(parent, m.body, s * 0.538, 0.561, l - 0.084, 0.399, 0.055, 0.339, 0.011);
+    box(parent, m.black, s * 0.538, 0.611, l - 0.215, 0.391, 0.092, 0.052);
   }
-  badge(parent, 0, 0.593, l + 0.071, 0.21, 0.039, "NISSAN", "#e0dcd5", "#1e1c20");
-  box(parent, m.black, 0, 0.662, -l - 0.022, w * 2 - 0.076, 0.248, 0.096, 0.023);
-  box(parent, m.body, 0, 0.354, -l - 0.035, w * 2 + 0.038, 0.246, 0.212, 0.058);
-  box(parent, m.black, 0, 0.462, -l - 0.093, w * 2 + 0.02, 0.047, 0.133, 0.013);
+  for (const [a, b] of [
+    [-w, -0.735],
+    [-0.341, 0.341],
+    [0.735, w],
+  ]) {
+    patch(
+      parent,
+      m.body,
+      (u, v) => {
+        const x = a + (b - a) * u;
+        return [x, profile(d, x, lip) * (1 - v) + 0.587 * v, lip + 0.248 * v];
+      },
+      a < 0 && b > 0 ? 22 : 5,
+      4,
+    );
+  }
+  hose(
+    parent,
+    m.trim,
+    Array.from({ length: 17 }, (_, i) => {
+      const x = -0.34 + i * 0.0425;
+      return [x, profile(d, x, lip) + 0.002, lip];
+    }),
+    0.003,
+    false,
+    22,
+    6,
+  );
+  const crest = group(parent, 0, 0.678, l - 0.068);
+  crest.rotation.x = -1.032;
+  disc(crest, m.chrome, 0, 0, 0, 0.043, 0.012, 24);
+  disc(crest, m.black, 0, 0, 0.007, 0.035, 0.009, 24);
+  for (const y of [-0.017, 0.017]) box(crest, m.chrome, 0, y, 0.014, 0.039, 0.004, 0.003);
+  box(crest, m.chrome, 0, 0, 0.014, 0.05, 0.005, 0.003).rotation.z = 0.74;
+}
+
+function popUps(parent, m, d) {
+  const { l } = d,
+    hinge = l - 0.516,
+    lip = l - 0.174;
   for (const s of [-1, 1]) {
-    lens(parent, m.stop, s * 0.526, 0.678, -l - 0.076, 0.544, 0.146, 0.021, 0.008);
-    lens(parent, m.clear, s * 0.211, 0.678, -l - 0.075, 0.073, 0.128, 0.02, 0.006);
-    lens(parent, m.indicator, s * 0.739, 0.656, -l - 0.09, 0.109, 0.079, 0.018, 0.006);
-    for (let i = 0; i < 6; i++)
-      box(parent, m.black, s * 0.526, 0.613 + i * 0.025, -l - 0.089, 0.546, 0.005, 0.006);
-    lens(parent, m.stop, s * 0.806, 0.668, -l + 0.037, 0.038, 0.128, 0.153, 0.011);
+    const point = (u, v, drop = 0) => {
+      const x = s * (0.349 + 0.378 * u),
+        z = hinge + 0.006 + (lip - hinge - 0.008) * v;
+      return [x, profile(d, x, z) + 0.004 - drop, z];
+    };
+    patch(parent, m.body, point, 12, 6);
+    patch(parent, m.body, (u, v) => point(u, 1, v * 0.014), 12, 1);
+    for (const edge of [0, 1]) {
+      patch(parent, m.trim, (u, v) => point(edge, u, v * (0.018 + 0.155 * u)), 8, 1);
+    }
+    const head = group(parent, s * 0.538, 0.608, lip - 0.044);
+    head.rotation.x = liftAngle;
+    box(head, m.black, 0, 0, -0.029, 0.37, 0.177, 0.082, 0.01, 1);
+    box(head, m.rim, s * 0.05, 0, 0.016, 0.236, 0.166, 0.026, 0.02, 2);
+    box(head, m.rubber, s * 0.05, 0, 0.027, 0.227, 0.156, 0.019, 0.014, 2);
+    lens(head, m.lamp, s * 0.05, 0, 0.037, 0.21, 0.143, 0.02, 0.009);
+    box(head, m.trim, -s * 0.119, 0.001, 0.016, 0.089, 0.157, 0.021, 0.009, 1);
+    lens(head, m.lamp, -s * 0.119, 0.001, 0.029, 0.066, 0.133, 0.019, 0.006);
+    for (const x of [-0.166, 0.166]) disc(head, m.black, x, 0.076, 0.018, 0.005, 0.008, 6);
   }
-  badge(parent, 0, 0.706, -l - 0.077, 0.27, 0.065, "300ZX", "#dad5d3", "#201c21", true);
-  badge(parent, 0, 0.6, -l - 0.078, 0.16, 0.024, "N I S S A N", "#eceae5", "#201c21", true);
-  badge(parent, 0, 0.367, -l - 0.145, 0.341, 0.132, "JB  31", "#101329", "#ecebd8", true);
+}
+
+function nissan(parent, m, d, lifts) {
+  const { l, w } = d;
+  nose(parent, m, d);
+  popUps(lifts || parent, m, d);
+  box(parent, m.body, 0, 0.445, l - 0.003, w * 2 + 0.01, 0.285, 0.258, 0.047);
+  box(parent, m.body, 0, 0.547, l + 0.067, w * 2 - 0.012, 0.091, 0.145, 0.034);
+  box(parent, m.trim, 0, 0.353, l + 0.113, w * 2 - 0.057, 0.012, 0.031, 0.005);
+  box(parent, m.body, 0, 0.265, l + 0.018, w * 2 - 0.049, 0.176, 0.192, 0.035);
+  box(parent, m.black, 0, 0.264, l + 0.106, 0.922, 0.112, 0.027, 0.013);
+  box(parent, m.trim, 0, 0.274, l + 0.121, 0.871, 0.013, 0.011);
+  box(parent, m.body, 0, 0.446, l + 0.135, 0.334, 0.109, 0.039, 0.013);
+  for (const s of [-1, 1]) {
+    disc(parent, m.black, s * 0.116, 0.472, l + 0.157, 0.007, 0.005, 8);
+    box(parent, m.black, s * 0.554, 0.441, l + 0.128, 0.247, 0.091, 0.022, 0.013);
+    lens(parent, m.indicator, s * 0.554, 0.441, l + 0.141, 0.221, 0.067, 0.016, 0.007);
+    for (const x of [-0.095, 0.095]) disc(parent, m.trim, s * 0.554 + x, 0.441, l + 0.151, 0.004, 0.003, 8);
+    box(parent, m.body, s * 0.819, 0.247, 0, 0.065, 0.082, 1.69, 0.019);
+    box(parent, m.black, s * (w - 0.001), 0.537, l - 0.217, 0.029, 0.05, 0.16, 0.006);
+    lens(parent, m.indicator, s * (w + 0.011), 0.537, l - 0.217, 0.012, 0.038, 0.142, 0.004);
+  }
+  // Across the 1986 hatch, a thin red strip joins the two full-width
+  // upper lenses above the recessed plate. The lower row has three cells.
+  box(parent, m.black, 0, 0.837, -l + 0.04, 1.565, 0.033, 0.138, 0.013);
+  box(parent, m.trim, 0, 0.865, -l + 0.014, 1.592, 0.054, 0.134, 0.018).rotation.x = 0.115;
+  box(parent, m.body, 0, 0.316, -l - 0.031, w * 2 + 0.027, 0.243, 0.218, 0.051);
+  box(parent, m.body, 0, 0.432, -l - 0.08, w * 2 + 0.009, 0.087, 0.153, 0.021);
+  box(parent, m.trim, 0, 0.459, -l - 0.092, w * 2 - 0.056, 0.011, 0.129);
+  box(parent, m.black, 0, 0.631, -l - 0.023, w * 2 - 0.06, 0.319, 0.097, 0.024);
+  box(parent, m.body, 0, 0.637, -l - 0.026, 1.648, 0.267, 0.101, 0.019);
+  box(parent, m.black, 0, 0.598, -l - 0.06, 0.752, 0.222, 0.044, 0.011);
+  lens(parent, m.stop, 0, 0.736, -l - 0.075, 0.785, 0.077, 0.023, 0.006);
+  for (const s of [-1, 1]) {
+    box(parent, m.black, s * 0.597, 0.632, -l - 0.066, 0.465, 0.306, 0.039, 0.014);
+    lens(parent, m.stop, s * 0.597, 0.71, -l - 0.087, 0.446, 0.137, 0.026, 0.011);
+    lens(parent, m.stop, s * 0.458, 0.555, -l - 0.087, 0.167, 0.123, 0.026, 0.009);
+    lens(parent, m.clear, s * 0.597, 0.555, -l - 0.087, 0.099, 0.123, 0.026, 0.009);
+    lens(parent, m.indicator, s * 0.738, 0.555, -l - 0.087, 0.16, 0.123, 0.026, 0.009);
+    lens(parent, m.stop, s * 0.812, 0.706, -l + 0.038, 0.038, 0.128, 0.142, 0.011);
+    lens(parent, m.stop, s * 0.871, 0.468, -l + 0.29, 0.018, 0.041, 0.163, 0.005);
+  }
+  badge(parent, 0, 0.733, -l - 0.09, 0.238, 0.048, "300ZX", "#181921", "#991e20", true);
+  badge(parent, 0, 0.599, -l - 0.085, 0.335, 0.166, "JB  31", "#101329", "#ecebd8", true);
+  badge(parent, 0.694, 0.804, -l - 0.05, 0.157, 0.027, "NISSAN", "#eee", "#222326", true);
 }
 
 function volvo(parent, m, d) {
@@ -914,14 +1115,32 @@ export function car(spec, { open = false, parked = open } = {}) {
     root = group(),
     body = group(root),
     wheels = [];
+  const lifts = parked && zcar ? group() : null;
   lower(body, m, d);
   passengers(body, m, d);
   cabin(body, m, d);
   if (truck) ranger(body, m, d);
-  else if (zcar) nissan(body, m, d);
+  else if (zcar) nissan(body, m, d, lifts);
   else volvo(body, m, d);
   batch(body);
   coachwork(body, d, m.body);
+  let headlights = null;
+  if (lifts) {
+    // Form both lids in body coordinates first. Move the origin to the
+    // rear hinge only after the lens and paint match the surrounding skin.
+    batch(lifts);
+    coachwork(lifts, d, m.body);
+    lifts.position.set(0, profile(d, 0.538, d.l - 0.516), d.l - 0.516);
+    for (const o of lifts.children) o.position.sub(lifts.position);
+    root.add(lifts);
+    headlights = (lift, light) => {
+      lifts.rotation.x = -liftAngle * lift;
+      m.lamp.emissiveIntensity = 0.072 + light * 1.78;
+      m.indicator.emissiveIntensity = 0.13 + light * 1.26;
+      m.stop.emissiveIntensity = 0.07 + light * 1.21;
+    };
+    headlights(0, 0);
+  }
   const original = wheel(m, d.r, spec.kind);
   for (const s of [-1, 1])
     for (const end of [-1, 1]) {
@@ -934,11 +1153,11 @@ export function car(spec, { open = false, parked = open } = {}) {
     }
   // Tail lamp centres for the light spread in the chase camera.
   const lamps = {
-    x: truck ? 0.79 : zcar ? 0.526 : 0.767,
-    y: truck ? 0.813 : zcar ? 0.678 : 0.611,
+    x: truck ? 0.79 : zcar ? 0.597 : 0.767,
+    y: truck ? 0.813 : zcar ? 0.71 : 0.611,
     z: -d.l - 0.136,
     width: zcar ? 0.88 : truck ? 0.56 : 0.476,
   };
   const pilot = parked ? null : occupant(body, d);
-  return { root, body, wheels, stop: m.stop, lamps, pilot, dimensions: d };
+  return { root, body, wheels, stop: m.stop, lamps, pilot, headlights, dimensions: d };
 }

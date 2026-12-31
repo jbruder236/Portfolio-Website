@@ -95,6 +95,7 @@ def views(browser, url, destination, group, tall):
             save(page, destination, "road/" + key + suffix, 578 if tall else 1376, 0.811, 1200)
     else:
         for model, stops in (
+            ("300zx", ["300zx"]),
             ("volvo", ["volvo", "spark", "intake", "cooling"]),
             ("rv", ["rv", "frame", "house", "aisle", "galley", "power",
                     "battery", "inverter", "breakers", "monitor"]),

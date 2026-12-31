@@ -121,7 +121,8 @@ body.yard-error[data-page="driveway"] #garage {
   visibility: hidden;
 }
 body:not(.outdoors) .yard-actions > button,
-body.yard-error .yard-actions > button {
+body.yard-error .yard-actions > button,
+body:is(.static, .yard-error) #driveway[data-stop="300zx"] #next-stop {
   display: none;
 }
 #yard-pins {
@@ -249,6 +250,11 @@ body.dragging[data-page="driveway"] #garage {
       linear-gradient(#06091275, transparent 24%, transparent 71%, #05091473),
       radial-gradient(ellipse 59% 87% at -3% 99%, #070816fa 24%, #070816e0 57%, transparent 91%);
   }
+  body.outdoors[data-page="driveway"]:has(#driveway[data-stop="driveway"]) #garage + .shade {
+    background:
+      linear-gradient(#06091275, transparent 24%, transparent 71%, #05091473),
+      radial-gradient(ellipse 59% 44% at -3% 100%, #070816fa 30%, #070816ce 58%, transparent 96%);
+  }
   #driveway {
     text-shadow: 0 2px 12px #04050a99;
   }
@@ -306,7 +312,7 @@ body.dragging[data-page="driveway"] #garage {
     font-size: clamp(19px, 4.55vw, 27px);
   }
 }
-/* The two anchors carry the same labels as these fallback links. */
+/* The markers carry the same labels as these fallback links. */
 .outdoors:not(.yard-error) #driveway[data-stop="driveway"] .yard-actions {
   display: none;
 }

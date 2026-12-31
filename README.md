@@ -5,14 +5,14 @@
 [![The garage, a racing cabinet and a workbench lit by the audio display](docs/portfolio/share.jpg)](https://jamesbruder.com/)
 
 Turn toward the workbench, open the notebook or sit down at the arcade.
-The open door leads to a Volvo engine bay and the Coachmen restoration.
+The open door leads to a Volvo engine bay, a red Z and the Coachmen restoration.
 The prints on the wall open onto three motorcycle trips.
 
 | Scene | Live | Guide |
 | --- | --- | --- |
 | Workbench, sound and projects | [Garage](https://jamesbruder.com/) | [Room controls and code](guide/portfolio.md) |
-| Cabinet conversion and racing game | [Garage Seven](https://jamesbruder.com/#arcade) | [Arcade controls and tools](guide/arcade.md) |
-| Volvo 240 and Coachmen Freedom | [Driveway](https://jamesbruder.com/#driveway) | [Models and wiring](guide/driveway.md) |
+| Arcade conversion | [Inspect the cabinet](https://jamesbruder.com/#arcade) or [play Garage Seven](https://jamesbruder.com/#arcade/drive) | [Arcade controls and tools](guide/arcade.md) |
+| Volvo 240, Nissan 300ZX and Coachmen Freedom | [Driveway](https://jamesbruder.com/#driveway) | [Models and wiring](guide/driveway.md) |
 | High Pass, Red Rock and Pine Ridge | [Open road](https://jamesbruder.com/#road) | [Cameras, terrain and sound](guide/road.md) |
 
 ## Preview the portfolio

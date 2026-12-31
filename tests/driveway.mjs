@@ -7,6 +7,7 @@ import { coachPoint, coachWidth } from "../docs/portfolio/outside/coach.js";
 import { pressing } from "../docs/portfolio/outside/pressings.js";
 import { Raycaster, Vector3, Mesh } from "../docs/web/vendor/three.module.min.js";
 import { dryLeaves } from "../docs/portfolio/outside/neighborhood.js";
+import { coupeBounds, headlightState, liftTime } from "../docs/portfolio/outside/z31.js";
 import { hoodPanel } from "../docs/portfolio/outside/volvo.js";
 import { beltPath, pulleys, pulsePosition } from "../docs/portfolio/outside/redblock.js";
 
@@ -67,6 +68,32 @@ test("pressed sheet retains a clear window or closes into the bottom of a bowl",
   }
 });
 
+test("Z31 lamps are dark through the lift, reach the stop, and reverse from the current angle", () => {
+  assert.equal(headlightState(0, 1, 86).lift, 0);
+  const rising = headlightState(0, 1, 452);
+  assert.ok(rising.moving && rising.lift > 0.48 && rising.lift < 0.53);
+  assert.equal(rising.light, 0);
+  const reversing = headlightState(rising.lift, 0, 0);
+  assert.equal(reversing.lift, rising.lift);
+  assert.equal(headlightState(1, 0, 0).light, 0);
+  assert.deepEqual(headlightState(0, 1, liftTime), { lift: 1, light: 1, moving: false });
+  assert.deepEqual(headlightState(rising.lift, 0, liftTime), { lift: 0, light: 0, moving: false });
+});
+
+test("both bumpers fit at oblique angles and the orbit is symmetric", () => {
+  for (let i = 0; i <= 360; i++) {
+    const a = (i * Math.PI) / 180;
+    for (const tilt of [0.018, 0.186, 0.5, 0.92, 1.26]) {
+      const { width, height, offset } = coupeBounds(a, tilt, 5.86);
+      const other = coupeBounds(-a, tilt, 5.86);
+      assert.ok(width > 2 && width < 6.5 && height > 1 && height < 6.5);
+      assert.ok(Math.abs(offset) < 0.86);
+      assert.ok(Math.abs(offset + other.offset) < 1e-7);
+      assert.ok(Math.abs(width - other.width) < 1e-7);
+    }
+  }
+});
+
 test("the crowned hood stays finite at both ends of the sheet", () => {
   const panel = hoodPanel();
   panel.computeBoundingSphere();
@@ -117,6 +144,7 @@ test("the ignition highlight travels from the coil to each plug in firing order"
 test("every outside view opens from a canonical fragment and goes back to the right vehicle", () => {
   const groups = {
     "": ["driveway"],
+    "300zx": ["300zx"],
     volvo: ["volvo", "intake", "cooling", "spark"],
     rv: ["rv", "frame", "house", "aisle", "galley", "power", "battery", "inverter", "breakers", "monitor"],
   };
@@ -129,11 +157,22 @@ test("every outside view opens from a canonical fragment and goes back to the ri
   assert.equal(route("home"), "#home");
   assert.equal(route("driveway"), "#driveway");
   assert.equal(route("spark"), "#driveway/volvo/spark");
+  assert.equal(route("300zx"), "#driveway/300zx");
   assert.equal(route("house"), "#driveway/rv/house");
 });
 
 test("unrecognized fragments can't select a different model or override a portfolio route", () => {
-  for (const part of ["rv/spark", "volvo/monitor", "constructor", "__proto__", "galley", "rv/", "rv/rv"]) {
+  for (const part of [
+    "rv/spark",
+    "300zx/300zx",
+    "300zx/volvo",
+    "volvo/monitor",
+    "constructor",
+    "__proto__",
+    "galley",
+    "rv/",
+    "rv/rv",
+  ]) {
     assert.equal(outsideKey("#driveway/" + part), "driveway");
   }
   for (const hash of ["#home", "#lights", "#arcade", "#driveways", "#compression", ""]) {

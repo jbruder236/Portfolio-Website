@@ -119,6 +119,7 @@ export function createGame(dialog, exit, cabinet) {
     0,
     fleet.findIndex((s) => s.id === read("vehicle")),
   );
+  let remembered = index;
   let mode = read("mode") === "trial" ? "trial" : "race";
   let bests = bestsFor(mode);
   function gearbox(i) {
@@ -175,11 +176,15 @@ export function createGame(dialog, exit, cabinet) {
     dirty = true;
     request();
   }
-  function choose(next = index) {
+  function remember() {
+    remembered = index;
+    save("vehicle", fleet[index].id);
+  }
+  function choose(next = index, persist = true) {
     session = recording = null;
     index = (next + fleet.length) % fleet.length;
     automatic = gearbox(index);
-    save("vehicle", fleet[index].id);
+    if (persist) remember();
     save("track", course.id);
     stateTo("select");
     display.choose(index);
@@ -214,6 +219,7 @@ export function createGame(dialog, exit, cabinet) {
     } else ui.select(index, mode, automatic, bests[index], course);
   }
   function start() {
+    remember();
     const seq = ++ticket;
     stateTo("load");
     session = new Session(index, mode, automatic, course);
@@ -694,14 +700,18 @@ export function createGame(dialog, exit, cabinet) {
   if (read("mute") === true) motor.toggle(false);
   ui.sound(motor.on);
   return {
-    open(muted = false) {
+    open(muted = false, nissan = false) {
       const audible = !muted && read("mute") !== true;
       if (motor.on !== audible) motor.toggle(false);
       ui.sound(motor.on);
       dialog.showModal();
       dialog.tabIndex = -1;
       dialog.focus({ preventScroll: true });
-      choose();
+      const destination = nissan ? "Driveway" : "Cabinet";
+      dialog.querySelector(".leave span").textContent = destination;
+      for (const link of dialog.querySelectorAll('[data-action="exit"]'))
+        link.setAttribute("aria-label", (link.title = "Back to " + destination.toLowerCase()));
+      choose(nissan ? fleet.findIndex((spec) => spec.id === "z31") : remembered, false);
     },
     close() {
       ticket++;

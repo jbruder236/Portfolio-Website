@@ -723,8 +723,9 @@ def timed_lap(browser, url):
     assert record["clean"] and len(record["sectors"]) == 3
     assert abs(record["time"] * 10 - len(record["samples"])) < 1.1
     assert record["samples"][-1][0] > 2645
+    assert page.url.endswith("#arcade/drive")
     page.reload()
-    page.locator("body.ready #play").click()
+    expect(page.locator("#game")).to_be_visible(timeout=25000)
     state(page, "select")
     expect(page.locator(".model")).to_have_text("250 XCF-W")
     expect(page.locator(".record")).to_contain_text("Personal best")

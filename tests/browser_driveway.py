@@ -292,6 +292,55 @@ def desktop(browser, url):
     page.close()
 
 
+def nissan(browser, url):
+    page = browser.new_page(
+        viewport={"width": 390, "height": 844}, has_touch=True, reduced_motion="reduce"
+    )
+    errors, requests = listen(page)
+    page.goto(url + "#driveway")
+    stop(page, "driveway")
+    # A short turn toward the left reveals the third car behind the Volvo.
+    for _ in range(5):
+        page.locator("#garage").press("ArrowLeft")
+    marker = page.locator('#yard-pins a[href="#driveway/300zx"]')
+    expect(marker).to_be_visible()
+    marker.tap()
+    stop(page, "300zx")
+    page.evaluate("localStorage.setItem('garage-seven.v1.vehicle', JSON.stringify('ranger'))")
+    lights = page.locator("#popups")
+    expect(lights).to_have_attribute("aria-pressed", "false")
+    page.touchscreen.tap(261, 346)
+    expect(lights).to_have_attribute("aria-pressed", "true")
+    page.touchscreen.tap(330, 328)
+    expect(lights).to_have_attribute("aria-pressed", "false")
+    lights.tap()
+    expect(lights).to_have_attribute("aria-pressed", "true")
+    page.wait_for_timeout(350)
+    page.screenshot(path=RESULTS / "driveway-300zx.png")
+    assert any(r.endswith("actuator.mp3") for r in requests)
+    page.tap("#next-stop")
+    expect(page.locator("#game[open] .model")).to_have_text("300ZX", timeout=25000)
+    assert page.url.endswith("#arcade/drive/300zx")
+    expect(page.locator(".leave")).to_have_attribute("aria-label", "Back to driveway")
+    page.tap(".leave")
+    stop(page, "300zx")
+    expect(lights).to_have_attribute("aria-pressed", "true")
+    page.go_forward()
+    expect(page.locator("#game[open] .model")).to_have_text("300ZX")
+    page.go_back()
+    stop(page, "300zx")
+    page.click("#driveway .return")
+    stop(page, "driveway")
+    expect(marker).to_be_visible()
+    page.goto(url + "#arcade/drive")
+    expect(page.locator("#game[open] .model")).to_have_text("Ranger XLT")
+    page.keyboard.press("Escape")
+    expect(page.locator("#game")).to_be_hidden()
+    assert page.url.endswith("#arcade")
+    assert not errors, errors
+    page.close()
+
+
 def flat(browser, url):
     page = browser.new_page(viewport={"width": 320, "height": 568})
     errors, _ = listen(page)
@@ -303,6 +352,12 @@ def flat(browser, url):
     }""")
     page.goto(url + "#driveway")
     page.wait_for_selector("body.static")
+    expect(page.locator("#find-z")).to_be_in_viewport()
+    page.click("#find-z")
+    expect(page.locator("#driveway h2")).to_contain_text("Nissan 300ZX")
+    expect(page.locator("#popups")).to_be_hidden()
+    expect(page.locator("#next-stop")).to_be_hidden()
+    page.click("#driveway .return")
     page.click("#next-vehicle")
     expect(page.locator("#driveway h2")).to_contain_text("Freedom")
     page.click("#next-stop")
@@ -359,6 +414,7 @@ def presentation(browser, url):
     page.evaluate("document.fonts.ready")
     last = None
     for path in (
+        "300zx",
         "volvo",
         "volvo/spark",
         "rv",
@@ -402,11 +458,12 @@ def main():
                         browser = playwright.webkit.launch()
                         presentation(browser, url)
                         browser.close()
-                        print("PASS: WebKit frame presentation at eight stops")
+                        print("PASS: WebKit frame presentation at nine stops")
                         return
                     browser = playwright.chromium.launch(args=["--enable-unsafe-swiftshader"])
                     phone(browser, url)
                     desktop(browser, url)
+                    nissan(browser, url)
                     flat(browser, url)
                     presentation(browser, url)
                     browser.close()

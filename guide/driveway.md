@@ -23,6 +23,22 @@ garage jamb and the two motorcycles shift in perspective as you move.
 A second route hides in the workshop. Look for a scale model beside the plant
 on the windowsill. Tap the little Volvo to open the hood of the one outside.
 
+## Nissan 300ZX
+
+Turn past the Volvo toward the red coupe or open the
+[1986 Nissan](https://jamesbruder.com/#driveway/300zx). Tap either headlight
+or use **Lights on**. Look for the split reflector at rest, the hinged lids,
+the light on the pavement and the rear running lamps. Reduced motion takes
+the lamps straight to their end stops. Sound generated the switch and motor
+effects. They use the garage mute setting.
+
+Choose **Drive the Z** to take the same body and wheels into
+[Garage Seven](arcade.md). Returning restores the camera and lamp position.
+The [1986 manual](https://www.xenonzcar.com/z31/files/ownersmanuals/1986300zxownersmanual.pdf#page=39)
+and [exterior photos of a 1986 example](https://bringatrailer.com/listing/1986-nissan-300zx-94/)
+informed the lamp motion, roof, trim and wheel design. The geometry is built
+in code. The colors, timing and light spread are artistic choices.
+
 ## Volvo 240
 
 ![The open engine bay and the three inspection points](images/driveway-volvo.webp)

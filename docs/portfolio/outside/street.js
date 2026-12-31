@@ -22,7 +22,7 @@ import {
   shadow,
   turn,
 } from "../arcade/parts.js";
-import { car } from "../arcade/cars.js";
+import { z31 } from "./z31.js";
 
 // Distances are in metres. The open garage faces down the negative Z axis.
 const dusk = (hex, args) => luminous(hex, { toneMapped: false, ...args });
@@ -213,10 +213,9 @@ export function street(scene, refresh, software, roomAtlas) {
   const doorway = workshop(scene, refresh, software, roomAtlas, lights);
   const edges = [...lanterns(scene), ...garden(scene, rand)];
   toolTray(scene);
-  const coupe = car({ kind: "coupe", color: 0xac191c }, { parked: true }).root;
-  park(coupe, "coupe");
-  shadow(coupe, 0, 0.012, 0, 3.55, 6.22, 0.99, 0.62);
-  scene.add(coupe);
+  const coupe = z31();
+  park(coupe.root, "coupe");
+  scene.add(coupe.root);
   // Broad, warm light spilling out of the garage. The street is in cool
   // skylight, with a low rim on the roof and a movable work light for detail.
   const rim = new T.DirectionalLight(0x9bb4ff, 1.87);

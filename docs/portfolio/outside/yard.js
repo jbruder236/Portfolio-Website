@@ -31,10 +31,11 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
   park(rv.root, "rv");
   scene.add(volvo.root, rv.root);
   reflections(scene);
-  const models = { volvo, rv };
+  const models = { volvo, rv, "300zx": coupe };
   // Test the line to a marker against the other parked vehicle in its own
   // coordinates. A tap on a visible corner can still open the real mesh.
   const blockers = [
+    [coupe.root, new T.Box3(vec(-0.85, 0.18, -2.14), vec(0.85, 1.22, 2.12))],
     [volvo.root, new T.Box3(vec(-0.87, 0.18, -2.25), vec(0.87, 1.31, 2.2))],
     [rv.root, new T.Box3(vec(-1.19, 0.23, -3.72), vec(1.19, 3.19, 1.81))],
     [rv.root, new T.Box3(vec(-1.04, 0.31, 1.81), vec(1.04, 2.22, 3.27))],
@@ -88,6 +89,15 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
     request();
   }
   start.onclick = () => motor(!engine);
+  const lights = $("#popups");
+  lights.onclick = () => {
+    coupe.toggle(reduce.matches);
+    lights.setAttribute("aria-pressed", String(coupe.raised));
+    lights.querySelector("span").textContent = coupe.raised ? "Lights off" : "Lights on";
+    sound.headlights(coupe.raised);
+    lightDirty = true;
+    request();
+  };
   // Each press lights the corresponding membrane switch and its gauge.
   // The sample values belong to the model, with no connection to a vehicle.
   let sample = -1;
@@ -162,23 +172,28 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
     return true;
   }
   function pick(e) {
-    if (animating || (!pins.length && key !== "monitor")) return;
+    if (animating || (!pins.length && !["monitor", "300zx"].includes(key))) return;
     const box = canvas.getBoundingClientRect();
     caster.setFromCamera(
       { x: (2 * (e.clientX - box.left)) / box.width - 1, y: 1 - (2 * (e.clientY - box.top)) / box.height },
       camera,
     );
     if (!type) {
-      const hit = caster.intersectObjects([rv.root, volvo.root], true).find(visible);
+      const hit = caster.intersectObjects([rv.root, volvo.root, coupe.root], true).find(visible);
       if (hit) {
         let mesh = hit.object;
         while (mesh.parent !== scene) mesh = mesh.parent;
-        return mesh === volvo.root ? "volvo" : "rv";
+        return mesh === volvo.root ? "volvo" : mesh === coupe.root ? "300zx" : "rv";
       }
       if (caster.ray.intersectsBox(entrance)) return "home";
     }
     if (model) {
       const hits = caster.intersectObject(model.root, true);
+      if (key === "300zx") {
+        const part = hits.find(visible);
+        if (part && coupe.hit(part.point)) return () => lights.click();
+        return;
+      }
       const hit = hits.find((m) => m.object.userData.part && visible(m));
       if (key === "monitor" && hit) {
         const choose = (index) => () => {
@@ -216,6 +231,7 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
       : [
           ["volvo", "Volvo 240", [0, 0.92, 1.7], volvo.root],
           ["rv", "Coachmen", [0, 1.841, 3.12], rv.root],
+          ["300zx", "300ZX", [0, 0.82, 1.42], coupe.root],
           ["home", "Back to garage", [0.21, 2.17, 9.36], scene],
         ];
     const parent = $("#yard-pins");
@@ -252,7 +268,13 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
         const back = 0.5 - 0.5 * Math.cos(cameraState.dx);
         const root = models[pin.to].root;
         p.lerp(
-          root.localToWorld(vec(0, pin.to === "volvo" ? 1.44 : 2.826, pin.to === "volvo" ? -0.45 : -1.31)),
+          root.localToWorld(
+            vec(
+              0,
+              pin.to === "rv" ? 2.826 : pin.to === "volvo" ? 1.44 : 1.26,
+              pin.to === "rv" ? -1.31 : -0.45,
+            ),
+          ),
           back,
         );
       }
@@ -317,6 +339,12 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
       const fit = coachWidth(turn - rv.root.rotation.y, tilt, distance);
       span = Math.max(span, fit / (aspect * available));
     }
+    let shift = 0;
+    if (model?.bounds) {
+      const size = model.bounds(turn - model.root.rotation.y, tilt, distance);
+      span = Math.max(span, size.width / (aspect * available), size.height / (portrait ? 0.55 : 0.836));
+      shift = size.offset / (span * aspect);
+    }
     const dx = portrait ? 0 : !type ? -0.46 * margin + 0.051 : -0.503 * margin;
     const dy = portrait ? (type ? 0.132 : 0.092) : 0.034;
     return {
@@ -324,7 +352,7 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
       center: view.station ? eye.clone().sub(offset) : center.clone(),
       zoom: cameraState.scale,
       fov: T.MathUtils.radToDeg(2 * Math.atan(span / (2 * distance))),
-      x: dx + cameraState.x,
+      x: dx + shift + cameraState.x,
       y: dy + cameraState.y,
     };
   }
@@ -351,7 +379,7 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
     const center = view.center;
     lamp.target.position.copy(center);
     lamp.position.copy(center).add(detailed ? vec(-1.7, 5, 2.5) : vec(3, 8, 5));
-    const width = detailed ? 1.49 : type === "rv" ? 5 : 8;
+    const width = detailed ? 1.49 : type === "rv" ? 5 : type === "300zx" ? 3 : 8;
     Object.assign(lamp.shadow.camera, { left: -width, right: width, top: width, bottom: -width, far: 24 });
     lamp.shadow.camera.updateProjectionMatrix();
     lamp.shadow.normalBias = detailed ? 0.0015 : 0.008;
@@ -362,10 +390,10 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
       work.position.copy(rv.root.localToWorld(vec(-0.078, 2.888, 0.031)));
       wall.position.copy(rv.root.localToWorld(vec(0.128, 2.802, -2.036)));
     } else {
-      work.position.copy(center).add(vec(-0.32, 1, 0.48));
+      work.position.copy(center).add(type === "300zx" ? vec(-1.42, 2.2, 1.8) : vec(-0.32, 1, 0.48));
       wall.position.set(-2.62, 3.23, 5.66);
     }
-    work.intensity = indoors ? (lit ? 4.25 : 0) : detailed ? 3.6 : 0;
+    work.intensity = indoors ? (lit ? 4.25 : 0) : detailed ? 3.6 : type === "300zx" ? 6.2 : 0;
     wall.intensity = indoors ? (lit ? 3.7 : 0) : 87;
     wall.color.setHex(indoors ? 0xffdab7 : 0xffaf68);
     wall.distance = indoors ? 4.5 : 17;
@@ -374,7 +402,7 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
   }
   function enter() {
     const prev = key;
-    if (prev && pins.length) bearings.set(prev, { ...cameraState });
+    if (prev && (pins.length || prev === "300zx")) bearings.set(prev, { ...cameraState });
     key = outsideKey();
     sample = -1;
     type = vehicle(key);
@@ -396,6 +424,7 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
       !reduce.matches &&
       ((type === "volvo" && ["driveway", "volvo"].includes(vehicle(prev) || prev)) ||
         (prev === "volvo" && key === "driveway") ||
+        [key, prev].every((k) => ["300zx", "driveway"].includes(k)) ||
         [key, prev].every((k) => ["rv", "frame", "driveway"].includes(k)));
     if (animating) {
       const next = target(canvas.clientWidth / canvas.clientHeight);
@@ -413,9 +442,7 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
     volvo.select(key, animating);
     rv.select(key, animating);
     if (key === "frame") cover(copy.dataset.layer || "frame");
-    coupe.visible = type !== "rv";
-    volvo.root.visible = type !== "rv";
-    rv.root.visible = type !== "volvo" || animating;
+    coupe.root.visible = type !== "rv";
     updateLight();
     newPins();
     request();
@@ -428,24 +455,27 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
     const t = elapsed * elapsed * (3 - 2 * elapsed);
     const arrived = animating && elapsed === 1;
     if (elapsed === 1) animating = false;
-    rv.root.visible = type !== "volvo" || animating;
+    rv.root.visible = !type || type === "rv" || animating;
+    volvo.root.visible = type !== "rv" && (type !== "300zx" || animating);
+    const lifting = coupe.update(now);
     volvo.update(t, engine && !reduce.matches ? Math.max(0, now - started) : 0);
     frame(w, h, t);
     const rotating = engine && !reduce.matches;
     const tracing = rv.update(now, reduce.matches);
-    const fast = moving || animating || rotating || tracing;
+    const fast = moving || animating || rotating || tracing || lifting;
     filmPass.draw(scene, camera, w, h, fast, lightDirty || (animating && type === "volvo"));
-    lightDirty = animating;
+    lightDirty = animating || lifting;
     clearTimeout(spinTimer);
-    if (animating || arrived) request();
+    if (animating || arrived || lifting) request();
     else if (rotating || tracing) spinTimer = setTimeout(request, software ? 80 : 21);
     return !fast;
   }
   function leave() {
     if (!key) return;
+    if (location.hash === "#arcade/drive/300zx") bearings.set(key, { ...cameraState });
+    else bearings.clear();
     key = null;
     pose = null;
-    bearings.clear();
     clearTimeout(settling);
     moving = false;
     gestures.stop();

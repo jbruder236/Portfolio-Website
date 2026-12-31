@@ -54,6 +54,8 @@ FILES = (
     "portfolio/outside/street.js",
     "portfolio/outside/neighborhood.js",
     "portfolio/outside/through-door.js",
+    "portfolio/outside/z31.js",
+    "portfolio/outside/actuator.mp3",
     "portfolio/outside/volvo.js",
     "portfolio/outside/redblock.js",
     "portfolio/outside/coach.js",
@@ -70,7 +72,7 @@ FILES = (
     *(
         f"portfolio/outside/views/{stop}{suffix}.webp"
         for stop in (
-            "volvo", "spark", "intake", "cooling", "rv", "before", "frame", "skin",
+            "300zx", "volvo", "spark", "intake", "cooling", "rv", "before", "frame", "skin",
             "house", "aisle", "galley", "power", "battery", "inverter", "breakers", "monitor",
         )
         for suffix in ("", "-tall")

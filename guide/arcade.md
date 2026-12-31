@@ -24,6 +24,11 @@ Esc leaves the expanded view.
 
 ## Drive Garage Seven
 
+The [game link](https://jamesbruder.com/#arcade/drive) opens the vehicle
+selector directly. From the driveway, **Drive the Z** opens the same
+selector with the 300ZX on the stand. Back returns to the parked car.
+Choosing another vehicle or starting an event updates the saved choice.
+
 Select **Play Garage Seven**. Drag the vehicle to rotate it. Tap a name in the
 strip, scroll sideways to the bikes, or use ← and → or the number keys 1–7.
 Tap the circuit name or press L to see the routes. Choose **Circuit race** for
