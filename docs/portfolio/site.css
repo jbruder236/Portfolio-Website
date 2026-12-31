@@ -230,6 +230,82 @@ p + p {
   padding-block: 1em;
   gap: 12px;
 }
+.contact-actions {
+  display: flex;
+  align-items: baseline;
+  gap: 0 clamp(16px, 3vw, 32px);
+  flex-wrap: wrap;
+}
+#save-contact {
+  min-height: 42px;
+  gap: 7px;
+  font-size: 14px;
+}
+#save-contact svg {
+  color: var(--accent);
+}
+#letter {
+  position: fixed;
+  z-index: 1;
+  border-radius: 8px;
+  touch-action: manipulation;
+}
+body:not([data-page="contact"]) #letter,
+body.static #letter {
+  display: none;
+}
+#letter .pin {
+  display: grid;
+  place-items: center;
+  left: auto;
+  top: auto;
+  right: -16px;
+  bottom: -14px;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+#letter.moving .pin,
+#letter[aria-expanded="true"] .pin::before {
+  visibility: hidden;
+}
+#letter[aria-expanded="true"]:not(.moving) {
+  box-shadow: 0 18px 48px #05030d78, 0 2px 8px #05030d55;
+}
+body[data-page="contact"].viewing-card #garage + .shade {
+  background: linear-gradient(90deg, #070913fa, #070913db calc(var(--card-edge) - 86px), transparent var(--card-edge));
+}
+@media (orientation: portrait) {
+  body[data-page="contact"].viewing-card #garage + .shade {
+    background: linear-gradient(#05060c8c, transparent 64px, transparent var(--card-edge), #070912ed calc(var(--card-edge) + 68px), #070912);
+  }
+}
+@media (orientation: portrait) and (max-height: 580px) {
+  #contact p {
+    display: none;
+  }
+}
+#letter[aria-expanded="true"] .pin {
+  top: -20px;
+  right: -19px;
+  bottom: auto;
+}
+#letter[aria-expanded="true"] .pin::after {
+  transform: rotate(45deg);
+  background-color: #171621;
+}
+#letter:is(:hover,:focus-visible) .pin::after {
+  background-color: #e65918;
+}
+@media (max-width: 390px), (orientation: landscape) and (max-width: 810px) {
+  #contact .contact-actions {
+    gap: 0 14px;
+  }
+  #contact .contact-actions :is(#copy, #save-contact) {
+    font-size: 12.5px;
+    gap: 6px;
+    min-height: 38px;
+  }
+}
 #copy::before {
   content: "";
   width: 10px;

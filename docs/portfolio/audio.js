@@ -492,7 +492,7 @@ export function setupSound(button) {
   document.addEventListener("click", (e) => {
     if (e.target.closest("#sound,#game")) return;
     const el = e.target.closest("a,button");
-    if (!el || el.matches("#popups,#seat,#tent,#night,#lookout,#bodywork") || (e.defaultPrevented && el.matches(".pin,#road .return")))
+    if (!el || el.matches("#popups,#seat,#tent,#night,#lookout,#bodywork,#letter") || (e.defaultPrevented && el.matches(".pin,#road .return")))
       return;
     const hash = el.hash;
     if (el.closest("#stages")) return;

@@ -375,6 +375,7 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
       camera.setViewOffset(w, h, next.x * w, next.y * h, w, h);
       camera.updateMatrixWorld();
       if (current === "home" && !transition) positionPins(camera, w, h);
+      if (current === "contact") letter?.frame(camera, w, h);
     };
   }
 
@@ -473,6 +474,19 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
       },
     });
   }
+  let letter, openingLetter;
+  function prepareCard() {
+    if (letter || openingLetter || !screens?.envelope) return;
+    openingLetter = Promise.all([import("./mail.js"), document.fonts.ready])
+      .then(([{ post }]) => {
+        letter = post({ room, screen: screens.envelope, sound, reduce });
+        if (current === "contact") invalidate();
+      })
+      .catch((error) => {
+        openingLetter = null;
+        console.warn("Business card unavailable", error);
+      });
+  }
   let book,
     openingBook,
     trace = null;
@@ -512,6 +526,7 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
     if (!site) {
       if (!room) enterRoom();
       if (current === "about") prepareBike();
+      if (current === "contact") prepareCard();
       if (current === "compression") prepareBook();
       inspector.select(fullRoom ? "home" : current);
       return;
@@ -585,6 +600,7 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
       body.classList.remove("outdoors");
       if (transition) invalidate();
       if (current === "compression") book?.draw(time);
+      if (current === "contact") letter?.draw(time);
       if (assembly?.draw(time, reduce.matches || current !== "about", current !== "about")) invalidate();
       const still = reduce.matches || (current === "arcade" && inspector.software);
       const seconds = still ? 0 : time / 1000;
@@ -620,6 +636,7 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
   function select(name, recenter = false) {
     look.stop();
     press = null;
+    if (current === "contact" && name !== current) letter?.hide();
     if (current === "compression" && name !== current && book) {
       book.close();
       paintWord(texture, word, step);
@@ -683,6 +700,7 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
   resize.observe(desk);
   resize.observe(about);
   resize.observe(notebook);
+  resize.observe(document.querySelector("#contact"));
   request();
   return {
     select,

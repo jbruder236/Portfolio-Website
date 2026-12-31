@@ -391,7 +391,7 @@ def exercise(browser, url):
     page.keyboard.press("Escape")
     expect(light).to_be_visible()
     page.locator("#menu").click()
-    assert not any(r.endswith("/bodywork.js") for r in requests)
+    assert not any(r.endswith(("/bodywork.js", "/mail.js", ".vcf")) for r in requests)
     page.locator("nav a[href='#about']").click()
     fit, ride = page.locator("#bodywork"), page.locator("#ride-gs")
     expect(fit).to_be_visible(timeout=15000)
@@ -425,6 +425,18 @@ def exercise(browser, url):
     page.locator("#copy").click()
     expect(page.locator("#copy")).to_have_text("Email copied")
     assert page.evaluate("navigator.clipboard.readText()") == address
+    card = page.locator("#letter")
+    expect(card).to_be_in_viewport()
+    card.click()
+    expect(page.locator('#letter[aria-expanded="true"]:not(.moving)')).to_be_visible()
+    with page.expect_download() as info:
+        page.locator("#save-contact").click()
+    download = info.value
+    assert download.suggested_filename == "James-Bruder.vcf"
+    assert ("EMAIL;TYPE=INTERNET:" + address).encode() in download.path().read_bytes()
+    page.keyboard.press("Escape")
+    expect(page.locator("#contact")).to_be_visible()
+    expect(card).to_have_attribute("aria-expanded", "false")
     page.locator(".brand").click()
     page.emulate_media(reduced_motion="reduce")
     expect(light).to_be_visible()
@@ -578,6 +590,23 @@ def touch(browser, url):
     page.locator('nav a[href="#projects"]').tap()
     page.locator('#projects a[href="#arcade"]').tap()
     expect(page.locator("#play")).to_be_in_viewport()
+    page.emulate_media(reduced_motion="reduce")
+    page.goto(url + "#contact")
+    card = page.locator("#letter")
+    card.tap()
+    expect(card).to_have_attribute("aria-expanded", "true")
+    for w, h in [(844, 390), (320, 568), (390, 844)]:
+        page.set_viewport_size({"width": w, "height": h})
+        page.wait_for_function("""() => {
+          const b = document.querySelector('#letter').getBoundingClientRect();
+          const t = document.querySelector('#contact').getBoundingClientRect();
+          return b.width > 210 && b.right < innerWidth && b.top > 0 &&
+            (innerWidth > innerHeight ? b.left > t.right : b.bottom < t.top);
+        }""")
+        expect(page.locator("#save-contact")).to_be_in_viewport()
+    page.locator(".brand").tap()
+    expect(card).to_be_hidden()
+    expect(card).to_have_attribute("aria-expanded", "false")
     assert not errors, errors
     page.close()
 
@@ -661,6 +690,9 @@ def check_fallback(browser, url):
             page.evaluate("key => location.hash = key", key)
             expect(page.locator("#" + key)).to_be_visible()
             assert not page.evaluate("document.documentElement.scrollWidth > innerWidth"), (width, key)
+            if key == "contact":
+                expect(page.locator("#save-contact")).to_be_visible()
+                expect(page.locator("#letter")).to_be_hidden()
             if key == "about":
                 expect(page.locator("#bodywork")).to_be_hidden()
                 expect(page.locator("#ride-gs")).to_be_hidden()

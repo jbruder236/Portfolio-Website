@@ -26,6 +26,8 @@ FILES = (
     "portfolio/fir.js",
     "portfolio/look.js",
     "portfolio/drafting.js",
+    "portfolio/mail.js",
+    "portfolio/James-Bruder.vcf",
     "portfolio/controller.js",
     "portfolio/supplies.js",
     "portfolio/road/journal.js",

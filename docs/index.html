@@ -512,13 +512,25 @@
             ><svg><use href="#github" /></svg>GitHub <svg><use href="#external" /></svg
           ></a>
         </div>
-        <button id="copy" aria-live="polite">Copy email address</button>
+        <div class="contact-actions">
+          <button id="copy" aria-live="polite">Copy email address</button>
+          <a id="save-contact" href="./portfolio/James-Bruder.vcf" download="James-Bruder.vcf">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 4h18a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/>
+              <circle cx="8" cy="10" r="2.1"/>
+              <path d="M4.8 16c.8-3.4 5.6-3.4 6.4 0M16.5 9v6M13.5 12h6"/>
+            </svg>Save contact
+          </a>
+        </div>
       </section>
     </main>
     <a hidden id="rv-wiring" href="#driveway/rv/power">RV wiring</a>
     <a hidden id="model-240" href="#driveway/volvo">Volvo 240</a>
     <a hidden id="print-rock" href="#road/rock">Red Rock</a>
     <a hidden id="print-pines" href="#road/pines">Pine Ridge</a>
+    <button id="letter" hidden aria-label="View business card" aria-expanded="false">
+      <span class="pin" aria-hidden="true"></span>
+    </button>
     <div id="road-pins" role="group" aria-label="Explore the trail">
       <button class="pin" id="seat" aria-label="Take a seat"><span>Take a seat</span></button>
       <button hidden class="pin" id="tent" aria-label="Enter tent"><span>Enter tent</span></button>

@@ -194,6 +194,7 @@ window.addEventListener("keydown", (e) => {
   if (body.classList.contains("full")) $("#inspect-full").click();
   else if (body.classList.contains("light-room")) location.hash = "lights";
   else if (page === "road" && body.matches(".seated,.camping,.looking")) $("#road .return").click();
+  else if (page === "contact" && $("#letter").getAttribute("aria-expanded") === "true") $("#letter").click();
   else if (page === "driveway") location.hash = $("#driveway .return").hash;
   else if (page !== "home") location.hash = "home";
   else scene?.select("home", true);

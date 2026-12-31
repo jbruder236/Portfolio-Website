@@ -28,7 +28,7 @@ at the top of the screen.
 | Open garage door or the tools next to the CRT | [Start the Volvo, raise the Z’s lights or explore the RV rebuild](driveway.md). | `#driveway` |
 | Three framed prints | [Take the loaded trail bike to the mountains, sandstone arch or falls](road.md). | `#road` |
 | Bare Suzuki | Read about James, assemble the GS and ride it in Garage Seven. | `#about` |
-| Mail by the back door | Get in touch. | `#contact` |
+| Mail by the back door | Open the letter, copy the email address or save a contact. | `#contact` |
 
 The menu has a direct list at `#projects`. With the scene focused, use arrow
 keys to turn, + or − to zoom and Home to reset. Tab to the markers or use
@@ -36,6 +36,16 @@ the menu. Escape closes the menu, leaves a project or resets the garage.
 Reduced motion removes camera transitions, momentum and animated lighting.
 Without WebGL 2, a rendered image replaces the scene and the list still works.
 Without JavaScript the page presents the sections in reading order.
+
+### The card in the envelope
+
+On the contact page, tap the envelope to pull out a printed card. Scan it
+to open [jamesbruder.com](https://jamesbruder.com/) on a phone. Tap the card
+or press Escape to put it away. **Save contact** downloads a
+[vCard 3.0](https://www.rfc-editor.org/rfc/rfc2426) with just the public name,
+title, email and website. The link works without the 3D scene. When changing
+the email, update [the contact file](../docs/portfolio/James-Bruder.vcf)
+along with the page. The publication tests compare them.
 
 ### From the garage to the starting grid
 
