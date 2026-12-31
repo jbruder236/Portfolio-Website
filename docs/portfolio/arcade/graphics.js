@@ -42,7 +42,7 @@ export function graphics(refresh) {
 
 // UV survey of the printed edge in an 800 × 633 reference frame, including
 // the cutout at the steering console and the curve along the screen.
-export function vinyl(parent, map, right) {
+export function sidePrint(right) {
   const boundary = [
     [12, 14],
     [680, 11],
@@ -66,9 +66,14 @@ export function vinyl(parent, map, right) {
   const { position, uv } = g.attributes;
   for (let i = 0; i < position.count; i++)
     uv.setXY(i, position.getX(i) / (0.828 * 800), 1 + position.getY(i) / (0.806 * 633));
+  return g
+    .rotateY(right ? Math.PI / 2 : -Math.PI / 2)
+    .translate(right ? 338.45 : -338.45, 1409, right ? 282 : 282 - 0.828 * 800);
+}
+
+export function vinyl(parent, map, right) {
   const m = finish(0xffffff, 0.32, 0.04, { map });
-  const obj = mesh(parent, m, g, right ? 338.45 : -338.45, 1409, right ? 282 : 282 - 0.828 * 800);
-  obj.rotation.y = right ? Math.PI / 2 : -Math.PI / 2;
+  mesh(parent, m, sidePrint(right));
 }
 
 // A ruled quadrilateral samples a tilted sign without stretching the type

@@ -286,7 +286,20 @@ test("the upright sits on the slab and its two lit panels are pickable from the 
     }
   }
   assert.equal(lit, 8);
-  assert.equal(labels, 20);
+  // Three rectangular front labels plus both 14-point die-cut sides.
+  assert.equal(labels, 3 * 4 + 2 * 14);
+  for (const s of [-1, 1]) {
+    const count = [];
+    const inward = new Vector3(-s, 0, 0).applyAxisAngle(new Vector3(0, 1, 0), placement.yaw);
+    for (let i = 0; i < ink.count; i++) {
+      if (ink.getW(i) !== paint.decal || inward.dot(new Vector3().fromBufferAttribute(normal, i)) > -0.999)
+        continue;
+      count.push(position.getY(i));
+    }
+    assert.equal(count.length, 14);
+    close(Math.max(...count), 1.409 - 0.000806 * 11);
+    close(Math.min(...count), 1.409 - 0.000806 * 625);
+  }
   const mesh = new Mesh(frame, new MeshBasicMaterial({ side: DoubleSide }));
   const eye = new Vector3(-0.05, 1.52, 1.78);
   for (const [height, depth] of [

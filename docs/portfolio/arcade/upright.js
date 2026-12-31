@@ -1,4 +1,5 @@
 import * as T from "../../web/vendor/three.module.min.js";
+import { sidePrint } from "./graphics.js";
 import { createModel, paint } from "../../web/model.js";
 
 // Measured in mm, in the same local axes as the inspection model. This
@@ -25,7 +26,7 @@ const ivory = 0xfff5e6,
 const half = Math.PI / 2;
 
 export function standingCabinet() {
-  const { group, box, rod, panel, ring, oval, surface, pipe, finish } = createModel();
+  const { group, box, rod, panel, decal, ring, oval, surface, pipe, finish } = createModel();
   function build() {
     // Each horizontal section follows the caster, footrest, dashboard cut
     // and the long sloping back of the header. Add a rubber T-moulding.
@@ -60,13 +61,25 @@ export function standingCabinet() {
           profile.length - 1,
           (u, v) => {
             const [y, a, b] = profile[Math.round(v * (profile.length - 1))];
-            return [x + 9 * side, y, a + (b - a) * u];
+            // Increasing depth faces -X. Give each skin its own outward normal.
+            return [x + 9 * side, y, a + (b - a) * (side < 0 ? u : 1 - u)];
           },
           side === s ? ivory : rubber,
           paint.plain,
         );
       pipe([...front, ...back.reverse(), front[0]], 11, rubber, paint.rubber, 100);
-      panel(s * 338.2, 1158, -52, 566, 470, start + (s === 1 ? 5 : 6), [0, s * half, 0]);
+      decal(sidePrint(s === 1), start + (s === 1 ? 5 : 6));
+      box(s * 339, 64, 351, 4, 36, 98, steel, paint.metal);
+      for (const [z, y] of [
+        [288, 1689],
+        [-146, 1513],
+        [179, 972],
+        [214, 837],
+        [18, 753],
+        [185, 665],
+        [-319, 135],
+      ])
+        rod([s * 336, y, z], [s * 341, y, z], 6, steel, paint.metal, 7);
       for (const z of [-284, 315]) {
         box(s * 235, 38, z, 23, 22, 39, steel, paint.metal);
         rod([s * 235 - 12, 24, z], [s * 235 + 12, 24, z], 24, rubber, paint.rubber, 12);
@@ -79,7 +92,7 @@ export function standingCabinet() {
       6,
       (u, v) => {
         const [y, z] = profile[12 + Math.round(v * 6)];
-        return [636 * (u - 0.5), y - 12, z + 8];
+        return [636 * (0.5 - u), y - 12, z + 8];
       },
       dark,
       paint.rubber,
@@ -150,25 +163,135 @@ export function standingCabinet() {
     box(244, 964, 290, 28, 4, 32, 0x111118, paint.rubber);
     rod([244, 959, 290], [244, 1025, 290], 8, steel, paint.metal, 10);
     oval(244, 1037, 290, 18, 29, 18, dark, paint.rubber);
-    // Service shelf and cable loom, visible from the driveway.
-    box(0, 321, -202, 617, 21, 377, steel, paint.metal);
-    box(0, 116, -386, 626, 31, 38, dark, paint.rubber);
-    box(118, 210, -253, 201, 171, 182, ivory, paint.plain);
-    box(-137, 223, -310, 143, 140, 14, 0x267359);
-    for (let i = 0; i < 6; i++) box(-190 + i * 21, 224, -321, 15, 75, 14, rubber, paint.rubber);
-    for (const x of [-132, 132]) box(x, 1188, -383, 132, 51, 17, 0x827d7a, paint.metal);
-    for (let i = 0; i < 3; i++)
-      pipe(
+    // A coarse version of electronics.js on the same service-side axes.
+    // The white case and amp stand side by side, with the converter on
+    // top of the amp. Leave the lower half open to the driveway.
+    group([0, 0, 0], [0, Math.PI, 0], () => {
+      const black = 0x0c0c15,
+        aged = 0xbe9b65;
+      box(0, 1054, 392, 634, 527, 16, 0x252531, paint.rubber);
+      box(0, 1323, 392, 634, 17, 16, aged, paint.ply);
+      box(0, 1258, 401, 99, 91, 2, 0xd1c19d);
+      box(236, 1260, 401, 91, 68, 2, 0x44b683);
+      box(-256, 1290, 401, 65, 31, 2, ivory);
+      for (const y of [1237, 1250, 1263, 1283]) box(0, y, 402, 72, 5, 2, dark);
+      for (const s of [-1, 1]) {
+        box(s * 154, 1167, 401, 94, 55, 4, black);
+        box(s * 154, 1146, 404, 77, 5, 2, 0x9576be, paint.light);
+        box(s * 309, 473, 390, 14, 621, 16, steel, paint.metal);
+        box(s * 309, 473, 398, 10, 621, 6, dark);
+      }
+      box(0, 136, 393, 635, 92, 19, rubber, paint.rubber);
+      box(0, 94, 406, 635, 7, 18, aged, paint.ply);
+      box(0, 444, -165, 625, 668, 25, rubber, paint.rubber);
+      box(0, 780, 74, 634, 19, 638, dark);
+      box(167, 130, 413, 55, 47, 31, black);
+      box(215, 151, 404, 56, 28, 3, 0xecb639);
+      // Mini tower, I/O, power and exhaust.
+      box(-151, 252, 134, 175, 308, 361, ivory);
+      box(-151, 256, 316, 165, 286, 6, dark);
+      box(-151, 256, 322, 161, 282, 7, ivory);
+      box(-205, 311, 329, 38, 146, 9, rubber);
+      for (let i = 0; i < 5; i++) box(-206, 260 + i * 20, 336, 25, 13, 9, i % 2 ? 0x225cd9 : steel);
+      for (let i = 0; i < 3; i++) box(-168, 186 + i * 16, 329, 109, 9, 9, 0x48444d);
+      box(-175, 141, 329, 89, 48, 12, rubber);
+      box(-159, 146, 336, 12, 18, 4, 0xd11719);
+      box(-151, 409, 153, 134, 6, 234, dark);
+      box(-99, 413, 292, 15, 3, 7, 0x7e86fc, paint.light);
+      rod([-129, 318, 326], [-129, 318, 340], 52, black, paint.rubber, 14);
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        box(-129 + 28 * Math.sin(a), 318 + 28 * Math.cos(a), 341, 14, 29, 4, steel, paint.metal, [
+          0,
+          0,
+          -a + 0.34,
+        ]);
+        ring(
+          -129,
+          318,
+          344,
+          44,
+          5,
+          [0xdf303c, 0xf28230, 0x63de79, 0x36aafa, 0x573ce0, 0xbb35e3][i],
+          paint.light,
+          [0, 0, a],
+          Math.PI / 3,
+          3,
+        );
+      }
+      for (let i = -2; i <= 2; i++) box(-129 + i * 18, 318, 350, 4, 100, 4, ivory);
+      // Rack, patch strip, amplifier and USB controller.
+      box(105, 108, 78, 244, 21, 228, aged, paint.ply);
+      box(105, 213, 78, 225, 185, 206, ivory);
+      box(128, 212, 184, 147, 169, 13, steel, paint.metal);
+      box(86, 210, 214, 120, 148, 58, dark);
+      box(86, 210, 244, 113, 141, 3, rubber);
+      box(88, 210, 247, 7, 128, 3, 0xeb4a39);
+      box(70, 312, 89, 76, 11, 67, ivory);
+      box(153, 312, 82, 56, 8, 40, 0x1a4dba);
+      for (const s of [-1, 1]) box(153, 318, 82 + s * 17, 47, 8, 5, 0xf1b436);
+      for (let i = 0; i < 5; i++) {
+        const x = 45 + 9 * i;
+        pipe(
+          [
+            [x, 317, 80],
+            [x, 344, 80],
+            [89, 369 + i * 6, 92],
+            [x + 86, 346, 103],
+            [x + 86, 318, 99],
+          ],
+          2.3,
+          [black, 0xc62c25, 0x3164c5, 0xe5ad39, ivory][i],
+          paint.rubber,
+          8,
+        );
+      }
+      // Keep the plugs attached to the rear rail, I/O and shelf.
+      for (const [index, path] of [
         [
-          [137, 228, -348],
-          [102, 325, -370],
-          [-116, 388 + i * 20, -413],
-          [-137, 229, -329],
+          [180, 315, 80],
+          [228, 350, 116],
+          [239, 571, 235],
+          [182, 640, 274],
+          [-49, 509, 388],
+          [-206, 300, 389],
+          [-206, 300, 333],
         ],
-        5,
-        [0xdebda5, rubber, 0xcd4134][i],
-        paint.rubber,
-      );
+        [
+          [-110, 780, 190],
+          [-105, 562, 286],
+          [-59, 406, 411],
+          [-70, 177, 423],
+          [-190, 153, 403],
+          [-191, 146, 333],
+        ],
+        [
+          [-26, 780, 314],
+          [3, 558, 357],
+          [31, 180, 412],
+          [165, 142, 377],
+          [186, 209, 164],
+        ],
+        [
+          [-75, 780, 183],
+          [-82, 547, 197],
+          [-36, 322, 356],
+          [83, 248, 293],
+          [97, 286, 225],
+        ],
+        [
+          [167, 130, 428],
+          [192, 83, 491],
+          [262, 15, 536],
+          [371, 10, 487],
+          [466, 7, 294],
+          [456, 7, 10],
+          [486, 12, -242],
+        ],
+      ].entries())
+        pipe(path, index === 4 ? 6 : 4.6, index === 3 ? 0xd1251d : rubber, paint.rubber, 12);
+      box(482, 15, -260, 34, 24, 49, dark, paint.rubber, [0, 0.21, 0]);
+    });
   }
   group([placement.x, 0, placement.z], [0, placement.yaw, 0], build, 0.001);
   const geometry = finish();

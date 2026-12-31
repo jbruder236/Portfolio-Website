@@ -187,6 +187,9 @@ export function createModel(draft = false) {
   function oval(x, y, z, w, h, d, c, f = 0, rot = identity) {
     stamp(ball, vec(x, y, z), vec(w, h, d), c, f, rot);
   }
+  function decal(geometry, tile) {
+    stamp(geometry, origin, one, 0xffffff, tile);
+  }
   function panel(x, y, z, w, h, tile, rot = identity, c = 0xffffff, screen = null) {
     stamp(card, vec(x, y, z), vec(w, h, 1), c, tile, rot);
     // Keep only the interactive panel transforms. The whole room can
@@ -329,5 +332,5 @@ export function createModel(draft = false) {
     g.computeBoundingSphere();
     return g;
   }
-  return { draft, group, box, panel, oval, rod, pipe, ring, surface, shell, sleeve, part, finish };
+  return { draft, group, box, panel, decal, oval, rod, pipe, ring, surface, shell, sleeve, part, finish };
 }
