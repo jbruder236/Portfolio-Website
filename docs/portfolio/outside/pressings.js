@@ -1,6 +1,22 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { mesh, half } from "../arcade/parts.js";
 
+export function roundedPath(path, cx, cy, w, h, r) {
+  const a = w / 2 - r,
+    b = h / 2 - r;
+  path.moveTo(cx + a + r, cy + b);
+  for (let i = 0; i < 4; i++)
+    path.absarc(
+      cx + (i === 0 || i === 3 ? a : -a),
+      cy + (i < 2 ? b : -b),
+      r,
+      half * i,
+      half * (i + 1),
+      false,
+    );
+  path.closePath();
+  return path;
+}
 // Sweep a series of rounded rectangles. Each section gives full width,
 // height, corner radius and depth. Local +Z faces the viewer. The same
 // continuous surface can roll over a window lip or into a pressed basin.

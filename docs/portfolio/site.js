@@ -11,6 +11,15 @@ const sections = [...document.querySelectorAll("main section")];
 const sound = setupSound($("#sound"));
 const canvas = $("#garage"),
   menu = $("#index");
+// These four surfaces use pointer events for taps, drags and pinches. A
+// browser fling on a non-scrolling canvas can otherwise consume the
+// next tap (even on a different button). Leave native controls alone.
+function takeGesture(event) {
+  if (event.cancelable && body.matches(".ready:not(.static)")) event.preventDefault();
+}
+for (const surface of [canvas, $(".pins"), $("#yard-pins"), $("#road-pins")]) {
+  surface.addEventListener("touchstart", takeGesture, { passive: false });
+}
 const closeMenu = () => menu.close();
 let page,
   scene,

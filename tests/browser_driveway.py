@@ -165,6 +165,25 @@ def phone(browser, url):
     stop(page, "galley")
     page.tap("#cabin-light")
     expect(page.locator("#cabin-light")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#repair")).to_have_accessible_name("Galley restoration stage")
+    expect(page.locator('#repair [aria-pressed="true"]')).to_have_text("Finish")
+    # Comparing stages must not reset the camera or leave two cases visible.
+    finger("Start", (174, 332))
+    finger("Move", (198, 337))
+    finger("End")
+    page.wait_for_timeout(200)
+    kitchen = page.locator("#garage").screenshot()
+    last = kitchen
+    for layer in ("stripped", "primer", "galley"):
+        button = page.locator(f'#repair [data-layer="{layer}"]')
+        button.tap()
+        expect(button).to_have_attribute("aria-pressed", "true")
+        expect(page.locator('#repair [aria-pressed="true"]')).to_have_count(1)
+        view = page.locator("#garage").screenshot()
+        assert image_change(page, last, view) > 1, layer
+        last = view
+    assert image_change(page, last, kitchen) < 0.5
+    page.tap('#repair [data-layer="primer"]')
     page.tap("#next-stop")
     stop(page, "power")
     expect(page.locator("#yard-pins a:visible")).to_have_count(4)
@@ -372,6 +391,17 @@ def flat(browser, url):
     page.set_viewport_size({"width": 1100, "height": 680})
     backdrop = page.locator(".stage").evaluate("el => getComputedStyle(el).backgroundImage")
     assert "/views/frame.webp" in backdrop
+    for key in ("house", "aisle", "galley"):
+        page.click("#next-stop")
+        expect(page.locator("#driveway")).to_have_attribute("data-stop", key)
+    for layer in ("stripped", "primer", "galley"):
+        page.click(f'#repair [data-layer="{layer}"]')
+        backdrop = page.locator(".stage").evaluate("el => getComputedStyle(el).backgroundImage")
+        assert "/views/" + layer + ".webp" in backdrop
+    expect(page.locator("#cabin-light")).to_be_hidden()
+    page.goto(url + "#driveway/rv/frame")
+    expect(page.locator('#repair [aria-pressed="true"]')).to_have_text("Frame")
+    expect(page.locator("#repair")).to_have_accessible_name("Cab-over repair stage")
     page.click(".brand")
     expect(page.locator("#home .flat")).to_be_visible()
     assert not errors, errors

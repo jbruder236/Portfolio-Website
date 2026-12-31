@@ -86,7 +86,7 @@ stages keeps your viewing angle and zoom.
 | Cab-over damage, framing and outer skin | `#driveway/rv/frame` |
 | Side cutaway | `#driveway/rv/house` |
 | Interior from the cab | `#driveway/rv/aisle` |
-| Double sink and green tile | `#driveway/rv/galley` |
+| Stripped cabinets, primer and finished galley | `#driveway/rv/galley` |
 | Wiring under the seats and behind the cabinets | `#driveway/rv/power` |
 | House battery and shunt | `#driveway/rv/battery` |
 | Phoenix inverter | `#driveway/rv/inverter` |
@@ -97,7 +97,12 @@ stages keeps your viewing angle and zoom.
 
 From the aisle, turn toward the screen door and look through the windows.
 The openings reveal the driveway in 3D. The sketchbook on the dinette
-shows the cab-over and the cutout in the counter holds two pressed bowls.
+shows the cab-over.
+
+At the [galley](http://127.0.0.1:8080/#driveway/rv/galley), select **Bare**
+to see behind the drawer slides. **Primer** leaves the wood visible through
+the openings. Return to **Finish** to see the double sink and green tile.
+The light switch, viewing angle and zoom stay where you left them.
 
 Open **House power** to trace a cable from the battery bay to the ceiling.
 Toggle the lights off and on to replay the highlight. It stays still with
@@ -128,7 +133,7 @@ and interior assemblies are built on demand.
 
 The [static exporter](../tools/build_portfolio.py) includes the outdoor modules
 and preview images. On devices without WebGL 2, each stop has its own
-portrait and landscape render. The **Before**, **Frame** and **Skin** buttons
+portrait and landscape render. Both the cab-over and kitchen comparisons
 work without a 3D renderer. Controls that need live geometry stay hidden.
 
 After changing the lighting or models, regenerate the stills with Playwright.
@@ -155,4 +160,4 @@ python tests/browser_arcade.py
 
 The driveway check covers a full touch tour, drags starting on markers, sample
 readings, camera restoration, keyboard and history, context loss, static links
-and a comparison of rendered frames at eight stops.
+and a comparison of rendered frames at nine stops.

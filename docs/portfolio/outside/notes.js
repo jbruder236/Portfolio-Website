@@ -60,7 +60,7 @@ const stops = {
   ],
   galley: [
     "The galley",
-    "I wrapped the dark green tile around the corner of the sink. Try the light switch and watch the reflection change in the steel and glass.",
+    "I wrapped the green tile around the corner of the counter. The window sits just above the double sink.",
   ],
 };
 // Some browsers can display renders of the model but cannot
@@ -82,11 +82,17 @@ const captions = {
     "Six breakers share the enclosure with two rows of screw terminals. The wiring comes in along the bottom edge.",
   monitor:
     "The switch labels line up with the contacts on the green board. Four LEDs serve as a gauge for every tank and the battery.",
-  galley:
-    "I wrapped the dark green tile around the sink. Under the window, the pattern carries from the stove to the steel basin.",
 };
 
-const frameStory = {
+const projects = {
+  frame: ["Cab-over repair stage", ["before", "Before"], ["frame", "Frame"], ["skin", "Skin"]],
+  galley: ["Galley restoration stage", ["stripped", "Bare"], ["primer", "Primer"], ["galley", "Finish"]],
+};
+const stories = {
+  stripped: "Once the countertop came off, I could see how much of that little cabinet the plumbing took up.",
+  primer:
+    "I primed the cabinet faces in place. Look through the rounded openings and you can see the original wood inside.",
+  galley: stops.galley[1],
   before:
     "Water got behind the skin. The plywood separated at the curved ends and the underside came apart in strips.",
   frame: stops.frame[1],
@@ -118,16 +124,24 @@ function preview(key) {
     document.body.style.setProperty("--outside" + size, 'url("' + url.href + '")');
   }
 }
-function frameComparison(section, note) {
-  const steps = section.querySelectorAll("#repair button");
+function comparison(section, note, key) {
+  const menu = section.querySelector("#repair");
+  const [title, ...labels] = projects[key];
+  menu.setAttribute("aria-label", title);
+  const steps = menu.querySelectorAll("button");
   function select(stage) {
     for (const button of steps) button.setAttribute("aria-pressed", String(button.dataset.layer === stage));
-    note.textContent = frameStory[stage];
+    note.textContent = stories[stage];
     section.dataset.layer = stage;
     preview(stage);
   }
-  for (const button of steps) button.onclick = () => select(button.dataset.layer);
-  select("frame");
+  steps.forEach((button, i) => {
+    const [stage, label] = labels[i];
+    button.textContent = label;
+    button.dataset.layer = stage;
+    button.onclick = () => select(stage);
+  });
+  select(key);
 }
 export function describe(section) {
   const key = outsideKey(),
@@ -148,8 +162,9 @@ export function describe(section) {
     .querySelector("h2")
     .replaceChildren(title, Object.assign(document.createElement("span"), { textContent: "." }));
   const note = section.querySelector("p");
-  note.setAttribute("aria-live", ["monitor", "frame"].includes(key) ? "polite" : "off");
-  if (key === "frame") frameComparison(section, note);
+  const compare = Object.hasOwn(projects, key);
+  note.setAttribute("aria-live", key === "monitor" || compare ? "polite" : "off");
+  if (compare) comparison(section, note, key);
   else {
     delete section.dataset.layer;
     preview(key);
@@ -173,12 +188,13 @@ export function describe(section) {
     "300zx": "Drive the Z",
     rv: "See the frame",
     frame: "Inside",
+    galley: "Power",
     volvo: "Trace the spark",
     monitor: "Exterior",
     cooling: "Engine bay",
   };
   link.querySelector("span").textContent = labels[key] || stops[next][0];
-  section.querySelector("#repair").hidden = key !== "frame";
+  section.querySelector("#repair").hidden = !compare;
   section.querySelector("#panel-test").hidden = key !== "monitor";
   section.querySelector("#popups").hidden = key !== "300zx";
   section.querySelector("#find-z").hidden = !!type;

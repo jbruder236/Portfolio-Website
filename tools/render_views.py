@@ -94,6 +94,7 @@ def views(browser, url, destination, group, tall):
             page.wait_for_selector(f'#road[data-view="{key}"]')
             save(page, destination, "road/" + key + suffix, 578 if tall else 1376, 0.811, 1200)
     else:
+        comparisons = {"frame": ["before", "frame", "skin"], "galley": ["stripped", "primer", "galley"]}
         for model, stops in (
             ("300zx", ["300zx"]),
             ("volvo", ["volvo", "spark", "intake", "cooling"]),
@@ -104,8 +105,8 @@ def views(browser, url, destination, group, tall):
                 fragment = "driveway/" + model + ("" if key == model else "/" + key)
                 page.evaluate("s => location.hash = s", fragment)
                 page.wait_for_selector(f'#driveway[data-stop="{key}"]')
-                for variant in (["before", "frame", "skin"] if key == "frame" else [key]):
-                    if key == "frame":
+                for variant in comparisons.get(key, [key]):
+                    if key in comparisons:
                         page.click(f'#repair button[data-layer="{variant}"]')
                     save(page, destination, "outside/views/" + variant + suffix,
                          478 if tall else 1040, 0.751, 690)

@@ -437,7 +437,11 @@
           </div>
           <button id="ignition" aria-pressed="false" hidden><i></i><span>Start engine</span></button>
           <button id="popups" aria-pressed="false" hidden><i></i><span>Lights on</span></button>
-          <button id="cabin-light" aria-pressed="true" hidden><i></i><span>Lights off</span></button>
+          <button id="cabin-light" aria-label="Cabin lights" title="Cabin lights" aria-pressed="true" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 15.8C8 13 5 12.8 5 8.8a7 7 0 1 1 14 0c0 4-3 4.2-3 7ZM9 19h6M10.5 22h3" />
+            </svg><span>Lights off</span>
+          </button>
           <a id="next-stop" href="#driveway/volvo"
             ><span>Volvo 240</span><svg><use href="#arrow" /></svg
           ></a>

@@ -496,7 +496,7 @@ export function setupSound(button) {
       return;
     const hash = el.hash;
     if (el.closest("#stages")) return;
-    if (el.id === "panel-test" || el.dataset.part) return void action("push");
+    if (el.id === "panel-test" || el.id === "cabin-light" || el.dataset.layer || el.dataset.part) return void action("push");
     if (
       hash === "#arcade" ||
       hash === "#driveway/volvo" ||

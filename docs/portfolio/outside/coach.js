@@ -111,7 +111,7 @@ export function coachmen() {
       center: [0.896, 2.054, -0.125],
       station: [-0.531, 2.359, 0.661],
       distance: 1.653,
-      yaw: -1.091,
+      yaw: -1.012,
       pitch: 0.191,
       height: 1.751,
       width: 1.903,
@@ -241,6 +241,7 @@ export function coachmen() {
     select,
     test: (index) => cables?.test(index),
     update: (now, reduce) => cables?.update(now, reduce),
+    galley: (stage) => interior?.stage(stage),
     cover(stage) {
       if (stage === "before" && !damaged) damaged = cabover(root, m, true);
       if (damaged) damaged.visible = stage === "before";

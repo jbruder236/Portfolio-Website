@@ -116,7 +116,9 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
     request();
   };
   function cover(stage) {
-    rv.cover(stage);
+    if (key === "frame") rv.cover(stage);
+    else if (key === "galley") rv.galley(stage);
+    else return;
     lightDirty = true;
     request();
   }
@@ -441,7 +443,7 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
     if (engine && type !== "volvo") motor(false);
     volvo.select(key, animating);
     rv.select(key, animating);
-    if (key === "frame") cover(copy.dataset.layer || "frame");
+    if (copy.dataset.layer) cover(copy.dataset.layer);
     coupe.root.visible = type !== "rv";
     updateLight();
     newPins();

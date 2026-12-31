@@ -1,5 +1,6 @@
 import * as T from "../../web/vendor/three.module.min.js";
-import { trim as moulding, pane } from "./pressings.js";
+import { trim as moulding, pane, roundedPath } from "./pressings.js";
+import { pantry, refit } from "./refit.js";
 import {
   lathe,
   mesh,
@@ -151,22 +152,6 @@ function floor(p, m, rand) {
     }
   }
 }
-function roundedPath(path, cx, cy, w, h, r) {
-  const a = w / 2 - r,
-    b = h / 2 - r;
-  path.moveTo(cx + a + r, cy + b);
-  for (let i = 0; i < 4; i++)
-    path.absarc(
-      cx + (i === 0 || i === 3 ? a : -a),
-      cy + (i < 2 ? b : -b),
-      r,
-      half * i,
-      half * (i + 1),
-      false,
-    );
-  path.closePath();
-  return path;
-}
 function sink(p, m) {
   const deck = group(p, 0.881, 1.795, -0.245);
   const metal = m.steel;
@@ -270,6 +255,147 @@ function sink(p, m) {
   cylinder(base, m.chrome, -0.198, 0.071, -0.084, 0.019, 0.023);
   cylinder(base, m.iron, -0.198, 0.059, -0.084, 0.015, 0.004);
 }
+// Each towel hangs down both sides of the handle. Gather the hem more
+// than the part against the rail, so the cloth never passes through it.
+function teaTowel(p, start, color, phase) {
+  const geo = new T.PlaneGeometry(1, 1, 24, 32);
+  const { position, uv } = geo.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const u = uv.getX(i),
+      v = uv.getY(i);
+    const a = Math.PI * Math.max(0, Math.min(1, (v - 0.4375) / 0.1875));
+    const drape = v < 0.4375 ? 1 - v / 0.4375 : Math.max(0, (v - 0.625) / 0.375);
+    const fold = (0.009 * Math.cos(21 * u + phase - v) + 0.004 * Math.sin(43 * u + phase)) * drape;
+    position.setXYZ(
+      i,
+      0.491 - 0.018 * Math.cos(a) + fold,
+      1.567 +
+        0.018 * Math.sin(a) -
+        (v < 0.5 ? 0.356 : 0.254) * drape +
+        fold +
+        0.013 * Math.sin(6 * u + phase) * drape,
+      start + 0.202 * u + 0.012 * drape * Math.cos(phase + u),
+    );
+  }
+  geo.computeVertexNormals();
+  mesh(
+    p,
+    finish(color, 0.96, 0, {
+      side: T.DoubleSide,
+      map: drawing(128, 256, (g, w, h) => {
+        g.fillStyle = "#fff7f0";
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = "#49667b";
+        for (const end of [4, 10, 19, 23]) {
+          g.fillRect(0, h - end, w, end === 10 ? 3 : 1);
+          g.fillRect(0, end, w, end === 10 ? 3 : 1);
+        }
+        g.fillStyle = "#4e352923";
+        for (let x = 0; x < w; x += 3) g.fillRect(x, 0, 1, h);
+      }),
+    }),
+    geo,
+  );
+}
+
+function flasks(p, m) {
+  // Leave the burners visible, with the pair of water bottles and enamel
+  // mug from the trip on the dry end of the counter.
+  const deck = group(p, 0, 1.7945, 0);
+  const sage = finish(0xa9b99f, 0.61, 0.12),
+    rose = finish(0xe96d6d, 0.49, 0.14);
+  const bottle = group(deck, 0.98, 0, -0.95);
+  lathe(
+    bottle,
+    sage,
+    0,
+    0,
+    0,
+    [
+      [0, 0],
+      [0.042, 0],
+      [0.046, 0.006],
+      [0.046, 0.219],
+      [0.045, 0.229],
+      [0.034, 0.245],
+      [0.033, 0.26],
+      [0, 0.26],
+    ],
+    24,
+  );
+  cylinder(bottle, m.iron, 0, 0.26, 0, 0.034, 0.008, 24);
+  cylinder(bottle, sage, 0, 0.274, 0, 0.036, 0.023, 24);
+  box(bottle, sage, 0, 0.292, -0.019, 0.023, 0.025, 0.043, 0.006, 1);
+  ring(bottle, sage, 0, 0.287, 0.039, 0.02, 0.005, 18, 6).rotation.y = half;
+  const small = group(deck, 0.888, 0, -0.78);
+  lathe(
+    small,
+    rose,
+    0,
+    0,
+    0,
+    [
+      [0, 0],
+      [0.033, 0],
+      [0.039, 0.004],
+      [0.039, 0.016],
+      [0.037, 0.037],
+      [0.038, 0.108],
+      [0.036, 0.14],
+      [0.022, 0.194],
+      [0.022, 0.208],
+      [0, 0.208],
+    ],
+    24,
+  );
+  cylinder(small, m.chrome, 0, 0.209, 0, 0.021, 0.006, 24);
+  cylinder(small, rose, 0, 0.228, 0, 0.022, 0.034, 24);
+  const enamel = finish(0xda851b, 0.33, 0.2);
+  const cup = group(deck, 0.727, 0, -0.94);
+  cup.rotation.y = -0.18;
+  lathe(
+    cup,
+    enamel,
+    0,
+    0,
+    0,
+    [
+      [0, 0],
+      [0.035, 0],
+      [0.043, 0.005],
+      [0.044, 0.088],
+      [0.046, 0.093],
+      [0.042, 0.095],
+      [0.04, 0.094],
+      [0.039, 0.007],
+      [0, 0.007],
+    ],
+    28,
+  );
+  cylinder(cup, m.black, 0, 0.072, 0, 0.041, 0.003, 26);
+  ring(cup, m.trim, 0, 0.094, 0, 0.044, 0.002, 28, 6).rotation.x = half;
+  hose(
+    cup,
+    enamel,
+    [
+      [0, 0.077, 0.041],
+      [0, 0.078, 0.066],
+      [0, 0.061, 0.081],
+      [0, 0.038, 0.077],
+      [0, 0.02, 0.042],
+    ],
+    0.006,
+    false,
+    20,
+  );
+  rod(cup, m.trim, [-0.043, 0.044, 0], [-0.045, 0.044, 0], 0.017, 20);
+  for (let i = 0; i < 10; i++) {
+    const y = 0.044 + 0.022 * Math.cos((i * turn) / 10),
+      z = 0.022 * Math.sin((i * turn) / 10);
+    rod(cup, m.trim, [-0.037, y, z], [-0.045 + z * z * 11, y, z], 0.004, 8);
+  }
+}
+
 function cooktop(p, m) {
   const { black, steel } = m;
   const iron = finish(0x383940, 0.63, 0.57);
@@ -319,39 +445,8 @@ function cooktop(p, m) {
   rod(p, steel, [0.491, 1.567, 0.33], [0.491, 1.567, 0.929], 0.015);
   for (const z of [0.335, 0.924]) box(p, iron, 0.529, 1.567, z, 0.083, 0.033, 0.032, 0.009);
   for (let i = 0; i < 3; i++) box(p, iron, 0.546, 1.598 + 0.011 * i, 0.625, 0.024, 0.006, 0.65);
-  // A towel draped over the handle with a wavy edge and woven selvage.
-  const geo = new T.PlaneGeometry(0.208, 0.42, 24, 22);
-  const { position, uv } = geo.attributes;
-  for (let i = 0; i < position.count; i++) {
-    const u = uv.getX(i),
-      v = uv.getY(i);
-    const fold = 0.008 * Math.cos(21 * u + 1 - v) + 0.004 * Math.sin(43 * u);
-    const a = (Math.max(0, v - 0.832) * Math.PI) / 0.168;
-    position.setXYZ(
-      i,
-      0.491 - 0.026 * Math.cos(a) + fold * (1 - v),
-      1.567 - 0.358 * Math.max(0, 1 - v / 0.832) + 0.026 * Math.sin(a) + fold * (1 - v),
-      0.694 + 0.207 * u,
-    );
-  }
-  geo.computeVertexNormals();
-  mesh(
-    p,
-    finish(0xfff7e9, 0.91, 0, {
-      side: T.DoubleSide,
-      map: drawing(256, 384, (g, w, h) => {
-        g.fillStyle = "#fff7f0";
-        g.fillRect(0, 0, w, h);
-        g.fillStyle = "#355e4b";
-        for (const h0 of [322, 328, 350, 358]) g.fillRect(0, h0, w, h0 === 350 ? 6 : 2);
-        for (let x = 0; x < w; x += 4) {
-          g.fillStyle = "#4e352915";
-          g.fillRect(x, 0, 1, h);
-        }
-      }),
-    }),
-    geo,
-  );
+  teaTowel(p, 0.362, 0xfff8e9, 0.12);
+  teaTowel(p, 0.677, 0x777989, 2.78);
   box(p, m.trim, 0.865, 2.513, 0.617, 0.541, 0.071, 0.744, 0.013);
   box(p, steel, 0.901, 2.478, 0.617, 0.293, 0.019, 0.47, 0.008);
   for (let i = 0; i < 17; i++) box(p, iron, 0.777 + 0.015 * i, 2.467, 0.617, 0.009, 0.01, 0.441);
@@ -361,11 +456,11 @@ function cooktop(p, m) {
 function lockers(p, m) {
   const { green, ivory, trim } = m;
   for (const y of [2.529, 2.78, 3.037]) box(p, green, 0.963, y, -0.06, 0.402, 0.033, 2.18, 0.008);
-  for (let i = 0; i <= 4; i++) box(p, green, 0.97, 2.781, -1.145 + i * 0.54, 0.395, 0.5, 0.024, 0.004);
+  for (const z of [-1.14, -0.443, 0.258, 1.01]) box(p, green, 0.97, 2.781, z, 0.395, 0.5, 0.024, 0.004);
   box(p, m.wood, 1.114, 2.781, -0.064, 0.014, 0.489, 2.152);
   for (const y of [2.546, 2.797]) {
     // Nesting dishes, enamel cups and pantry jars behind smoked glass.
-    for (const [i, z] of [-0.868, 0.192, 0.805].entries()) {
+    for (const [i, z] of [-0.814, 0.09, 0.805].entries()) {
       const color = [m.ivory, m.sage, m.trim][i];
       for (let j = 0; j < (i ? 4 : 6); j++) {
         const h = y + 0.011 * j;
@@ -374,22 +469,46 @@ function lockers(p, m) {
       }
     }
     for (let i = 0; i < 3; i++) {
-      const z = -0.496 + i * 0.128,
+      const z = -0.331 + i * 0.133,
         h = 0.121 + i * 0.017;
       cylinder(p, [m.coral, ivory, m.piping][i], 0.858, y + h / 2, z, 0.052, h, 20);
       cylinder(p, m.brass, 0.858, y + h, z, 0.053, 0.016, 20);
       cylinder(p, trim, 0.858, y + h / 2, z, 0.053, 0.038, 20);
     }
   }
-  doors(p, m, 0.756, 2.794, -1.157, 1.033, 0.511, 4, green, m.mirror);
+  doors(p, m, 0.756, 2.794, -1.157, 0.263, 0.511, 2, green, m.mirror);
+  doors(p, m, 0.756, 2.794, 0.263, 1.033, 0.511, 1, trim, ivory);
   box(p, m.led, 0.841, 2.498, -0.411, 0.035, 0.019, 1.198);
+}
+function pull(p, material, x, y, z, width) {
+  const a = width / 2;
+  hose(
+    p,
+    material,
+    [
+      [x, y, z - a],
+      [x - 0.024, y, z - a],
+      [x - 0.033, y, z - a + 0.009],
+      [x - 0.033, y, z + a - 0.009],
+      [x - 0.024, y, z + a],
+      [x, y, z + a],
+    ],
+    0.0058,
+    false,
+    16,
+    8,
+  );
 }
 function kitchen(p, m, rand) {
   const { green, trim, black } = m;
   box(p, green, 0.916, 1.274, -0.069, 0.519, 0.744, 2.149, 0.018);
   box(p, green, 0.662, 1.675, -0.069, 0.05, 0.196, 2.149, 0.006);
   box(p, black, 0.655, 0.956, -0.071, 0.054, 0.117, 2.106);
-  doors(p, m, 0.627, 1.35, -1.147, 0.273, 0.708, 3, green, m.sage);
+  doors(p, m, 0.627, 1.35, -1.147, -0.211, 0.708, 2, green, m.sage);
+  for (const y of [1.121, 1.351, 1.581]) {
+    box(p, green, 0.617, y, 0.026, 0.047, 0.222, 0.457, 0.009, 1);
+    pull(p, m.steel, 0.594, y, 0.026, 0.107);
+  }
   const aperture = roundedPath(new T.Shape(), 0, 0, 0.566, 2.196, 0.027);
   aperture.holes.push(roundedPath(new T.Path(), 0.025, 0.176, 0.425, 0.793, 0.027));
   const counter = extrude(p, trim, aperture, 0.061, 0.005);
@@ -470,11 +589,7 @@ function kitchen(p, m, rand) {
   sink(p, m);
   cooktop(p, m);
   lockers(p, m);
-  // A single enamel camping mug on the counter.
-  cylinder(p, m.coral, 0.747, 1.852, -0.881, 0.047, 0.114);
-  cylinder(p, m.black, 0.747, 1.911, -0.881, 0.04, 0.003);
-  ring(p, m.trim, 0.747, 1.907, -0.881, 0.047, 0.003, 24, 6).rotation.x = half;
-  ring(p, m.coral, 0.747, 1.859, -0.821, 0.029, 0.007, 20, 6).rotation.y = half;
+  flasks(p, m);
 }
 
 function entry(p, m) {
@@ -684,9 +799,7 @@ function backRoom(p, m) {
     box(p, m.iron, -0.422, y, -1.824, 0.035, h, 0.62, 0.014);
     box(p, m.black, -0.387, y + h / 2 - 0.059, -1.823, 0.03, 0.059, 0.443, 0.014);
   }
-  box(p, m.trim, 0.838, 1.969, -1.778, 0.665, 2.143, 1.192, 0.014);
-  doors(p, m, 0.495, 2.708, -2.337, -1.235, 0.616, 2, m.trim, m.ivory);
-  doors(p, m, 0.495, 1.645, -2.337, -1.235, 1.448, 2, m.trim, m.ivory);
+  pantry(p, m);
   box(p, m.wood, 0, 1.148, -2.897, 2.222, 0.497, 1.315, 0.029);
   box(p, m.ivory, 0, 1.489, -2.897, 2.229, 0.221, 1.296, 0.079);
   box(p, m.felt, -0.32, 1.592, -2.91, 1.521, 0.153, 1.312, 0.062);
@@ -729,7 +842,8 @@ export function furnishings(root, m) {
     bench = group(cabin),
     near = group(cabin),
     ceiling = group(cabin),
-    galley = group(cabin);
+    galley = group(cabin),
+    closet = group(cabin);
   const rand = seed(341);
   const cloth = drawing(
     256,
@@ -760,16 +874,23 @@ export function furnishings(root, m) {
     clay: finish(0x565754, 0.75),
     ivory: finish(0xe5ddd1, 0.62),
     brass: finish(0xba8d55, 0.28, 0.79),
-    mirror: finish(0xc4c7ba, 0.145, 0.53, { transparent: true, opacity: 0.37, depthWrite: false }),
+    mirror: finish(0xc4c7ba, 0.225, 0.36, { transparent: true, opacity: 0.33, depthWrite: false }),
     felt: finish(0xc0b7a7, 0.97, 0, { map: cloth }),
     piping: finish(0xab8764, 0.87, 0.04),
     night: finish(0x4f6480, 0.13, 0.37, { transparent: true, opacity: 0.31, depthWrite: false }),
     led: finish(0xfaf0d5, 0.26, 0.04, { emissive: 0xffeccc, emissiveIntensity: 1.25 }),
   });
+  m.casing = m.trim.clone();
+  m.wood.map.wrapS = m.wood.map.wrapT = T.RepeatWrapping;
   floor(base, m, rand);
   backRoom(base, m);
   booth(bench, m);
   kitchen(galley, m, rand);
+  doors(closet, m, 0.48, 2.293, -2.343, -1.728, 1.467, 1, m.trim, m.ivory);
+  for (const y of [1.096, 1.396]) {
+    box(closet, m.trim, 0.482, y, -1.778, 0.041, 0.29, 1.123, 0.008);
+    pull(closet, m.steel, 0.462, y, -1.778, 0.146);
+  }
   // Upper lockers, curved window and seam trim on the near wall.
   wall(near, m, -1.16, 2.04, -1.037, 5.094, 2.317, [
     [2.12, -0.526, 0.789, 1.189],
@@ -802,17 +923,30 @@ export function furnishings(root, m) {
     [ceiling, "house"],
     [bench, "power"],
     [galley, "galley"],
+    [closet, "house"],
   ])
     batch(part, key);
   function light(on) {
     m.led.emissiveIntensity = on ? 2.32 : 0;
   }
+  let compare,
+    bare = false;
+  function stage(layer) {
+    galley.visible = closet.visible = layer === "galley";
+    if (!galley.visible && !compare) compare = refit(cabin, m);
+    compare?.(layer);
+    if (bare !== (layer === "stripped")) {
+      bare = layer === "stripped";
+      m.casing.copy(bare ? m.wood : m.trim);
+      m.casing.needsUpdate = true;
+    }
+  }
   function select(key) {
     cabin.visible = ["house", "aisle", "galley", "power"].includes(key);
     ceiling.visible = near.visible = key === "aisle" || key === "galley";
     bench.visible = key !== "power";
+    stage("galley");
     if (key === "power") galley.visible = false;
-    else galley.visible = true;
   }
-  return { select, light };
+  return { select, light, stage };
 }
