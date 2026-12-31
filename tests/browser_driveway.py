@@ -132,6 +132,27 @@ def phone(browser, url):
     stop(page, "house")
     pin("rv/aisle").tap()
     stop(page, "aisle")
+    # Interior windows should reveal the actual street through every layer
+    # of the wall, including the tile over the sink.
+    view = page.evaluate("""async () => {
+      const {coachmen} = await import("./portfolio/outside/coach.js");
+      const {Raycaster, Vector3} = await import("./web/vendor/three.module.min.js");
+      const model = coachmen(), parts = [];
+      model.select("aisle");
+      model.root.updateMatrixWorld();
+      model.root.traverseVisible(o => { if(o.isMesh) parts.push(o); });
+      const rays = [
+        [[0,2.15,-0.39],[1,0,0]],
+        [[0,2.1,-0.27],[-1,0,0]],
+        [[0,2.22,0.83],[-1,0,0]],
+        [[0.1,2.1,-2.89],[0,0,-1]],
+      ];
+      return rays.map(([a,b])=>{
+        const hits = new Raycaster(new Vector3(...a),new Vector3(...b)).intersectObjects(parts,false);
+        return hits.map(hit=>hit.object.material.transparent?"glass":"wall");
+      });
+    }""")
+    assert view == [["glass"]] * 4, view
     page.tap("#cabin-light")
     expect(page.locator("#cabin-light")).to_have_attribute("aria-pressed", "false")
     pin("rv/galley").tap()

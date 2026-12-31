@@ -51,6 +51,7 @@ FILES = (
     "portfolio/outside/redblock.js",
     "portfolio/outside/coach.js",
     "portfolio/outside/coach-shell.js",
+    "portfolio/outside/pressings.js",
     "portfolio/outside/cabin.js",
     "portfolio/outside/wiring.js",
     "portfolio/outside/idle.mp3",

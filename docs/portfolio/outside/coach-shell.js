@@ -376,12 +376,12 @@ export function shell(root, m) {
   const outside = group(root);
   runningGear(outside, m);
   cab(outside, m);
-  back(outside, m, mark);
+  const rear = back(outside, m, mark);
   const nose = overhang(outside, m, mark);
   const top = roof(outside, m);
   const passenger = flank(outside, m, -1);
   const driver = flank(outside, m, 1);
   box(outside, m.iron, 0, 0.798, -1.058, 2.406, 0.124, 5.191, 0.029);
   for (const s of sides) box(outside, m.black, s * 0.888, 0.656, -0.127, 0.571, 0.316, 2.01, 0.02);
-  return { outside, passenger, driver, nose, top };
+  return { outside, passenger, driver, nose, top, rear };
 }

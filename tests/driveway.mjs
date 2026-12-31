@@ -3,8 +3,30 @@ import assert from "node:assert/strict";
 import { route, outsideKey, vehicle } from "../docs/portfolio/outside/notes.js";
 import { camper } from "../docs/portfolio/outside/threshold.js";
 import { buildWorkshop } from "../docs/web/workshop.js";
+import { pressing } from "../docs/portfolio/outside/pressings.js";
+import { Raycaster, Vector3, Mesh } from "../docs/web/vendor/three.module.min.js";
 import { hoodPanel } from "../docs/portfolio/outside/volvo.js";
 import { beltPath, pulleys, pulsePosition } from "../docs/portfolio/outside/redblock.js";
+
+test("pressed sheet retains a clear window or closes into the bottom of a bowl", () => {
+  const sections = [
+    [0.63, 0.411, 0.061, 0],
+    [0.591, 0.366, 0.054, 0],
+    [0.57, 0.329, 0.048, -0.09],
+  ];
+  const ray = new Raycaster(new Vector3(0.1, 0, 1), new Vector3(0, 0, -1));
+  for (const closed of [false, true]) {
+    const item = new Mesh(pressing(sections, closed));
+    const hits = ray.intersectObject(item);
+    assert.equal(hits.length, closed ? 1 : 0);
+    if (closed) assert.ok(Math.abs(hits[0].point.z + 0.09) < 1e-6);
+    for (const attribute of Object.values(item.geometry.attributes))
+      assert.ok(attribute.array.every(Number.isFinite));
+    assert.ok(item.geometry.index.array.every((i) => i < item.geometry.attributes.position.count));
+    item.geometry.dispose();
+    item.material.dispose();
+  }
+});
 
 test("the crowned hood stays finite at both ends of the sheet", () => {
   const panel = hoodPanel();

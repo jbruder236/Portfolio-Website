@@ -20,7 +20,7 @@ const stops = {
   ],
   rv: [
     "Freedom",
-    "A Coachmen rebuild, from the curved frame over the cab to the wiring hidden under the seats.",
+    "I took this Coachmen Freedom apart from the cab-over to the dinette. Peel back the skin or look under the seats to see what went back in.",
   ],
   frame: [
     "Above the cab",
@@ -28,11 +28,11 @@ const stops = {
   ],
   house: [
     "Inside the RV",
-    "The fridge hides the edge of the bed. Look down the aisle for the green tile and under the dinette for the wiring.",
+    "The bed, fridge and stove all share one narrow aisle. I used the space under the two benches for the house battery and inverter.",
   ],
   aisle: [
     "Down the aisle",
-    "From the cab, the dinette sits on the left. The galley shares the right wall with the cabinets, all the way back to the bed.",
+    "On the table is a sketch of the cab-over. Lift the dinette cushions for a look at the electrical work underneath.",
   ],
   power: [
     "House power",
@@ -56,7 +56,7 @@ const stops = {
   ],
   galley: [
     "The galley",
-    "Green tile catches the light above the stainless sink. The cabinets conceal the last few feet of the wiring.",
+    "I wrapped the dark green tile around the corner of the sink. Try the light switch and watch the reflection change in the steel and glass.",
   ],
 };
 export const equipment = ["battery", "inverter", "breakers", "monitor"];

@@ -268,6 +268,7 @@ export function coachmen() {
     skin.outside.visible = !detail;
     skin.nose.visible = !first && key !== "power";
     skin.passenger.visible = skin.top.visible = !open;
+    skin.driver.visible = skin.rear.visible = !open;
     if (open && !interior) interior = furnishings(root, m);
     if ((key === "power" || detail) && !cables) cables = wiring(root, m);
     interior?.select(key);

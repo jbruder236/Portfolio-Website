@@ -1,4 +1,9 @@
+import * as T from "../../web/vendor/three.module.min.js";
+import { trim as moulding, pane } from "./pressings.js";
 import {
+  lathe,
+  mesh,
+  extrude,
   box,
   batch,
   cylinder,
@@ -22,8 +27,27 @@ function doors(p, m, x, y, start, end, height, count, color, inset = color) {
     pull = m.brass;
   for (let i = 0; i < count; i++) {
     const z = start + w * (i + 0.5);
-    box(p, color, x, y, z, 0.043, height, w - 0.008, 0.006);
-    box(p, inset, x + facing * 0.023, y, z, 0.014, height - 0.113, w - 0.105, 0.006);
+    if (inset === m.mirror) {
+      const frame = group(p, x, y, z);
+      frame.rotation.y = facing * half;
+      moulding(
+        frame,
+        color,
+        [
+          [w - 0.008, height, 0.016, -0.021],
+          [w - 0.008, height, 0.016, 0.024],
+          [w - 0.013, height - 0.003, 0.016, 0.026],
+          [w - 0.098, height - 0.099, 0.027, 0.026],
+          [w - 0.112, height - 0.114, 0.019, 0.02],
+          [w - 0.112, height - 0.114, 0.019, -0.021],
+        ],
+        false,
+      );
+      pane(frame, inset, w - 0.11, height - 0.11, 0.018, 0);
+    } else {
+      box(p, color, x, y, z, 0.043, height, w - 0.008, 0.006);
+      box(p, inset, x + facing * 0.023, y, z, 0.014, height - 0.113, w - 0.105, 0.006);
+    }
     for (const s of [-1, 1]) {
       box(p, color, x + facing * 0.033, y, z + s * (w / 2 - 0.026), 0.025, height - 0.011, 0.042, 0.004);
       box(p, color, x + facing * 0.033, y + s * (height / 2 - 0.026), z, 0.025, 0.042, w - 0.086, 0.004);
@@ -46,21 +70,63 @@ function doors(p, m, x, y, start, end, height, count, color, inset = color) {
   }
 }
 function windowUnit(parent, m, x, y, z, h, w) {
-  const sign = -Math.sign(x);
-  box(parent, m.trim, x, y, z, 0.063, h, w, 0.029);
-  box(parent, m.night, x + sign * 0.031, y, z, 0.029, h - 0.065, w - 0.068, 0.014);
-  box(parent, m.trim, x + sign * 0.051, y, z, 0.022, h - 0.046, 0.019, 0.006);
-  box(parent, m.rim, x + sign * 0.063, y, z + 0.042, 0.012, h - 0.054, 0.012);
+  const frame = group(parent, x, y, z);
+  frame.rotation.y = -Math.sign(x) * half;
+  const r = Math.min(h * 0.236, 0.115);
+  const step = (inset, depth) => [w - 2 * inset, h - 2 * inset, r - inset, depth];
+  moulding(
+    frame,
+    m.trim,
+    [
+      step(0, -0.043),
+      step(0, 0.004),
+      step(0.002, 0.01),
+      step(0.008, 0.014),
+      step(0.027, 0.014),
+      step(0.032, 0.017),
+      step(0.039, 0.017),
+      step(0.044, 0.011),
+      step(0.044, -0.008),
+    ],
+    false,
+  );
+  moulding(frame, m.ivory, [step(0.011, 0.0145), step(0.014, 0.0145)], false);
+  moulding(
+    frame,
+    m.black,
+    [step(0.043, 0.002), step(0.048, 0.003), step(0.052, -0.004), step(0.052, -0.02)],
+    false,
+  );
+  pane(frame, m.night, w - 0.102, h - 0.102, r - 0.051, -0.012);
+  box(frame, m.trim, 0, 0, 0.003, 0.025, h - 0.069, 0.023, 0.005);
+  box(frame, m.rim, 0.026, 0, 0.012, 0.009, h - 0.083, 0.01, 0.003);
+  box(frame, m.trim, w / 2 - 0.061, 0, 0.017, 0.022, h - 0.156, 0.016, 0.005);
+  box(frame, m.iron, w / 2 - 0.069, 0, 0.026, 0.009, 0.082, 0.006, 0.002);
   for (const side of [-1, 1])
-    for (let i = -1; i < 2; i++)
-      rod(
-        parent,
-        m.iron,
-        [x, y + side * (h / 2 - 0.02), z + i * w * 0.39],
-        [x + sign * 0.039, y + side * (h / 2 - 0.02), z + i * w * 0.39],
-        0.0031,
-        7,
-      );
+    for (let i = -1; i <= 1; i++)
+      disc(frame, m.iron, i * (w / 2 - r), side * (h / 2 - 0.022), 0.015, 0.004, 0.004, 9);
+}
+// The glass looks directly into the same yard as the cab. Cutting a
+// rebate here keeps the view continuous when you look along the wall.
+function wall(p, m, x, y, z, width, height, windows) {
+  const facing = Math.sign(x);
+  const face = roundedPath(new T.Shape(), 0, 0, width, height, 0.006);
+  for (const [cy, cz, h, w] of windows) {
+    face.holes.push(
+      roundedPath(
+        new T.Path(),
+        (cz - z) * facing,
+        cy - y,
+        w - 0.073,
+        h - 0.072,
+        Math.min(h * 0.236, 0.115) - 0.036,
+      ),
+    );
+  }
+  const trim = extrude(p, m.trim, face, 0.059);
+  trim.rotation.y = -facing * half;
+  trim.position.set(x, y, z);
+  for (const [cy, cz, h, w, depth = 0.045] of windows) windowUnit(p, m, x - facing * depth, cy, cz, h, w);
 }
 function floor(p, m, rand) {
   const oak = [0x945837, 0xb07544, 0xbe8852, 0xd69857, 0xc38e5f, 0xb78054].map((color) =>
@@ -85,89 +151,314 @@ function floor(p, m, rand) {
     }
   }
 }
+function roundedPath(path, cx, cy, w, h, r) {
+  const a = w / 2 - r,
+    b = h / 2 - r;
+  path.moveTo(cx + a + r, cy + b);
+  for (let i = 0; i < 4; i++)
+    path.absarc(
+      cx + (i === 0 || i === 3 ? a : -a),
+      cy + (i < 2 ? b : -b),
+      r,
+      half * i,
+      half * (i + 1),
+      false,
+    );
+  path.closePath();
+  return path;
+}
 function sink(p, m) {
-  // A real opening in the steel surround keeps both basins and their
-  // strainers recessed when viewed from above.
   const deck = group(p, 0.881, 1.795, -0.245);
   const metal = m.steel;
-  box(deck, metal, 0, -0.108, 0, 0.453, 0.021, 0.782, 0.01);
-  for (const s of [-1, 1]) {
-    box(deck, metal, 0.214 * s, -0.052, 0, 0.042, 0.127, 0.793, 0.013);
-    box(deck, metal, 0, -0.052, 0.379 * s, 0.455, 0.127, 0.039, 0.009);
-    const z = 0.19 * s;
-    box(deck, metal, 0, -0.103, z, 0.382, 0.021, 0.344, 0.012);
-    cylinder(deck, m.black, -0.013, -0.092, z, 0.05, 0.006);
-    cylinder(deck, m.chrome, -0.013, -0.087, z, 0.039, 0.008);
-    for (let k = 0; k < 8; k++)
-      cylinder(
-        deck,
-        m.iron,
-        -0.013 + 0.024 * Math.cos((k * turn) / 8),
-        -0.082,
-        z + 0.024 * Math.sin((k * turn) / 8),
-        0.005,
-        0.005,
-        8,
+  // Cut the same two radii from the surround that start the rolled lip.
+  const top = roundedPath(new T.Shape(), 0, 0, 0.463, 0.819, 0.035);
+  for (const sign of [-1, 1]) {
+    const x = -0.021,
+      z = sign * 0.194;
+    top.holes.push(roundedPath(new T.Path(), x, -z, 0.378, 0.37, 0.062));
+    const bowl = group(deck, x, 0, z);
+    bowl.rotation.x = -half;
+    moulding(bowl, metal, [
+      [0.38, 0.372, 0.063, 0.007],
+      [0.373, 0.365, 0.059, 0.0065],
+      [0.366, 0.358, 0.056, 0.004],
+      [0.361, 0.353, 0.054, -0.002],
+      [0.358, 0.35, 0.052, -0.011],
+      [0.35, 0.342, 0.051, -0.103],
+      [0.346, 0.338, 0.05, -0.114],
+      [0.334, 0.326, 0.047, -0.123],
+      [0.312, 0.304, 0.044, -0.129],
+      [0.287, 0.279, 0.04, -0.13],
+      [0.12, 0.119, 0.059, -0.135],
+    ]);
+    disc(bowl, m.iron, 0, 0, -0.134, 0.051, 0.003);
+    disc(bowl, m.chrome, 0, 0, -0.132, 0.048, 0.003);
+    ring(bowl, metal, 0, 0, -0.13, 0.04, 0.0025, 32, 6);
+    disc(bowl, m.black, 0, 0, -0.13, 0.037, 0.002);
+    disc(bowl, metal, 0, 0, -0.128, 0.031, 0.002);
+    for (let i = 0; i < 10; i++) {
+      const a = (i * turn) / 10;
+      const slot = box(
+        bowl,
+        m.black,
+        0.021 * Math.cos(a),
+        0.021 * Math.sin(a),
+        -0.1265,
+        0.013,
+        0.006,
+        0.002,
+        0.001,
+        1,
       );
+      slot.rotation.z = a;
+    }
+    disc(bowl, m.chrome, 0, 0, -0.125, 0.007, 0.009, 12);
   }
-  box(deck, metal, 0, -0.052, 0, 0.427, 0.121, 0.033, 0.012);
-  box(deck, m.chrome, 0.188, 0.018, 0, 0.068, 0.028, 0.211, 0.014);
-  cylinder(deck, m.chrome, 0.192, 0.061, 0, 0.032, 0.082);
+  const rim = extrude(deck, metal, top, 0.004, 0.001);
+  rim.rotation.x = -half;
+  rim.position.y = 0.004;
+  // A low single-lever mixer with a swept spout and aerator.
+  const base = group(deck, 0.197, 0.007, 0);
+  const plate = group(base);
+  plate.rotation.x = -half;
+  moulding(plate, m.chrome, [
+    [0.064, 0.241, 0.032, 0],
+    [0.063, 0.239, 0.031, 0.005],
+    [0.052, 0.224, 0.026, 0.012],
+  ]);
+  lathe(
+    base,
+    m.chrome,
+    0,
+    0,
+    0,
+    [
+      [0.033, 0.01],
+      [0.034, 0.014],
+      [0.032, 0.018],
+      [0.027, 0.051],
+      [0.027, 0.068],
+      [0.031, 0.084],
+      [0.03, 0.091],
+      [0.021, 0.102],
+      [0, 0.103],
+    ],
+    32,
+  );
+  for (const y of [0.023, 0.075, 0.094])
+    ring(base, y === 0.075 ? m.iron : metal, 0, y, 0, 0.029, 0.0015, 28, 5).rotation.x = half;
+  oval(base, m.chrome, 0, 0.107, 0, 0.06, 0.033, 0.063, 18);
+  rod(base, m.chrome, [0, 0.113, 0], [-0.074, 0.14, 0], 0.015, 18, 0.008);
+  oval(base, m.chrome, -0.076, 0.14, 0, 0.025, 0.017, 0.026, 14);
+  for (const side of [-1, 1])
+    oval(base, side < 0 ? m.coral : m.glass, -0.026, 0.11, 0.01 * side, 0.006, 0.005, 0.005, 10);
   hose(
-    deck,
+    base,
     m.chrome,
     [
-      [0.192, 0.081, 0],
-      [0.184, 0.217, 0],
-      [0.15, 0.265, 0],
-      [0.056, 0.257, 0],
-      [0.012, 0.166, 0],
+      [0, 0.054, 0],
+      [-0.08, 0.077, -0.032],
+      [-0.158, 0.096, -0.066],
+      [-0.192, 0.09, -0.081],
+      [-0.198, 0.075, -0.084],
     ],
-    0.012,
+    0.017,
+    false,
+    24,
+    14,
   );
-  rod(deck, m.chrome, [0.192, 0.06, -0.02], [0.2, 0.12, -0.086], 0.008);
-  cylinder(deck, m.steel, 0.014, 0.166, 0, 0.016, 0.038);
-  cylinder(deck, m.black, 0.014, 0.146, 0, 0.011, 0.006);
+  cylinder(base, m.chrome, -0.198, 0.071, -0.084, 0.019, 0.023);
+  cylinder(base, m.iron, -0.198, 0.059, -0.084, 0.015, 0.004);
+}
+function cooktop(p, m) {
+  const { black, steel } = m;
+  const iron = finish(0x383940, 0.63, 0.57);
+  const stove = group(p, 0.86, 1.795, 0.625);
+  box(stove, black, 0, 0.015, 0, 0.526, 0.041, 0.706, 0.011);
+  box(stove, iron, 0.248, 0.074, 0, 0.016, 0.102, 0.706, 0.006);
+  for (const s of [-1, 1]) box(stove, iron, 0, 0.04, s * 0.344, 0.514, 0.027, 0.015, 0.006);
+  for (const [x, z, r] of [
+    [-0.084, 0, 0.107],
+    [0.109, 0.183, 0.083],
+    [0.109, -0.183, 0.083],
+  ]) {
+    cylinder(stove, m.iron, x, 0.037, z, r * 0.9, 0.005, 32, r * 0.76);
+    cylinder(stove, steel, x, 0.046, z, r * 0.54, 0.013, 28);
+    cylinder(stove, iron, x, 0.054, z, r * 0.59, 0.007, 32, r * 0.57);
+    ring(stove, black, x, 0.052, z, r, 0.006, 32, 6).rotation.x = half;
+    for (let i = 0; i < 6; i++) {
+      const foot = group(stove, x, 0, z);
+      foot.rotation.y = (i * turn) / 6;
+      rod(foot, black, [r, 0.036, 0], [r, 0.069, 0], 0.005, 6);
+      rod(foot, iron, [r * 1.05, 0.069, 0], [r * 0.4, 0.069, 0], 0.006, 7);
+    }
+  }
+  box(p, m.trim, 0.58, 1.704, 0.627, 0.031, 0.127, 0.727, 0.009);
+  for (let i = 0; i < 4; i++) {
+    const z = 0.359 + 0.175 * i;
+    rod(p, m.iron, [0.558, 1.711, z], [0.566, 1.711, z], 0.037, 26);
+    rod(p, m.paint, [0.534, 1.711, z], [0.561, 1.711, z], 0.032, 22, 0.033);
+    box(p, m.ivory, 0.53, 1.711, z, 0.015, 0.061, 0.022, 0.006);
+    box(p, black, 0.521, 1.731, z, 0.002, 0.011, 0.004);
+    for (let j = -3; j <= 3; j++) {
+      const angle = j * 0.67;
+      box(
+        p,
+        m.iron,
+        0.563,
+        1.711 + 0.044 * Math.cos(angle),
+        z + 0.044 * Math.sin(angle),
+        0.002,
+        0.008,
+        0.002,
+      ).rotation.x = angle;
+    }
+  }
+  box(p, black, 0.581, 1.378, 0.625, 0.047, 0.518, 0.714, 0.015);
+  box(p, m.glass, 0.55, 1.354, 0.625, 0.019, 0.358, 0.582, 0.008);
+  rod(p, steel, [0.491, 1.567, 0.33], [0.491, 1.567, 0.929], 0.015);
+  for (const z of [0.335, 0.924]) box(p, iron, 0.529, 1.567, z, 0.083, 0.033, 0.032, 0.009);
+  for (let i = 0; i < 3; i++) box(p, iron, 0.546, 1.598 + 0.011 * i, 0.625, 0.024, 0.006, 0.65);
+  // A towel draped over the handle with a wavy edge and woven selvage.
+  const geo = new T.PlaneGeometry(0.208, 0.42, 24, 22);
+  const { position, uv } = geo.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const u = uv.getX(i),
+      v = uv.getY(i);
+    const fold = 0.008 * Math.cos(21 * u + 1 - v) + 0.004 * Math.sin(43 * u);
+    const a = (Math.max(0, v - 0.832) * Math.PI) / 0.168;
+    position.setXYZ(
+      i,
+      0.491 - 0.026 * Math.cos(a) + fold * (1 - v),
+      1.567 - 0.358 * Math.max(0, 1 - v / 0.832) + 0.026 * Math.sin(a) + fold * (1 - v),
+      0.694 + 0.207 * u,
+    );
+  }
+  geo.computeVertexNormals();
+  mesh(
+    p,
+    finish(0xfff7e9, 0.91, 0, {
+      side: T.DoubleSide,
+      map: drawing(256, 384, (g, w, h) => {
+        g.fillStyle = "#fff7f0";
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = "#355e4b";
+        for (const h0 of [322, 328, 350, 358]) g.fillRect(0, h0, w, h0 === 350 ? 6 : 2);
+        for (let x = 0; x < w; x += 4) {
+          g.fillStyle = "#4e352915";
+          g.fillRect(x, 0, 1, h);
+        }
+      }),
+    }),
+    geo,
+  );
+  box(p, m.trim, 0.865, 2.513, 0.617, 0.541, 0.071, 0.744, 0.013);
+  box(p, steel, 0.901, 2.478, 0.617, 0.293, 0.019, 0.47, 0.008);
+  for (let i = 0; i < 17; i++) box(p, iron, 0.777 + 0.015 * i, 2.467, 0.617, 0.009, 0.01, 0.441);
+  for (const z of [0.351, 0.393]) box(p, iron, 0.589, 2.51, z, 0.014, 0.023, 0.033, 0.004);
+  box(p, m.led, 0.658, 2.47, 0.649, 0.071, 0.024, 0.267, 0.009);
+}
+function lockers(p, m) {
+  const { green, ivory, trim } = m;
+  for (const y of [2.529, 2.78, 3.037]) box(p, green, 0.963, y, -0.06, 0.402, 0.033, 2.18, 0.008);
+  for (let i = 0; i <= 4; i++) box(p, green, 0.97, 2.781, -1.145 + i * 0.54, 0.395, 0.5, 0.024, 0.004);
+  box(p, m.wood, 1.114, 2.781, -0.064, 0.014, 0.489, 2.152);
+  for (const y of [2.546, 2.797]) {
+    // Nesting dishes, enamel cups and pantry jars behind smoked glass.
+    for (const [i, z] of [-0.868, 0.192, 0.805].entries()) {
+      const color = [m.ivory, m.sage, m.trim][i];
+      for (let j = 0; j < (i ? 4 : 6); j++) {
+        const h = y + 0.011 * j;
+        cylinder(p, color, 0.954, h + 0.012, z, 0.071, 0.024, 24, 0.099);
+        ring(p, trim, 0.954, h + 0.024, z, 0.097, 0.003, 24, 5).rotation.x = half;
+      }
+    }
+    for (let i = 0; i < 3; i++) {
+      const z = -0.496 + i * 0.128,
+        h = 0.121 + i * 0.017;
+      cylinder(p, [m.coral, ivory, m.piping][i], 0.858, y + h / 2, z, 0.052, h, 20);
+      cylinder(p, m.brass, 0.858, y + h, z, 0.053, 0.016, 20);
+      cylinder(p, trim, 0.858, y + h / 2, z, 0.053, 0.038, 20);
+    }
+  }
+  doors(p, m, 0.756, 2.794, -1.157, 1.033, 0.511, 4, green, m.mirror);
+  box(p, m.led, 0.841, 2.498, -0.411, 0.035, 0.019, 1.198);
 }
 function kitchen(p, m, rand) {
-  const { green, trim, black, glass, steel } = m;
+  const { green, trim, black } = m;
   box(p, green, 0.916, 1.274, -0.069, 0.519, 0.744, 2.149, 0.018);
   box(p, green, 0.662, 1.675, -0.069, 0.05, 0.196, 2.149, 0.006);
   box(p, black, 0.655, 0.956, -0.071, 0.054, 0.117, 2.106);
   doors(p, m, 0.627, 1.35, -1.147, 0.273, 0.708, 3, green, m.sage);
-  for (let i = 0; i < 3; i++) {
-    const y = 1.097 + 0.222 * i;
-    box(p, green, 0.626, y, 0.693, 0.045, 0.216, 0.757, 0.013);
-    box(p, m.brass, 0.586, y, 0.693, 0.024, 0.018, 0.14, 0.008);
-  }
-  box(p, trim, 0.621, 1.755, -0.069, 0.11, 0.078, 2.211, 0.009);
-  box(p, trim, 1.124, 1.755, -0.069, 0.051, 0.078, 2.211, 0.012);
-  box(p, trim, 0.88, 1.755, -0.91, 0.567, 0.078, 0.528, 0.01);
-  box(p, trim, 0.88, 1.755, 0.595, 0.567, 0.078, 0.874, 0.01);
+  const aperture = roundedPath(new T.Shape(), 0, 0, 0.566, 2.196, 0.027);
+  aperture.holes.push(roundedPath(new T.Path(), 0.025, 0.176, 0.425, 0.793, 0.027));
+  const counter = extrude(p, trim, aperture, 0.061, 0.005);
+  counter.rotation.x = -half;
+  counter.position.set(0.856, 1.759, -0.069);
+  box(p, trim, 1.111, 1.813, -0.069, 0.018, 0.049, 2.184, 0.006);
   // Offset courses of small glossy tiles with variations in the glaze.
   const greens = [0x0d4938, 0x123c2e, 0x164638, 0x114935, 0x175743, 0x244f38, 0x0b3229, 0x1a614a];
-  const glazes = greens.map((c, i) => finish(c, 0.17 + i * 0.013, 0.27));
-  box(p, m.clay, 1.155, 2.157, -0.062, 0.026, 0.736, 2.175);
-  for (let j = 0; j < 9; j++)
+  const glazes = greens.map((c, i) => finish(c, 0.12 + i * 0.009, 0.36));
+  // End each tile at the opening, including the short courses
+  // above and below the window. The returns continue around the pantry.
+  const opening = [-0.603, 0.101, 1.987, 2.319];
+  const backing = roundedPath(new T.Shape(), 0, 0, 2.176, 0.736, 0.004);
+  backing.holes.push(roundedPath(new T.Path(), -0.189, -0.006, 0.696, 0.34, 0.073));
+  const plaster = extrude(p, m.clay, backing, 0.014);
+  plaster.rotation.y = -half;
+  plaster.position.set(1.134, 2.157, -0.062);
+  const [a, b, c, d] = opening;
+  box(p, m.clay, 0.86, 2.157, -1.153, 0.55, 0.736, 0.016);
+  for (let j = 0; j < 9; j++) {
+    const top = 1.88 + j * 0.081,
+      bottom = top - 0.079;
     for (let i = 0; i < 14; i++) {
       const left = -1.134 + (i - 0.5 * (j % 2)) * 0.166;
       const lo = Math.max(-1.134, left),
         hi = Math.min(1.014, left + 0.166);
-      if (hi - lo < 0.015) continue;
-      box(
-        p,
-        glazes[Math.floor(rand() * 8)],
-        1.135,
-        1.84 + j * 0.081,
-        (lo + hi) * 0.5,
-        0.023,
-        0.079,
-        hi - lo - 0.003,
-        0.004,
-        1,
-      );
+      const glaze = glazes[Math.floor(rand() * 8)];
+      function lay(min, max, low, high) {
+        if (max - min < 0.008 || high - low < 0.006) return;
+        box(
+          p,
+          glaze,
+          1.132,
+          (low + high) / 2,
+          (min + max) / 2,
+          0.022,
+          high - low,
+          max - min - 0.0024,
+          0.003,
+          1,
+        );
+      }
+      if (hi <= a || lo >= b || top <= c || bottom >= d) lay(lo, hi, bottom, top);
+      else {
+        lay(lo, Math.min(a, hi), bottom, top);
+        lay(Math.max(lo, b), hi, bottom, top);
+        lay(Math.max(lo, a), Math.min(b, hi), bottom, c);
+        lay(Math.max(lo, a), Math.min(b, hi), d, top);
+      }
     }
-  windowUnit(p, m, 1.095, 2.151, -0.251, 0.382, 0.741);
+    for (let i = 0; i < 5; i++) {
+      const left = 0.604 + (i - 0.5 * (j % 2)) * 0.166;
+      const lo = Math.max(0.604, left),
+        hi = Math.min(1.122, left + 0.166);
+      if (hi - lo > 0.008)
+        box(
+          p,
+          glazes[Math.floor(rand() * 8)],
+          (lo + hi) / 2,
+          (top + bottom) / 2,
+          -1.138,
+          hi - lo - 0.0024,
+          0.079,
+          0.019,
+          0.003,
+          1,
+        );
+    }
+  }
   // The small outlet plate and sliding catches break the long run of tile.
   box(p, trim, 1.107, 2.124, -0.812, 0.029, 0.127, 0.088, 0.006);
   for (const s of [-1, 1]) {
@@ -175,30 +466,10 @@ function kitchen(p, m, rand) {
     rod(p, m.ivory, [1.085, y, -0.812], [1.093, y, -0.812], 0.022, 18);
     for (const t of [-1, 1]) box(p, m.black, 1.084, y + 0.002, -0.812 + t * 0.007, 0.003, 0.012, 0.0023);
     rod(p, m.iron, [1.082, y - 0.009, -0.812], [1.086, y - 0.009, -0.812], 0.0026, 7);
-    box(p, m.steel, 1.039, 2.151, -0.253 + s * 0.309, 0.016, 0.086, 0.031, 0.005);
-    box(p, m.iron, 1.029, 2.151, -0.253 + s * 0.309, 0.008, 0.06, 0.015, 0.003);
   }
   sink(p, m);
-  box(p, m.black, 0.865, 1.815, 0.618, 0.484, 0.051, 0.714, 0.012);
-  for (const x of [0.761, 0.978])
-    for (const z of [0.465, 0.801]) {
-      cylinder(p, m.iron, x, 1.844, z, 0.081, 0.011, 24);
-      cylinder(p, black, x, 1.85, z, 0.05, 0.021, 20);
-      for (let j = 0; j < 3; j++)
-        box(p, steel, x, 1.867, z, 0.192, 0.018, 0.01).rotation.y = (j * Math.PI) / 3;
-    }
-  box(p, m.trim, 0.596, 1.704, 0.627, 0.031, 0.127, 0.727, 0.009);
-  for (let i = 0; i < 4; i++)
-    rod(p, m.paint, [0.558, 1.716, 0.359 + 0.171 * i], [0.591, 1.716, 0.359 + 0.171 * i], 0.032, 14);
-  box(p, black, 0.598, 1.378, 0.625, 0.042, 0.518, 0.714, 0.015);
-  box(p, glass, 0.569, 1.354, 0.625, 0.018, 0.358, 0.582, 0.008);
-  rod(p, m.steel, [0.539, 1.567, 0.33], [0.539, 1.567, 0.929], 0.019);
-  box(p, m.trim, 0.539, 1.393, 0.865, 0.052, 0.362, 0.179, 0.019);
-  for (let i = 0; i < 2; i++) box(p, green, 0.506, 1.287 + 0.019 * i, 0.865, 0.003, 0.006, 0.181);
-  box(p, green, 0.963, 2.785, -0.06, 0.402, 0.546, 2.18, 0.016);
-  doors(p, m, 0.756, 2.794, -1.157, 1.033, 0.511, 4, green, m.mirror);
-  box(p, m.trim, 0.865, 2.513, 0.617, 0.541, 0.071, 0.744, 0.013);
-  box(p, m.led, 0.841, 2.498, -0.411, 0.035, 0.019, 1.198);
+  cooktop(p, m);
+  lockers(p, m);
   // A single enamel camping mug on the counter.
   cylinder(p, m.coral, 0.747, 1.852, -0.881, 0.047, 0.114);
   cylinder(p, m.black, 0.747, 1.911, -0.881, 0.04, 0.003);
@@ -206,15 +477,108 @@ function kitchen(p, m, rand) {
   ring(p, m.coral, 0.747, 1.859, -0.821, 0.029, 0.007, 20, 6).rotation.y = half;
 }
 
+function entry(p, m) {
+  // A screen door looks out through the glass beside the dinette.
+  const door = group(p, -1.123, 1.87, 0.933);
+  door.rotation.y = half;
+  moulding(
+    door,
+    m.iron,
+    [
+      [0.796, 1.97, 0.043, -0.01],
+      [0.795, 1.97, 0.043, 0.009],
+      [0.731, 1.911, 0.021, 0.009],
+    ],
+    false,
+  );
+  moulding(
+    door,
+    m.ivory,
+    [
+      [0.72, 1.909, 0.018, 0.008],
+      [0.702, 1.895, 0.012, 0.016],
+      [0.645, 1.838, 0.01, 0.016],
+      [0.639, 1.829, 0.008, 0.002],
+    ],
+    false,
+  );
+  box(door, m.ivory, 0, -0.021, 0.011, 0.665, 0.061, 0.037, 0.008);
+  box(door, m.black, 0.261, -0.161, 0.025, 0.126, 0.166, 0.037, 0.014);
+  box(door, m.iron, 0.261, -0.165, 0.053, 0.095, 0.117, 0.021, 0.007);
+  box(door, m.rim, 0.236, -0.153, 0.072, 0.123, 0.031, 0.025, 0.009);
+  disc(door, m.chrome, 0.282, -0.204, 0.065, 0.012, 0.007, 16);
+  for (let i = 0; i < 3; i++) box(door, m.rim, -0.351, -0.71 + i * 0.693, 0.026, 0.047, 0.128, 0.022, 0.006);
+  for (const y of [-0.794, -0.405]) box(door, m.ivory, 0, y, 0.003, 0.646, 0.037, 0.021);
+  box(p, m.iron, -0.968, 0.912, 0.935, 0.331, 0.032, 0.748, 0.006);
+  for (let i = 0; i < 12; i++)
+    box(p, m.black, -1.097 + 0.025 * i, 0.929, 0.935, 0.013, 0.011, 0.702, 0.003, 1);
+  hose(
+    p,
+    m.steel,
+    [
+      [-1.147, 1.465, 1.409],
+      [-1.022, 1.528, 1.409],
+      [-1.008, 1.86, 1.409],
+      [-1.135, 1.91, 1.409],
+    ],
+    0.016,
+  );
+  for (const s of [-1, 1]) {
+    // Lined returns on both sides of the passage into the cab.
+    box(p, m.trim, s * 0.816, 1.537, 1.486, 0.686, 1.316, 0.064, 0.009);
+    box(p, m.wood, s * 0.462, 1.476, 1.471, 0.024, 1.184, 0.081, 0.006);
+  }
+  box(p, m.trim, 0, 2.627, 1.484, 2.317, 1.103, 0.084, 0.019);
+  box(p, m.felt, 0, 2.077, 1.462, 1.066, 0.127, 0.125, 0.045);
+  for (const y of [1.862, 1.984]) {
+    box(p, m.trim, 1.117, y, 1.244, 0.052, 0.107, 0.139, 0.011);
+    for (const s of [-1, 1])
+      box(p, m.iron, 1.089, y, 1.244 + s * 0.029, 0.018, 0.054, 0.036, 0.004).rotation.z = -0.18;
+  }
+  for (const s of [-1, 1]) box(p, m.trim, 1.113, 1.578, 1.215 + s * 0.069, 0.062, 0.429, 0.027, 0.004);
+  box(p, m.ivory, 1.098, 1.578, 1.215, 0.023, 0.427, 0.119);
+  for (let i = 0; i < 10; i++)
+    box(p, m.trim, 1.077, 1.415 + i * 0.036, 1.216, 0.03, 0.023, 0.126, 0.004).rotation.z = -0.31;
+}
+function vent(p, m, z) {
+  const rim = group(p, 0, 3.059, z);
+  rim.rotation.x = half;
+  moulding(
+    rim,
+    m.cap,
+    [
+      [0.495, 0.455, 0.047, -0.007],
+      [0.492, 0.452, 0.044, 0.024],
+      [0.483, 0.443, 0.041, 0.033],
+      [0.4, 0.355, 0.019, 0.033],
+      [0.389, 0.349, 0.017, 0.014],
+    ],
+    false,
+  );
+  pane(rim, m.ivory, 0.398, 0.355, 0.017, 0.007);
+  for (const s of [-1, 1]) {
+    for (const t of [-1, 1]) disc(rim, m.iron, s * 0.213, t * 0.192, 0.034, 0.006, 0.004, 8);
+    box(rim, m.iron, s * 0.016, 0, 0.021, 0.012, 0.367, 0.024, 0.003);
+  }
+  rod(rim, m.rim, [0, 0.155, 0.031], [0.08, 0.144, 0.058], 0.008);
+  disc(rim, m.ivory, 0.08, 0.144, 0.057, 0.016, 0.043);
+}
 function booth(bench, m) {
   for (const s of [-1, 1]) {
     const z = -0.457 + s * 0.725;
     box(bench, m.wood, -0.743, 1.079, z, 0.756, 0.374, 0.515, 0.012);
     box(bench, m.trim, -0.355, 1.08, z, 0.027, 0.343, 0.471, 0.009);
-    box(bench, m.felt, -0.749, 1.304, z, 0.761, 0.112, 0.522, 0.047);
+    box(bench, m.felt, -0.749, 1.304, z - 0.033 * s, 0.761, 0.112, 0.414, 0.046);
     box(bench, m.trim, -0.757, 1.374, z + s * 0.224, 0.777, 0.914, 0.068, 0.018);
     const back = box(bench, m.felt, -0.745, 1.554, z + s * 0.147, 0.733, 0.49, 0.109, 0.048);
     back.rotation.x = s * 0.113;
+    box(bench, m.trim, -0.35, 1.197, z, 0.021, 0.041, 0.467, 0.005);
+    rod(bench, m.iron, [-0.328, 1.163, z], [-0.355, 1.163, z], 0.022, 17);
+    rod(bench, m.brass, [-0.322, 1.163, z], [-0.334, 1.163, z], 0.012, 12);
+    for (const x of [-0.986, -0.746, -0.51]) {
+      disc(bench, m.piping, x, 1.626, z + s * 0.1, 0.013, 0.009, 12);
+      disc(bench, m.felt, x, 1.626, z + s * 0.095, 0.01, 0.012, 12);
+    }
     for (let j = 0; j < 3; j++)
       box(bench, m.piping, -0.973 + 0.223 * j, 1.567, z + s * 0.092, 0.011, 0.366, 0.012, 0.005).rotation.x =
         s * 0.113;
@@ -223,11 +587,70 @@ function booth(bench, m) {
   cylinder(bench, m.iron, -0.727, 0.909, -0.457, 0.109, 0.033);
   box(bench, m.wood, -0.737, 1.592, -0.457, 0.776, 0.041, 0.867, 0.02);
   box(bench, m.trim, -0.737, 1.613, -0.457, 0.76, 0.009, 0.853, 0.004);
-  const notebook = group(bench, -0.617, 1.638, -0.491);
-  notebook.rotation.y = 0.193;
-  box(notebook, m.sage, 0, 0, 0, 0.205, 0.026, 0.287, 0.005);
-  box(notebook, m.trim, 0, 0.005, 0, 0.196, 0.012, 0.292);
-  box(notebook, m.brass, 0.066, 0.015, 0, 0.017, 0.006, 0.287);
+  // An open field book. The drawing echoes the rebuilt radius up front.
+  const notebook = group(bench, -0.709, 1.625, -0.492);
+  notebook.rotation.y = 0.182;
+  const sketch = drawing(768, 512, (g, w, h) => {
+    g.fillStyle = "#fff2d2";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "#52798a30";
+    for (let i = 0; i < w; i += 18) g.fillRect(i, 0, 1, h);
+    for (let i = 0; i < h; i += 18) g.fillRect(0, i, w, 1);
+    g.lineJoin = "round";
+    g.lineWidth = 5;
+    g.strokeStyle = "#234157";
+    g.fillStyle = g.strokeStyle;
+    g.font = "bold 25px monospace";
+    g.fillText("OVER CAB", 34, 66);
+    g.fillText("SECTION A", 425, 66);
+    for (let k = 0; k < 2; k++) {
+      g.beginPath();
+      g.moveTo(39, 175 + k * 11);
+      g.lineTo(225, 175 + k * 11);
+      g.bezierCurveTo(277, 176 + k * 11, 326 - k * 10, 299, 320 - k * 12, 335);
+      g.quadraticCurveTo(315 - k * 10, 358 - k * 11, 274, 359 - k * 11);
+      g.lineTo(46, 359 - k * 11);
+      g.closePath();
+      g.stroke();
+    }
+    for (const x of [87, 195]) {
+      g.strokeRect(x, 188, 10, 160);
+    }
+    for (const y of [153, 238, 318, 358]) g.strokeRect(454, y, 241, 11);
+    for (const x of [446, 697]) g.strokeRect(x, 114, 13, 281);
+    g.strokeStyle = "#ca5a31";
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(52, 143);
+    g.lineTo(240, 143);
+    g.lineTo(224, 134);
+    g.stroke();
+    g.strokeRect(449, 304, 37, 45);
+    g.strokeRect(673, 304, 37, 45);
+    const gutter = g.createLinearGradient(w / 2 - 33, 0, w / 2 + 33, 0);
+    gutter.addColorStop(0, "#51423100");
+    gutter.addColorStop(0.5, "#42372881");
+    gutter.addColorStop(1, "#51423100");
+    g.fillStyle = gutter;
+    g.fillRect(w / 2 - 33, 0, 66, h);
+  });
+  box(notebook, m.sage, 0, 0, 0, 0.417, 0.008, 0.279, 0.003);
+  for (const s of [-1, 1]) box(notebook, m.ivory, s * 0.102, 0.009, 0, 0.201, 0.011, 0.27, 0.004);
+  mesh(
+    notebook,
+    finish(0xffffff, 0.88, 0, { map: sketch }),
+    new T.PlaneGeometry(0.403, 0.266),
+    0,
+    0.016,
+    0,
+  ).rotation.x = -half;
+  const pencil = group(notebook, 0.058, 0.021, 0.077);
+  pencil.rotation.y = -0.476;
+  rod(pencil, m.coral, [-0.075, 0, 0], [0.065, 0, 0], 0.0048, 6);
+  rod(pencil, m.wood, [0.065, 0, 0], [0.081, 0, 0], 0.0048, 8, 0.001);
+  rod(pencil, m.black, [0.079, 0, 0], [0.084, 0, 0], 0.0015, 8, 0);
+  rod(pencil, m.chrome, [-0.072, 0, 0], [-0.081, 0, 0], 0.0049, 9);
+  rod(pencil, m.trim, [-0.081, 0, 0], [-0.087, 0, 0], 0.0047, 9);
 }
 function backRoom(p, m) {
   // Wardrobe, refrigerator and the low corner bed.
@@ -295,9 +718,9 @@ function backRoom(p, m) {
     box(p, m.trim, x, 2.841, -3.048, 0.467, 0.339, 0.024, 0.009);
     disc(p, m.brass, x + 0.153, 2.759, -3.021, 0.016, 0.031, 12);
   }
-  box(p, m.trim, 0, 2.154, -3.579, 2.289, 1.944, 0.036);
-  box(p, m.night, 0, 2.13, -3.543, 1.4, 0.61, 0.039, 0.018);
-  box(p, m.trim, 0, 2.13, -3.507, 0.034, 0.649, 0.012);
+  const rear = group(p, 0, 0, -2.431);
+  rear.rotation.y = half;
+  wall(rear, m, 1.159, 2.016, 0, 2.3, 2.287, [[2.13, 0, 0.657, 1.403]]);
 }
 
 export function furnishings(root, m) {
@@ -308,48 +731,6 @@ export function furnishings(root, m) {
     ceiling = group(cabin),
     galley = group(cabin);
   const rand = seed(341);
-  // The lights of the neighbourhood are visible through the tinted glass.
-  const view = drawing(512, 256, (g, w, h) => {
-    const random = seed(931);
-    const sky = g.createLinearGradient(0, 0, 0, h);
-    for (const [offset, c] of [
-      [0, "#232950"],
-      [0.61, "#775870"],
-      [0.74, "#e49a80"],
-      [1, "#20283b"],
-    ])
-      sky.addColorStop(offset, c);
-    g.fillStyle = sky;
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = "#182033";
-    for (let j = 0; j < 138; j++) {
-      const x = random() * w,
-        y = 135 + random() * 54 + Math.sin(x * 0.039) * 17;
-      g.beginPath();
-      g.moveTo(x - 19, h);
-      g.lineTo(x, y);
-      g.lineTo(x + 19, h);
-      g.fill();
-    }
-    for (let j = 0; j < 5; j++) {
-      const x = j * 134 - 84,
-        y = 91 + random() * 73;
-      g.fillStyle = "#2d2a40";
-      g.fillRect(x, y, 98, h - y);
-      g.fillStyle = "#131d2d";
-      g.fillRect(x - 7, y - 9, 111, 16);
-      for (let i = 0; i < 3; i++) {
-        g.fillStyle = random() > 0.38 ? "#ffe19b" : "#141b30";
-        g.fillRect(x + 13 + i * 27, y + 19, 14, 24);
-      }
-    }
-    g.fillStyle = "#e3dcda63";
-    g.fillRect(19, 32, w - 38, 4);
-    g.fillStyle = "#dad6f321";
-    g.fillRect(19, 36, w - 38, 7);
-    g.fillStyle = "#191c347f";
-    g.fillRect(0, 0, w, h);
-  });
   const cloth = drawing(
     256,
     256,
@@ -373,21 +754,16 @@ export function furnishings(root, m) {
   Object.assign(m, {
     green: finish(0x326648, 0.42, 0.1),
     sage: finish(0x306349, 0.53, 0.08),
-    steel: finish(0xd7dce1, 0.27, 0.84),
+    steel: finish(0xe0e2df, 0.24, 0.69, { envMapIntensity: 1.85 }),
     coral: finish(0xba4132),
     trim: finish(0xfff9e8, 0.49, 0.07),
-    clay: finish(0x666d60, 0.75),
+    clay: finish(0x565754, 0.75),
     ivory: finish(0xe5ddd1, 0.62),
     brass: finish(0xba8d55, 0.28, 0.79),
-    mirror: finish(0x4e5354, 0.21, 0.73),
+    mirror: finish(0xc4c7ba, 0.145, 0.53, { transparent: true, opacity: 0.37, depthWrite: false }),
     felt: finish(0xc0b7a7, 0.97, 0, { map: cloth }),
     piping: finish(0xab8764, 0.87, 0.04),
-    night: finish(0x9da7bb, 0.16, 0.29, {
-      map: view,
-      emissiveMap: view,
-      emissive: 0xbec6ed,
-      emissiveIntensity: 0.32,
-    }),
+    night: finish(0x4f6480, 0.13, 0.37, { transparent: true, opacity: 0.31, depthWrite: false }),
     led: finish(0xfaf0d5, 0.26, 0.04, { emissive: 0xffeccc, emissiveIntensity: 1.25 }),
   });
   floor(base, m, rand);
@@ -395,22 +771,31 @@ export function furnishings(root, m) {
   booth(bench, m);
   kitchen(galley, m, rand);
   // Upper lockers, curved window and seam trim on the near wall.
-  box(near, m.trim, -1.154, 2.04, -1.037, 0.046, 2.317, 5.094);
-  windowUnit(near, m, -1.091, 2.12, -0.526, 0.789, 1.189);
-  windowUnit(near, m, -1.09, 2.061, -2.731, 0.783, 1.087);
+  wall(near, m, -1.16, 2.04, -1.037, 5.094, 2.317, [
+    [2.12, -0.526, 0.789, 1.189],
+    [2.23, 0.933, 0.626, 0.467, 0.053],
+    [2.061, -2.731, 0.783, 1.087],
+  ]);
+  entry(near, m);
   box(near, m.trim, -0.977, 2.823, -0.479, 0.395, 0.503, 1.876, 0.015);
   doors(near, m, -0.768, 2.804, -1.432, 0.469, 0.454, 3, m.trim, m.ivory);
-  box(base, m.trim, 1.159, 2.049, -1.035, 0.049, 2.266, 5.056);
-  windowUnit(base, m, 1.112, 2.155, -2.889, 0.682, 1.03);
+  wall(base, m, 1.16, 2.049, -1.035, 5.056, 2.266, [
+    [2.155, -2.889, 0.682, 1.03],
+    [2.151, -0.251, 0.382, 0.741, 0.065],
+  ]);
   for (const x of [-1.119, 1.119]) box(base, m.wood, x, 0.94, -1.04, 0.053, 0.082, 5.018, 0.006);
   box(ceiling, m.ivory, 0, 3.096, -1.017, 2.296, 0.066, 5.152);
   for (const s of [-1, 1]) box(ceiling, m.wood, 1.114 * s, 3.062, -1.07, 0.041, 0.067, 5.086, 0.008);
-  for (const z of [-2.31, -1.142, 0.09, 1.264]) {
+  for (const z of [1.029, -2.661]) vent(ceiling, m, z);
+  for (const z of [-2.186, -1.567, 0.181]) {
     box(ceiling, m.trim, 0, 3.048, z, 0.173, 0.047, 0.283, 0.016);
     for (const s of [-1, 1]) box(ceiling, m.led, 0, 3.02, z + 0.073 * s, 0.151, 0.029, 0.109, 0.013);
   }
-  box(ceiling, m.trim, 0, 3.007, -0.529, 0.536, 0.129, 0.613, 0.027);
-  for (let i = 0; i < 13; i++) box(ceiling, m.iron, 0, 2.941, -0.754 + 0.017 * i, 0.368, 0.014, 0.009);
+  box(ceiling, m.trim, 0, 3.007, -0.669, 0.566, 0.137, 0.754, 0.028);
+  box(ceiling, m.ivory, 0, 2.94, -0.659, 0.511, 0.017, 0.462, 0.008);
+  for (let i = 0; i < 15; i++) box(ceiling, m.iron, 0, 2.935, -0.344 - i * 0.009, 0.411, 0.011, 0.005);
+  for (const s of [-1, 1]) cylinder(ceiling, m.iron, 0.17 * s, 2.926, -0.545, 0.023, 0.019, 12);
+  for (let i = 0; i < 13; i++) box(ceiling, m.iron, 0, 2.931, -0.912 + 0.017 * i, 0.368, 0.014, 0.009);
   for (const [part, key] of [
     [base, "house"],
     [near, "house"],
