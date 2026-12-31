@@ -1,5 +1,5 @@
 import test from "node:test";
-import { terrainRuns } from "../docs/portfolio/arcade/scenery.js";
+import { terrainGrid, terrainRuns } from "../docs/portfolio/arcade/scenery.js";
 import {
   PlaneGeometry,
   Vector3,
@@ -76,6 +76,32 @@ for (const circuit of circuits)
     assert.equal(wrap(length), 0);
     assert.equal(stopwatch(59.9999), "1:00.000");
   });
+
+test("the smoothed landscape joins at grid boundaries and stays clear of the banked road", () => {
+  for (const circuit of circuits)
+    for (const software of [false, true]) {
+      const { geometry: g, elevation } = terrainGrid(circuit, software);
+      const p = g.attributes.position,
+        stride = g.parameters.widthSegments + 1;
+      const maxSlope = circuit.id === "cape" ? 2.88 : 1.72;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i),
+          z = p.getZ(i),
+          y = p.getY(i);
+        assert.ok(Math.abs(elevation(x, z) - y) < 0.00015);
+        if (i >= stride) assert.ok(Math.abs(y - p.getY(i - stride)) < maxSlope * (z - p.getZ(i - stride)));
+        if (i % stride) assert.ok(Math.abs(y - p.getY(i - 1)) < maxSlope * (x - p.getX(i - 1)));
+      }
+      for (let s = 0; s < circuit.length; s += 0.5)
+        for (const d of [-RAIL, -6, -3, 0, 3, 6, RAIL]) {
+          const at = circuit.road(s, d),
+            h = elevation(at.x, at.z);
+          assert.ok(at.y - h > 0.28);
+          if (circuit.id === "cape" && s >= capeDeck.start + 29 && s <= capeDeck.end - 25) assert.ok(h < 0);
+        }
+      g.dispose();
+    }
+});
 
 test("distance boards count down to turns, face approaching traffic and clear gantries", () => {
   for (const circuit of circuits) {

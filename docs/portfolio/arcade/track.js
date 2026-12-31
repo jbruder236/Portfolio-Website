@@ -100,9 +100,19 @@ export function sweep({ length, road }, parent, material, profiles, options = {}
     const root = vertices.length / 3;
     section.forEach(([d, y, tone = 0xffffff, u], j) => {
       const c = color(pattern ? pattern(Math.min(n - 1, i), s, tone) : tone);
-      vertices.push(p.x - d * p.dz, p.y + y + p.bank * d, p.z + d * p.dx);
+      const x = p.x - d * p.dz,
+        z = p.z + d * p.dx;
+      let h = p.y + y + p.bank * d;
+      if (options.land) {
+        // Carry the field's UVs and vertex colour onto the embankment.
+        // Let the outer edge follow the ground, even at the bridge landings.
+        const base = options.land.elevation(x, z, c, uv);
+        const t = smoothstep(Math.abs(d), RAIL + 0.5, 15.6);
+        h = T.MathUtils.lerp(h, base - 0.17, t);
+        c.multiplyScalar(0.85 + 0.15 * t);
+      } else uv.push(u ?? j / (section.length - 1), s / repeat);
+      vertices.push(x, h, z);
       colors.push(c.r, c.g, c.b);
-      uv.push(u ?? j / (section.length - 1), s / repeat);
     });
     return root;
   }
@@ -169,7 +179,7 @@ function repeated(parent, geometry, material, poses, shadow = false, surface = f
   parent.add(instances);
 }
 
-function trackSurface(scene, software, circuit, style, receive) {
+function trackSurface(scene, software, circuit, style, receive, land) {
   const { length, road } = circuit;
   const ribbon = (...args) => sweep(circuit, ...args);
   const w = HALF_ROAD;
@@ -200,7 +210,6 @@ function trackSurface(scene, software, circuit, style, receive) {
   const coast = circuit.id === "cape";
   const dry = circuit.id === "ridge";
   const gravel = dry ? 0xd2b086 : coast ? 0xb7ad92 : 0xad9c85;
-  const grass = dry ? 0xb39556 : coast ? 0x618154 : 0x73894e;
   for (const sign of [-1, 1]) {
     const at = (profile) => profile.map(([x, ...rest]) => [x * sign, ...rest]);
     // A stone-filled shoulder beyond the kerb and a concrete gutter.
@@ -215,10 +224,10 @@ function trackSurface(scene, software, circuit, style, receive) {
     );
     verge.push(
       at([
-        [RAIL + 0.5, -0.117, grass],
-        [13, -0.273, grass],
-        [19, -0.861, grass],
-        [26, -3.91, grass],
+        [RAIL + 0.5, -0.117],
+        [11.76, -0.181],
+        [13.48, -0.293],
+        [15.6, -0.51],
       ]),
     );
     if (coast)
@@ -282,7 +291,7 @@ function trackSurface(scene, software, circuit, style, receive) {
   const field = (spacing) =>
     coast ? run(last, first + stations, spacing) : run(0, stations, length / Math.round(length / spacing));
   ribbon(scene, receive(runoff(software)), loose, field(6.63));
-  ribbon(scene, mat(0xffffff), verge, field(12.6));
+  ribbon(scene, new T.MeshLambertMaterial({ map: land.grass }), verge, { ...field(12.6), land });
   if (coast) ribbon(scene, receive(runoff(software, true)), paved, run(first, last, 8.15));
   ribbon(scene, receive(kerbs(software)), kerb, {
     stations,
@@ -668,9 +677,9 @@ export function buildTrack(software, circuit) {
   const scene = new T.Scene();
   scene.fog = new T.FogExp2(style.fog, software ? 0.00267 : 0.00203);
   scene.environmentIntensity = 0.912;
-  const { sky, sun } = landscape(scene, software, circuit);
+  const { sky, sun, field } = landscape(scene, software, circuit);
   const shadows = sunlight(sun);
-  trackSurface(scene, software, circuit, style, shadows.receiver);
+  trackSurface(scene, software, circuit, style, shadows.receiver, field);
   const structures = group(scene);
   const mats = {
     dark: mat(0x282735),

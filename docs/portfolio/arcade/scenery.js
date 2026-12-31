@@ -17,6 +17,8 @@ const palettes = {
     lawn: 0xd5b269,
     stone: 0x99704b,
     seed: 4201,
+    landSeed: 2550288489,
+    groveSeed: 2014007401,
   },
   hills: {
     sun: vec(0.38, 0.263, -0.92),
@@ -27,6 +29,8 @@ const palettes = {
     lawn: 0x879d52,
     stone: 0x574452,
     seed: 7552,
+    landSeed: 1604935040,
+    groveSeed: 1582194048,
   },
   cape: {
     sun: vec(-0.427, 0.374, -0.831),
@@ -37,6 +41,8 @@ const palettes = {
     lawn: 0x638952,
     stone: 0x46566a,
     seed: 737291,
+    landSeed: 4119822347,
+    groveSeed: 1268809739,
   },
 };
 
@@ -248,8 +254,9 @@ function ridges(parent, rnd, software, { bounds, id }, sun) {
     : coast
       ? [0x254252, 0x364160, 0x647898]
       : [0x1d3736, 0x3b4158, 0x6d6393];
-  const sky = new T.Color(golden ? 0xf5cd9b : coast ? 0xcde2ee : 0xf0bda9);
+  const sky = new T.Color(golden ? 0xf5cd9b : coast ? 0xcde2ee : 0xdfb4bf);
   const snow = new T.Color(coast ? 0xf7f7f4 : 0xffe1d1);
+  const mist = new T.Color(golden ? 0xe2ccae : coast ? 0xb7cfe3 : 0xd8bfd2);
   const field = noise(128, rnd);
   for (let k = 0; k < 3; k++) {
     const depth = software ? 6 : 12,
@@ -309,6 +316,8 @@ function ridges(parent, rnd, software, { bounds, id }, sun) {
       c.b *= 1.23 - lee * 0.491;
       // More aerial perspective in the low valleys than on the sunlit crests.
       c.lerp(sky, 0.081 + k * 0.117 + 0.189 * (1 - t) ** 1.67 + rim * 0.123);
+      // Match the hazy distance of the foreground before rising into clear air.
+      c.lerp(mist, (coast ? 0.24 : 0.63) * (1 - smoothstep(y, 28, 118)));
       tint.setXYZ(i, c.r, c.g, c.b);
     }
     g.setAttribute("color", tint);
@@ -340,8 +349,9 @@ export function terrainRuns(g) {
 
 // Grade is blended outwards from the road prism. Lower the shelf at the
 // causeway and bridge, so the water does not intersect the track surface.
-function ground(parent, rnd, software, { bounds, mapPoints, id }, palette) {
-  const rough = noise(256, rnd);
+export function terrainGrid({ bounds, mapPoints, id }, software) {
+  const palette = palettes[id];
+  const rough = noise(256, seed(palette.landSeed));
   const width = bounds.x.span + 330,
     depth = bounds.z.span + 330;
   const spacing = software ? 9 : 5.1;
@@ -351,40 +361,57 @@ function ground(parent, rnd, software, { bounds, mapPoints, id }, palette) {
   const rock = new T.Color(palette.stone),
     lawn = new T.Color(palette.lawn),
     sand = new T.Color(0xc8a782);
-  // Sort into small cells once. For nearby samples do the full search
-  // only among stations around that cell. Far hills can use a coarser line.
-  const coarse = mapPoints.filter((_, i) => i % 6 === 0);
+  // Every cell must include the same neighbours within the grading radius.
+  // A hard switch to the nearest road created cliffs between adjacent turns
+  // and across cells at different elevations. Blend their grades continuously.
+  const radius = 169,
+    radius2 = radius * radius;
   const buckets = new Map();
-  const cell = (v) => Math.floor(v / 52);
+  const cell = (v) => Math.floor(v / 48);
   const key = (i, j) => i * 100 + j;
   for (const p of mapPoints) {
-    for (let i = -1; i <= 1; i++)
-      for (let j = -1; j <= 1; j++) {
-        const k = key(cell(p.x) + i, cell(p.z) + j);
+    const point = { ...p, dx: Math.sin(p.yaw), dz: Math.cos(p.yaw) };
+    for (let i = cell(p.x - radius); i <= cell(p.x + radius); i++)
+      for (let j = cell(p.z - radius); j <= cell(p.z + radius); j++) {
+        const k = key(i, j);
         if (!buckets.has(k)) buckets.set(k, []);
-        buckets.get(k).push(p);
+        buckets.get(k).push(point);
       }
   }
   function sample(x, z) {
-    let nearest = Infinity,
-      at;
-    for (const v of buckets.get(key(cell(x), cell(z))) || coarse) {
+    let nearest = radius2,
+      at,
+      rise = 0,
+      total = 0;
+    for (const v of buckets.get(key(cell(x), cell(z))) || []) {
       const dx = x - v.x,
         dz = z - v.z;
       const d = dx * dx + dz * dz;
+      if (d >= radius2) continue;
       if (d < nearest) {
         nearest = d;
         at = v;
       }
+      const k = (radius2 - d) / (d + 144),
+        weight = k * k * k;
+      total += weight;
+      rise += weight * (v.y + v.bank * clamp(dz * v.dx - dx * v.dz, -24, 24));
     }
     const dist = Math.sqrt(nearest);
+    let grade = lerp(bounds.y.mid, total ? rise / total : bounds.y.mid, 1 - smoothstep(dist, 81, 161));
+    if (dist < 40) {
+      const dx = x - at.x,
+        dz = z - at.z;
+      const local = at.y + at.slope * (dx * at.dx + dz * at.dz) + at.bank * (dz * at.dx - dx * at.dz);
+      grade = lerp(local, grade, smoothstep(dist, 13, 40));
+    }
     const u = rough(x * 0.018, z * 0.018),
       v = rough(x * 0.085, z * 0.085);
     const coast = Math.min(x + 18, 632 - x, 266 + z, 352 - z);
     const edge = smoothstep(coast + u * 27, -17, 51);
     const sound = smoothstep(z - 245 - Math.abs(x - 420) * 0.27, 0, 42);
     const ridge = rough(x * 0.007, z * 0.007);
-    const island = at.y - 5 + (u - 0.43) * 31 + v * 4 + 48 * Math.max(0, ridge - 0.49);
+    const island = grade - 5 + (u - 0.43) * 31 + v * 4 + 48 * Math.max(0, ridge - 0.49);
     let base = lerp(-31, island, edge * (1 - sound));
     if (id !== "cape") {
       const hills = rough(x * 0.0037, z * 0.0037);
@@ -398,20 +425,20 @@ function ground(parent, rnd, software, { bounds, mapPoints, id }, palette) {
         base = lerp(7 + u * 1.7, base, smoothstep(bowl, 0.77, 1.18));
       }
     }
-    const shelf = at.y + at.bank * ((z - at.z) * Math.sin(at.yaw) - (x - at.x) * Math.cos(at.yaw)) - 1.1;
+    const shelf = grade - 1.1;
     const apron = (1 - smoothstep(Math.abs(z - 64), 102, 137)) * (1 - smoothstep(Math.abs(x), 43, 76));
     let h =
       id === "cape"
-        ? lerp(lerp(shelf, base, smoothstep(dist, 11, 34 + 13 * u)), 8.36, apron)
+        ? lerp(lerp(shelf, base, smoothstep(dist, 15.5, 42 + 9 * u)), 8.36, apron)
         : lerp(shelf, base, smoothstep(dist, 22, 109 + 40 * u));
-    if (id === "cape") {
+    if (id === "cape" && dist < 69) {
       // Cut a channel under the spans. The bridge carries its own deck.
       const span =
         smoothstep(at.station, capeDeck.start - 10, capeDeck.start + 28) *
         (1 - smoothstep(at.station, capeDeck.end - 24, capeDeck.end + 15));
       h = lerp(h, -7.85, span * (1 - smoothstep(dist, 37, 69)));
     }
-    const green = clamp(1.21 - Math.abs((h - at.y) * 0.056) - v * 0.37, 0, 1);
+    const green = clamp(1.21 - Math.abs((h - grade) * 0.056) - v * 0.37, 0, 1);
     return { h, dist, green, u, v };
   }
   for (let i = 0; i < p.count; i++) {
@@ -433,6 +460,37 @@ function ground(parent, rnd, software, { bounds, mapPoints, id }, palette) {
   }
   g.setAttribute("color", tint);
   g.computeVertexNormals();
+  // Interpolate the actual two triangles in a grid cell. The analytic
+  // ground differs between vertices, especially along the coast.
+  const { widthSegments: cols, heightSegments: rows } = g.parameters;
+  const stride = cols + 1;
+  function elevation(x, z, color, uv) {
+    const u = clamp((x - bounds.x.mid) / width + 0.5, 0, 1) * cols;
+    const v = clamp((z - bounds.z.mid) / depth + 0.5, 0, 1) * rows;
+    const i = Math.min(cols - 1, Math.floor(u)),
+      j = Math.min(rows - 1, Math.floor(v));
+    const q = i + j * stride,
+      a = u - i,
+      b = v - j;
+    const far = a + b > 1;
+    const start = far ? q + stride + 1 : q;
+    const weight = Math.abs(1 - a - b);
+    const right = far ? 1 - b : a,
+      left = far ? 1 - a : b;
+    if (uv) uv.push(u / cols, 1 - v / rows);
+    if (color) {
+      const sample = (k) =>
+        weight * tint.array[3 * start + k] +
+        left * tint.array[3 * (q + stride) + k] +
+        right * tint.array[3 * (q + 1) + k];
+      color.setRGB(sample(0), sample(1), sample(2));
+    }
+    return weight * p.getY(start) + left * p.getY(q + stride) + right * p.getY(q + 1);
+  }
+  return { geometry: g, elevation, sample };
+}
+function ground(parent, software, circuit, palette) {
+  const { geometry: g, sample, elevation } = terrainGrid(circuit, software);
   // Fine stipple and broad bands of grass keep the light legible at speed.
   const grain = seed(palette.seed + 91),
     field = noise(64, grain);
@@ -460,7 +518,12 @@ function ground(parent, rnd, software, { bounds, mapPoints, id }, palette) {
   const land = mesh(parent, [new T.MeshLambertMaterial({ vertexColors: true, map: grass })], g);
   land.receiveShadow = true;
   land.castShadow = true;
-  return sample;
+  function surface(x, z) {
+    const q = sample(x, z);
+    q.h = elevation(x, z);
+    return q;
+  }
+  return { surface, elevation, grass };
 }
 
 function treeLine(parent, sample, rnd, software, { id, road, length, bounds }) {
@@ -717,14 +780,14 @@ function groves(parent, { road, id }, sample, rnd) {
 
 export function landscape(scene, software, circuit) {
   const palette = palettes[circuit.id];
-  const rnd = seed(palette.seed),
+  const rnd = seed(palette.groveSeed),
     terrain = group(scene);
   const sun = palette.sun.clone().normalize();
   scene.environment = horizonLight({ ...palette, sun });
   const sky = atmosphere(terrain, software, { ...palette, sun }, circuit);
-  ridges(terrain, rnd, software, circuit, sun);
-  const sample = ground(terrain, rnd, software, circuit, palette);
-  treeLine(terrain, sample, rnd, software, circuit);
-  if (circuit.id !== "ridge") groves(terrain, circuit, sample, rnd);
-  return { sky, sun };
+  ridges(terrain, seed(palette.seed), software, circuit, sun);
+  const field = ground(terrain, software, circuit, palette);
+  treeLine(terrain, field.surface, rnd, software, circuit);
+  if (circuit.id !== "ridge") groves(terrain, circuit, field.surface, rnd);
+  return { sky, sun, field };
 }
