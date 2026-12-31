@@ -1,5 +1,43 @@
 import { stopwatch } from "./simulation.js";
 
+// Index the first forward crossing of each new distance. A clean drive
+// can still include a stop or a reverse. Interpolate within the crossing
+// segment itself, so lost time after a stop stays at that spot on the lap.
+export function referenceClock(lap, length) {
+  if (!lap?.clean || lap.samples.length < 2) return null;
+  const times = [],
+    points = [];
+  let record = 0;
+  for (let i = 1; i < lap.samples.length; i++) {
+    const s = lap.samples[i][0];
+    if (s <= record) continue;
+    const reached = s >= length;
+    const t = reached ? lap.time : i / 10;
+    points.push(Math.min(s, length));
+    times.push([lap.samples[i - 1][0], (i - 1) / 10, t]);
+    record = s;
+    if (reached) break;
+  }
+  const last = lap.samples.length - 1;
+  if (record < length) {
+    points.push(length);
+    times.push([lap.samples[last][0], last / 10, lap.time]);
+  }
+  return (s) => {
+    if (s <= 0) return 0;
+    if (s >= length) return lap.time;
+    let left = 0,
+      right = points.length - 1;
+    while (left < right) {
+      const mid = (left + right) >>> 1;
+      if (points[mid] < s) left = mid + 1;
+      else right = mid;
+    }
+    const [x, t, end] = times[left];
+    return t + ((s - x) * (end - t)) / (points[left] - x);
+  };
+}
+
 const sectorTime = (lap, i) => lap.sectors[i] - (lap.sectors[i - 1] || 0);
 function interval(delta) {
   const ms = Math.round(delta * 1000);

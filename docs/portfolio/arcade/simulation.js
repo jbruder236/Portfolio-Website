@@ -472,6 +472,23 @@ export function opponents(index, circuit) {
   const player = fleet[index];
   return fleet.filter((v) => v !== player && (v.kind === "bike") === (player.kind === "bike"));
 }
+// Interpolate at a physical timing line, including when two drivers
+// cross it in the same simulation step.
+function crossing(before, after, line, now) {
+  if (before >= line || after <= before) return now;
+  return now - step * clamp((after - line) / (after - before), 0, 1);
+}
+
+function lapSample(p, s, offset, lean, heading, origin, age) {
+  const f = clamp(1 - age / step, 0, 1);
+  return [
+    s + (p.s - s) * f - origin,
+    offset + (p.offset - offset) * f,
+    lean + (p.lean - lean) * f,
+    heading + angle(heading, p.heading) * f,
+  ].map((v) => Math.round(v * 1000) / 1000);
+}
+
 export class Session {
   constructor(index, mode = "race", auto = true, circuit = meridian) {
     this.circuit = circuit;
@@ -508,6 +525,7 @@ export class Session {
   tick(input) {
     const p = this.player;
     if (p.finished) return;
+    const { s: before, offset, lean, heading } = p;
     this.time += step;
     const { length } = this.circuit;
     if (this.recovery > 0) {
@@ -526,8 +544,9 @@ export class Session {
     }
     const end = length * this.laps;
     this.rivals.forEach((r, i) => {
+      const last = r.s;
       advanceRival(r, i, p, this.circuit, this.rivals);
-      if (r.s >= end && !r.finished) r.finished = this.time;
+      if (r.s >= end && !r.finished) r.finished = crossing(last, r.s, end, this.time);
       const gap = raceGap(r.s, p.s, length);
       const sn = Math.sin(p.heading),
         cs = Math.cos(p.heading);
@@ -557,25 +576,25 @@ export class Session {
         p.impact = 0.47;
       }
     });
-    this.place = 1 + this.rivals.filter((r) => r.s > p.s || r.finished).length;
-    const elapsed = this.time - this.lapStart;
-    const distance = p.s - this.splits.length * length;
+    const origin = this.splits.length * length;
+    const finish = origin + length;
+    const complete = p.s >= finish;
+    const lapEnd = complete ? crossing(before, p.s, finish, this.time) : this.time;
+    const elapsed = lapEnd - this.lapStart;
     const sector = this.sectors.length + 1;
-    const timingLine = this.circuit.gates[sector - 1]?.[0] ?? length;
-    if (distance >= timingLine) {
-      this.lastSector = { sector, elapsed, time: this.time, clean: this.clean };
-      this.sectors.push(elapsed);
+    const line = origin + (this.circuit.gates[sector - 1]?.[0] ?? length);
+    if (p.s >= line) {
+      const time = crossing(before, p.s, line, this.time);
+      this.lastSector = { sector, elapsed: time - this.lapStart, time, clean: this.clean };
+      this.sectors.push(this.lastSector.elapsed);
     }
-    if (elapsed >= this.samples.length / 10) {
-      // Millimetres and milliradians preserve a smooth ghost while keeping
-      // all vehicle and course lap records comfortably inside local storage.
-      this.samples.push(
-        [p.s - this.splits.length * length, p.offset, p.lean, p.heading].map(
-          (v) => Math.round(v * 1000) / 1000,
-        ),
-      );
+    // Store each 100 ms reading at its actual position, including
+    // the first sample of a flying lap.
+    const next = this.lapStart + this.samples.length / 10;
+    if (lapEnd + 1e-7 >= next) {
+      this.samples.push(lapSample(p, before, offset, lean, heading, origin, this.time - next));
     }
-    if (p.s >= (this.splits.length + 1) * length) {
+    if (complete) {
       this.lastLap = this.replay = {
         time: elapsed,
         samples: this.samples,
@@ -586,9 +605,18 @@ export class Session {
       this.clean = true;
       this.lapHistory.push({ time: elapsed, sectors: this.lastLap.sectors, clean: this.lastLap.clean });
       this.splits.push(elapsed);
-      this.lapStart = this.time;
-      this.samples = [];
-      if (this.splits.length === this.laps) p.finished = this.time;
+      this.lapStart = lapEnd;
+      if (this.splits.length === this.laps) {
+        p.finished = this.time = lapEnd;
+        this.samples = [];
+      } else {
+        this.samples = [lapSample(p, before, offset, lean, heading, finish, this.time - lapEnd)];
+      }
     }
+    this.place =
+      1 +
+      this.rivals.filter((r) =>
+        p.finished ? r.finished && r.finished < p.finished : r.finished || r.s > p.s,
+      ).length;
   }
 }

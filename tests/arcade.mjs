@@ -13,7 +13,7 @@ import {
   MeshLambertMaterial,
 } from "../docs/web/vendor/three.module.min.js";
 import { Recording, trackside } from "../docs/portfolio/arcade/replay.js";
-import { times } from "../docs/portfolio/arcade/timing.js";
+import { times, referenceClock } from "../docs/portfolio/arcade/timing.js";
 import { chasePose } from "../docs/portfolio/arcade/driving-view.js";
 import { brakingBoards, bridgeHangers, sweep } from "../docs/portfolio/arcade/track.js";
 import { sampleController } from "../docs/portfolio/arcade/controller.js";
@@ -514,6 +514,42 @@ function controller(axis = 0, buttons = {}) {
     })),
   };
 }
+
+test("first-arrival timing handles braking, a stop, reversing and the partial final sample", () => {
+  const lap = { clean: true, time: 0.785, samples: [0, 2, 4, 4, 3, 2, 5, 6].map((s) => [s, 0, 0, 0]) };
+  const at = referenceClock(lap, 7);
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, [a, b]);
+  near(at(-2), 0);
+  near(at(1), 0.05);
+  near(at(4), 0.2);
+  near(at(4.5), 0.5 + (0.1 * 2.5) / 3);
+  near(at(6.5), 0.7425);
+  near(at(7), 0.785);
+  near(at(8), 0.785);
+  near(at(1), 0.05);
+  assert.equal(referenceClock(null, 7), null);
+  assert.equal(referenceClock({ ...lap, clean: false }, 7), null);
+  assert.equal(referenceClock({ ...lap, samples: [] }, 7), null);
+});
+
+test("a finish within one physics tick ranks the actual first crossing", () => {
+  for (const lead of [0.12, 0.36]) {
+    const game = new Session(0, "race", true, ridge);
+    game.splits.push(85);
+    game.time = 178;
+    game.lapStart = 85;
+    game.sectors = [30, 60];
+    const end = 2 * ridge.length;
+    Object.assign(game.player, { s: end - 0.24, speed: 30, offset: 3, gear: 3 });
+    Object.assign(game.rivals[0], { s: end - lead, speed: 30, offset: -3 });
+    game.tick({});
+    assert.ok(game.player.finished > 178 && game.player.finished < 178 + step);
+    assert.ok(game.rivals[0].finished > 178 && game.rivals[0].finished < 178 + step);
+    assert.equal(game.place, lead < 0.24 ? 2 : 1);
+    assert.equal(game.splits[1], game.lastLap.sectors[2]);
+    assert.equal(game.time, game.splits[0] + game.splits[1]);
+  }
+});
 
 test("a bounded replay keeps the whole field and never rewinds the live session", () => {
   const s = new Session(0);

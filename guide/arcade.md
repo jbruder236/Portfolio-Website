@@ -63,6 +63,11 @@ best or your ghost. Hitting a rail, cutting past the kerb or using
 **Recover** invalidates the lap. Recovery puts you back on the road at a
 standstill and the clock continues to run.
 
+In a time trial, look for **PB** beside the marks. A green **−0.24**
+means you reached that point 0.24 seconds sooner than on your best
+clean lap. The sector time takes its place for four seconds as you
+cross a gate. Your ghost fades as you draw alongside.
+
 ### Watch the drive
 
 From **Pause** or the finish sheet, choose **Replay** or press V. A replay
@@ -260,6 +265,12 @@ fuel, oil and voltage gauges are decorative.
 - Each [circuit](../docs/portfolio/arcade/circuit.js) supplies one continuous road
   to the 3D mesh, cameras, minimap, opponents and replay. The
   [simulation](../docs/portfolio/arcade/simulation.js) runs in 1/60-second steps.
+  The timing system interpolates crossings between steps. Two vehicles
+  reaching the line on the same step can still finish in different places.
+  The [reference clock](../docs/portfolio/arcade/timing.js) finds the
+  first time the previous lap passed each distance, including a stop
+  or reversal. The [ghost](../docs/portfolio/arcade/ghost.js) uses a
+  depth pass to keep its interior from blocking the road.
   Each step includes two tyre calculations. Speed, side slip and yaw
   evolve in vehicle coordinates. The road supplies the surface and
   boundaries. The racing line and braking profile are for opponents.

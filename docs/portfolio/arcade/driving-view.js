@@ -18,13 +18,14 @@ import { angle, raceGap, RAIL } from "./circuit.js";
 import { trackside } from "./replay.js";
 import { car } from "./cars.js";
 import { bike } from "./motorcycles.js";
+import { timeGhost } from "./ghost.js";
 import { instruments } from "./instruments.js";
 import { speedScale } from "./readouts.js";
 import { cockpit } from "./play-cabinet.js";
 import { drivingDetail } from "./lod.js";
 import { buildTrack } from "./track.js";
 
-const { clamp, lerp } = T.MathUtils;
+const { clamp } = T.MathUtils;
 
 // A separate garage turntable keeps car selection lightweight. The large
 // open circuit is built only after Start, in the same WebGL context.
@@ -303,7 +304,6 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
     ghost,
     selected,
     reflection;
-  const ghostGlass = luminous(0x70eafb, { opacity: 0.21, transparent: true, depthWrite: false });
   let videoQuality = 1;
   const pending = [];
   function ready() {
@@ -388,7 +388,7 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
   }
   function stage(session, replay) {
     const { circuit } = session;
-    if (ghost) ghost.removeFromParent();
+    ghost?.dispose();
     for (const model of vehicles) model.holder.removeFromParent();
     // Vehicles are shared between tracks and showroom. Detach them before
     // freeing the old course's textures, instance buffers and shadow map.
@@ -408,14 +408,8 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
       course.scene.add(model.holder);
       return model;
     });
-    ghost = null;
-    if (replay && session.mode === "trial") {
-      ghost = vehicles[0].root.clone();
-      ghost.traverse((o) => {
-        if (o.isMesh) o.material = ghostGlass;
-      });
-      course.scene.add(ghost);
-    }
+    ghost = replay && session.mode === "trial" ? timeGhost(vehicles[0]) : null;
+    if (ghost) course.scene.add(ghost.root);
   }
   function race(session, view, countdown, replay, reduce) {
     const size = resize(true);
@@ -436,22 +430,7 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
       model.holder.visible = !r.retired && Math.abs(gap) < (software ? 143 : 239);
       if (model.holder.visible) place(model, r, road);
     });
-    if (ghost && !replay) ghost.visible = false;
-    if (ghost && replay) {
-      const f = session.time * 10,
-        i = Math.floor(f);
-      const a = replay.samples[i],
-        b = replay.samples[i + 1];
-      ghost.visible = !!b && Math.abs(a[0] - p.s) > 2.5;
-      if (ghost.visible) {
-        const [s, offset, lean, heading] = a.map((v, k) =>
-          k === 3 ? v + angle(v, b[k]) * (f - i) : lerp(v, b[k], f - i),
-        );
-        const q = road(s, offset);
-        ghost.position.set(q.x, q.y + 0.05, q.z);
-        ghost.rotation.set(-Math.atan(q.slope), q.yaw - heading, lean - q.bank, "YXZ");
-      }
-    }
+    ghost?.pose(p, road, session.time, replay);
     course.bulbs.forEach((m, i) =>
       m.color.setHex(countdown <= 0 ? 0x6aff8d : countdown < 3 - i * 0.44 ? 0xff2b23 : 0x461612),
     );

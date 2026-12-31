@@ -766,6 +766,13 @@ def timed_lap(browser, url):
     )
     shot(page, "replay")
     expect(page.locator(".speed")).to_have_text("0")
+    expect(page.locator(".sectors .gap")).to_contain_text("PB +")
+    click(page, "pause")
+    click(page, "units")
+    click(page, "resume")
+    assert page.evaluate("JSON.parse(localStorage['garage-seven.v1.grip2.cape.trial.ktm'])") == record
+    page.keyboard.press("r")
+    expect(page.locator(".sectors .gap")).to_be_hidden()
     assert not errors, errors
     page.close()
 

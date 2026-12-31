@@ -2290,7 +2290,12 @@ body.launching {
   background: #ffffff60;
   box-shadow: 0 1px 3px #1517226b;
 }
-#game .sectors output {
+#game .sectors .gap {
+  font: inherit;
+  color: #fff;
+  white-space: nowrap;
+}
+#game .sectors :is(.gap,output) {
   margin-left: 5px;
 }
 #game .sectors [data-time="done"] {

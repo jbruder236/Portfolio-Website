@@ -1,6 +1,6 @@
 import { fleet, stopwatch, opponents } from "./simulation.js";
 import { circuits } from "./circuit.js";
-import { times, playback, playbackMarkup } from "./timing.js";
+import { referenceClock, times, playback, playbackMarkup } from "./timing.js";
 import { courseMap, routeIcon } from "./routes.js";
 
 const icon = (id) => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>';
@@ -100,7 +100,7 @@ export function buildDisplay(dialog, units) {
        <div class="rank"><small>Position</small><strong></strong><span></span></div>
        <div class="lap"><small>Lap</small><strong></strong><span></span></div>
        <div class="clock"><small>Lap time</small><output></output></div>
-       <div class="sectors" aria-label="Sector times"><i></i><i></i><i></i><output></output></div>
+       <div class="sectors" aria-label="Sector times"><i></i><i></i><i></i><output></output><span class="gap" aria-label="Gap to personal best in seconds" hidden></span></div>
      </div>
      <div class="timed"><span>Best lap</span> <output></output></div>
      <div class="course-map"><canvas width="456" height="400" aria-label="Track map"></canvas></div>
@@ -338,12 +338,18 @@ export function buildDisplay(dialog, units) {
     reset = $(".reset-car"),
     timing = $(".timing"),
     section = $(".sectors output"),
+    gap = $(".sectors .gap"),
     markers = all(".sectors i"),
     steering = $('[data-axis="steer"]'),
     pedals = $('[data-axis="pedals"]');
-  let lastSector;
+  let lastSector, run, arrival, shown;
   const narrow = matchMedia("(pointer: coarse), (max-width: 760px)");
   function progress(session, best) {
+    if (run !== session) {
+      run = session;
+      arrival = session.mode === "trial" ? referenceClock(best, session.circuit.length) : null;
+      shown = null;
+    }
     const current = session.lastSector;
     if (current !== lastSector) {
       lastSector = current;
@@ -365,6 +371,24 @@ export function buildDisplay(dialog, units) {
       }
     }
     section.hidden = !current || session.time - current.time > 4 || !session.clean;
+    // While the sector comparison is on screen it owns the row. In
+    // between gates show time gained or lost at the same place on track.
+    gap.hidden =
+      !arrival ||
+      !section.hidden ||
+      !session.clean ||
+      session.time < 0.6 ||
+      session.player.s < 0 ||
+      !!session.player.finished;
+    if (!gap.hidden) {
+      const hundredths = Math.round((session.time - arrival(session.player.s)) * 100);
+      if (hundredths !== shown) {
+        shown = hundredths;
+        const sign = hundredths < 0 ? "−" : hundredths > 0 ? "+" : "±";
+        gap.dataset.delta = hundredths < 0 ? "ahead" : hundredths > 0 ? "behind" : "";
+        gap.textContent = "PB " + sign + (Math.abs(hundredths) / 100).toFixed(2);
+      }
+    }
     timing.classList.toggle("invalid", !session.clean);
   }
   function meter(session, countdown, best) {
