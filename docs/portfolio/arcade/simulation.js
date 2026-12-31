@@ -1,4 +1,5 @@
-import { angle, meridian, HALF_ROAD, KERB, RAIL, bridgeDeck, raceGap } from "./circuit.js";
+import { contact, tyres } from "./tyres.js";
+import { angle, meridian, HALF_ROAD, RAIL, raceGap } from "./circuit.js";
 
 // Vehicle identities and build descriptions come from the owner's inventory.
 // Gearing, grip and engine response are tuned for the game. The optional
@@ -145,6 +146,11 @@ export function driver(spec, s = 0, offset = 0) {
     slip: 0,
     brake: false,
     gas: false,
+    tyres: tyres(spec),
+    dirtLoad: 0,
+    gritPan: 0,
+    kerbPan: 0,
+    kerbLoad: 0,
     gravel: false,
     concrete: false,
     impact: 0,
@@ -188,7 +194,7 @@ function powertrain(p, speed) {
   p.limiter = fraction >= 1 && p.gas > 0;
   if (p.brake > 0) {
     if (p.reverseHold > 0.4) return -4.1 * p.brake;
-    return -Math.min(Math.max(0, speed) / dt, p.brake * p.grip * 0.96);
+    return -Math.min(Math.max(0, speed) / dt, p.brake * p.asphaltGrip * 0.96);
   }
   if (speed < 0) return Math.min(-speed / dt, 10 * p.gas);
   if (p.shiftTime > 0 || p.limiter) return 0;
@@ -198,8 +204,20 @@ function powertrain(p, speed) {
 
 // A smooth peak followed by sliding friction. Both axes draw from the
 // same contact patch. Hard braking leaves very little grip for turning.
-function tyre(slip, normal, stiffness) {
-  return normal * Math.sin(1.47 * Math.atan(stiffness * slip));
+function tyre(slip, stiffness) {
+  return Math.sin(1.47 * Math.atan(stiffness * slip));
+}
+
+// The input force is per axle. Solve the two sides independently, then
+// average them. A bike has one patch per axle, with no left/right moment.
+function friction(w, demand, normal, lateral, limit) {
+  const load = normal * w.grip;
+  const fx = clamp(demand, -limit * load, limit * load);
+  const fy = lateral * load;
+  const scale = Math.max(1, Math.hypot(fx, fy) / load);
+  w.drive = fx / scale;
+  w.side = fy / scale;
+  w.saturation = (demand - w.drive) / load;
 }
 
 // The cars have rounded corners. A bike tapers to the tyres on each end.
@@ -220,29 +238,39 @@ function integrate(p, track, road) {
   // A progressive steering rack gives fine centre adjustment on straights
   // and full mechanical lock at parking speeds, even in reverse.
   const rack = Math.atan(
-    Math.min(bike ? 0.48 : 0.615, (wheelbase * (p.grip * 1.55)) / (u * u + 12) + (bike ? 0.054 : 0.039)),
+    Math.min(
+      bike ? 0.48 : 0.615,
+      (wheelbase * (p.asphaltGrip * 1.55)) / (u * u + 12) + (bike ? 0.054 : 0.039),
+    ),
   );
   const lock = p.steer * (0.69 + 0.31 * p.steer ** 2) * rack;
   p.wheel = lock;
-  const grip = p.grip;
+  const grip = p.asphaltGrip;
   const demand = powertrain(p, u);
   const transfer = clamp(((height * p.traction) / gravity) * 0.5, -0.09, 0.1);
   const frontLoad = grip * (front - transfer);
   const rearLoad = grip - frontLoad;
   const braking = demand * u < 0;
   const bias = braking ? clamp(front - transfer + 0.095, 0.41, 0.86) : 0;
-  let driveF = clamp(demand * bias, -frontLoad * 0.97, frontLoad * 0.97);
-  let driveR = clamp(demand * (1 - bias), -rearLoad * 0.98, rearLoad * 0.98);
   const frontSlip = lock - Math.atan2(v + a * w, Math.max(5, u));
   const rearSlip = -Math.atan2(v - b * w, Math.max(5, u));
-  let fyF = tyre(frontSlip, frontLoad, response * 8.8);
-  let fyR = tyre(rearSlip, rearLoad, response * 11.7);
-  const scaleF = Math.max(1, Math.hypot(fyF, driveF) / frontLoad);
-  const scaleR = Math.max(1, Math.hypot(fyR, driveR) / rearLoad);
-  driveF /= scaleF;
-  driveR /= scaleR;
-  fyF /= scaleF;
-  fyR /= scaleR;
+  const frontUse = tyre(frontSlip, response * 8.8);
+  const rearUse = tyre(rearSlip, response * 11.7);
+  const [rearRight, frontRight, rearLeft = rearRight, frontLeft = frontRight] = p.tyres;
+  for (const wheel of p.tyres) {
+    if (wheel.forward > 0) friction(wheel, demand * bias, frontLoad, frontUse, 0.97);
+    else friction(wheel, demand * (1 - bias), rearLoad, rearUse, 0.98);
+  }
+  const driveF = (frontLeft.drive + frontRight.drive) * 0.5;
+  const driveR = (rearLeft.drive + rearRight.drive) * 0.5;
+  const fyF = (frontLeft.side + frontRight.side) * 0.5;
+  const fyR = (rearLeft.side + rearRight.side) * 0.5;
+  // Unequal longitudinal forces rotate the chassis. On a split surface
+  // under braking the high-grip side tends to pull the nose toward it.
+  const frontDiff =
+    (frontLeft.drive - frontRight.drive) * Math.cos(lock) -
+    (frontLeft.side - frontRight.side) * Math.sin(lock);
+  const split = frontRight.across * 0.5 * (frontDiff + rearLeft.drive - rearRight.drive);
   p.traction += (driveF + driveR - p.traction) * 0.11;
   const projectedF = fyF * Math.cos(lock) + driveF * Math.sin(lock);
   const lateral = projectedF + fyR;
@@ -251,7 +279,7 @@ function integrate(p, track, road) {
   // by forward speed is ill conditioned. Reverse follows the actual lock.
   const turn = (u * Math.tan(lock)) / wheelbase;
   const yawAcceleration =
-    (a * projectedF - b * fyR) / (wheelbase ** 2 * (bike ? 0.29 : 0.275)) - w * (bike ? 1.32 : 1.0);
+    (a * projectedF - b * fyR + split) / (wheelbase ** 2 * (bike ? 0.29 : 0.275)) - w * (bike ? 1.32 : 1.0);
   p.yawRate = turn * (1 - dynamic) + (w + dt * yawAcceleration) * dynamic;
   const midRate = (p.yawRate + w) / 2;
   p.lateral = b * turn * (1 - dynamic) + (v + (lateral - u * midRate) * dt) * dynamic;
@@ -260,7 +288,8 @@ function integrate(p, track, road) {
       ? 0.23 +
         0.00072 * speed ** 2 +
         (p.gas || p.shiftTime ? 0 : 0.45 + 1.1 * p.revs) +
-        (p.gravel ? speed * (spec.trail ? 0.16 : 0.3) + 1.0 : p.curb ? 0.51 : 0) +
+        p.dirtLoad * (Math.min(2.6, speed * (spec.trail ? 0.048 : 0.081)) + 0.51) +
+        p.kerbLoad * 0.51 +
         (speed > limit(spec, p.gear) ? 5 : 0)
       : 0;
   const grade = speed > 0.1 ? gravity * track.slope * Math.cos(p.heading) : 0;
@@ -272,7 +301,26 @@ function integrate(p, track, road) {
   p.cornering = dynamic * lateral + (1 - dynamic) * turn * u;
   p.frontSlip = dynamic * Math.abs(frontSlip);
   p.rearSlip = dynamic * Math.abs(rearSlip);
-  p.slip = clamp((Math.max(p.frontSlip, p.rearSlip) - 0.064) * 8, 0, 1);
+  // The outer wheels turn farther. Excess torque can also spin a rear
+  // wheel or slow a braked tread. These readings drive the sound, tyre
+  // marks and the rim rotations. They never feed a steering correction.
+  p.slip = 0;
+  for (const wheel of p.tyres) {
+    const front = wheel.forward > 0;
+    const sideways = front ? p.frontSlip : p.rearSlip;
+    const across = v + wheel.forward * midRate;
+    const along = p.speed - wheel.across * midRate;
+    const rolling = front ? along * Math.cos(lock) + across * Math.sin(lock) : along;
+    const overshoot = clamp(wheel.saturation, -1, 1);
+    const spin = braking ? rolling * overshoot : overshoot * Math.min(10, 1.72 + speed * 0.45);
+    wheel.spin += ((u >= 0 ? spin : 0) - wheel.spin) * 0.118;
+    const rotation = rolling + wheel.spin;
+    wheel.travel += (braking && rotation * rolling < 0 ? 0 : rotation) * dt;
+    const scrub = clamp((sideways - 0.064) * 8, 0, 1);
+    const slide = clamp((Math.abs(wheel.spin) / Math.max(5, speed) - 0.135) * 2.52, 0, 1);
+    wheel.scrub = Math.max(scrub, slide);
+    p.slip = Math.max(p.slip, wheel.scrub * (1 - wheel.gravel));
+  }
   // Advance the world pose in the local tangent frame. Even when we're
   // sideways or the track turns underneath us, the heading stays inertial.
   const h = p.heading + midRate * dt * 0.5;
@@ -341,15 +389,13 @@ export function drive(p, keys, auto, circuit = meridian) {
     if (p.speed > limit(spec, p.gear) * 0.969) changeGear(p, 1, false);
     else if (p.gear > 1 && p.speed < limit(spec, p.gear - 1) * 0.78) changeGear(p, -1, false);
   }
-  const shoulder = Math.abs(p.offset) + (p.bike ? 0.12 : 0.71) - HALF_ROAD;
-  p.concrete = shoulder > KERB && bridgeDeck(circuit, p.s);
-  p.gravel = shoulder > KERB && !p.concrete;
-  p.curb = shoulder > 0 && shoulder <= KERB;
-  p.grip = p.asphaltGrip * (p.gravel ? (spec.trail ? 0.76 : 0.48) : p.curb ? 0.88 : p.concrete ? 0.8 : 1);
+  const start = road(p.s);
+  contact(p, circuit, start);
   if (p.brake > 0 && p.speed <= 0.01) p.reverseHold += step;
   else p.reverseHold = 0;
   if (p.reverseHold > 0.4) p.gear = 1;
-  const next = integrate(p, road(p.s), road);
+  const next = integrate(p, start, road);
+  contact(p, circuit, next);
   integrate(p, next, road);
   const revs = 0.135 + (0.865 * Math.abs(p.speed)) / (p.speed < 0 ? 9 : limit(spec, p.gear));
   p.clutch = Math.max(0, p.clutch - step * (p.bike ? 1.57 : 1.024));

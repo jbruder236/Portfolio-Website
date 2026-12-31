@@ -28,6 +28,12 @@ const telemetry = [
   "lateral",
   "impact",
   "slip",
+  "frontSlip",
+  "rearSlip",
+  "dirtLoad",
+  "kerbLoad",
+  "gritPan",
+  "kerbPan",
   "curb",
   "gravel",
   "shiftTime",
@@ -44,7 +50,8 @@ export class Recording {
       player: this.cast[0],
       rivals: this.cast.slice(1),
     };
-    this.stride = 1 + telemetry.length + shared.length * session.rivals.length;
+    this.stride =
+      1 + telemetry.length + shared.length * session.rivals.length + 2 * session.player.tyres.length;
     this.size = 1 + Math.ceil(seconds * rate);
     this.data = new Float32Array(this.size * this.stride);
     this.last = -1;
@@ -59,6 +66,10 @@ export class Recording {
     for (let i = 0; i < this.live.length; i++) {
       const driver = this.live[i];
       for (const key of i ? shared : telemetry) this.data[pos++] = driver[key] || 0;
+    }
+    for (const w of session.player.tyres) {
+      this.data[pos++] = w.travel;
+      this.data[pos++] = w.scrub;
     }
   }
   at(time) {
@@ -85,6 +96,13 @@ export class Recording {
         else if (discrete.has(key)) p[key] = f < 0.5 ? from : to;
         else p[key] = from + (key === "heading" ? angle(from, to) : to - from) * f;
       }
+    }
+    for (const w of this.frame.player.tyres) {
+      const t = cut ? (f < 1 ? 0 : 1) : f;
+      w.travel = data[a] + t * (data[b] - data[a]);
+      w.scrub = data[a + 1] + t * (data[b + 1] - data[a + 1]);
+      a += 2;
+      b += 2;
     }
     return this.frame;
   }
@@ -124,7 +142,7 @@ function cameraPlan(circuit) {
     const vista = wide[next];
     if (vista && vista[0] === start) {
       const [, end, s, x, level] = vista;
-      plan.push({ end, base: road(s, x), level, wide: true });
+      plan.push({ end, base: road(s, x), level, wide: true, side: Math.sign(x) });
       next++;
       start = end;
       continue;
@@ -203,7 +221,12 @@ export function trackside(camera, session, at) {
     const x = source.speed * Math.sin(heading) - source.lateral * Math.cos(heading);
     const z = source.speed * Math.cos(heading) + source.lateral * Math.sin(heading);
     const radial = (u * x + v * z) / range;
-    const pan = ((at.x - base.x) * -v + (at.z - base.z) * u) / (range * distance);
+    // A stereo pair on the tripod stays aimed across the tarmac while
+    // the operator follows the field. A camera-locked pan by itself
+    // would put the car in the centre for the entire pass.
+    const fixed = (-side * (u * base.dx + v * base.dz)) / range;
+    const moving = ((at.x - base.x) * -v + (at.z - base.z) * u) / (range * distance);
+    const pan = 0.64 * fixed + 0.36 * moving;
     return { range, ratio: 343 / (343 - radial), pan: Math.min(1, Math.max(-1, pan)) };
   };
 }

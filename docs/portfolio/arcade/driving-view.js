@@ -13,6 +13,7 @@ import {
   turn,
   seed,
 } from "./parts.js";
+import { support, tyres } from "./tyres.js";
 import { fleet } from "./simulation.js";
 import { angle, raceGap, RAIL } from "./circuit.js";
 import { trackside } from "./replay.js";
@@ -129,8 +130,21 @@ function prepare(spec) {
   const holder = group(),
     isBike = !!model.rider;
   holder.add(model.root);
-  for (const { hub, radius } of model.wheels)
-    shadow(holder, hub.position.x, 0.039, hub.position.z, isBike ? 0.24 : 0.425, radius * 1.59, 0.96, 0.69);
+  for (const w of model.wheels) {
+    const { hub, radius } = w;
+    w.shadow = shadow(
+      holder,
+      hub.position.x,
+      0.019,
+      hub.position.z,
+      isBike ? 0.24 : 0.425,
+      radius * 1.59,
+      0.96,
+      0.69,
+    );
+    w.shadow.rotation.order = "YXZ";
+  }
+  model.patches = tyres(spec);
   const soft = shadow(holder, 0, 0.047, 0, isBike ? 1.6 : 3.91, isBike ? 3.84 : 7, 0.81, 0.38);
   const dense = shadow(holder, 0, 0.05, 0, isBike ? 0.68 : 2.72, isBike ? 2.97 : 5.9, 0.87, 0.54);
   soft.renderOrder = 3;
@@ -140,17 +154,13 @@ function prepare(spec) {
   });
   return { ...model, holder, glow: isBike ? null : brakeLights(holder, model.lamps) };
 }
-function place(model, p, road) {
-  const { x, y, z, yaw, bank, slope } = road(p.s, p.offset);
-  const { body, holder, root, rider, stop, wheels } = model;
-  holder.position.set(x, y + 0.013, z);
-  const c = Math.cos(p.heading),
-    s = Math.sin(p.heading);
-  const pitch = Math.atan(slope * c + bank * s);
-  const roll = Math.atan(bank * c - slope * s);
-  holder.rotation.set(-pitch, yaw - p.heading, -roll, "YXZ");
+function place(model, p, circuit, player = false) {
+  const { body, holder, root, rider, stop, wheels, patches } = model;
+  const { at, y, pitch, roll } = support(patches, p, circuit);
+  holder.position.set(at.x, y + 0.003, at.z);
+  holder.rotation.set(-pitch, at.yaw - p.heading, -roll, "YXZ");
   root.rotation.z = rider ? p.lean : 0;
-  root.position.y = rider ? 0.056 * Math.abs(p.lean) : 0;
+  root.position.y = 0;
   body.rotation.z = rider ? 0 : p.lean;
   body.rotation.x = -0.0016 * p.acceleration;
   if (rider) {
@@ -161,8 +171,12 @@ function place(model, p, road) {
     stop.emissiveIntensity = p.brake ? 0.66 + 1.4 * p.brake : 0.23;
     model.glow(Number(p.brake));
   }
-  for (const wheel of wheels) {
-    wheel.rotor.rotation.x = p.travel / wheel.radius;
+  for (const [i, wheel] of wheels.entries()) {
+    const path = patches[i];
+    wheel.hub.position.y = wheel.radius + path.compression;
+    wheel.shadow.position.y = path.shadow + 0.018;
+    wheel.shadow.rotation.y = wheel.front ? -p.wheel : 0;
+    wheel.rotor.rotation.x = (player ? p.tyres[i].travel : p.travel) / wheel.radius;
     if (wheel.axis) wheel.hub.quaternion.setFromAxisAngle(wheel.axis, -p.wheel);
     else if (wheel.front) wheel.hub.rotation.y = -p.wheel;
   }
@@ -363,7 +377,13 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
       selected.stop.emissiveIntensity = 0.23;
       selected.glow(0);
     }
-    for (const w of wheels) w.hub.quaternion.identity();
+    for (const w of wheels) {
+      w.hub.quaternion.identity();
+      w.hub.position.y = w.radius;
+      w.shadow.position.y = 0.019;
+      w.shadow.rotation.y = 0;
+      w.rotor.rotation.x = 0;
+    }
     reflection = root.clone();
     reflection.scale.y = -1;
     reflection.position.y = -0.015;
@@ -404,7 +424,7 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
       if (software || touch.matches)
         drivingDetail(model, i === 0 ? (software ? 1 : 0) : software ? 2.85 : 1.8);
       model.root.visible = true;
-      place(model, p, circuit.road);
+      place(model, p, circuit, i === 0);
       course.scene.add(model.holder);
       return model;
     });
@@ -422,13 +442,13 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
       camera.aspect = 16 / 9;
     }
     const at = road(p.s, p.offset);
-    place(vehicles[0], p, road);
+    place(vehicles[0], p, session.circuit, true);
     session.rivals.forEach((r, i) => {
       const model = vehicles[i + 1];
       const gap = raceGap(r.s, p.s, session.circuit.length);
       // The same opponents are visible in both mirrors and after a spin.
       model.holder.visible = !r.retired && Math.abs(gap) < (software ? 143 : 239);
-      if (model.holder.visible) place(model, r, road);
+      if (model.holder.visible) place(model, r, session.circuit);
     });
     ghost?.pose(p, road, session.time, replay);
     course.bulbs.forEach((m, i) =>
@@ -447,7 +467,7 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
     const bank = at.bank * Math.cos(p.heading) - at.slope * Math.sin(p.heading);
     const bob = reduce
       ? 0
-      : Math.sin(12 * p.s) * (p.gravel ? 0.043 : p.curb ? 0.017 : 0.001) +
+      : Math.min(1, v / 7) * Math.sin(12 * p.s) * (0.001 + 0.042 * p.dirtLoad + 0.017 * p.kerbLoad) +
         Math.sin(4.15 * p.s) * p.impact * 0.09;
     const horizon = nose ? 0.098 : view === "far" ? 0.219 : bike ? 0.151 : 0.164;
     const pose = chasePose(road, p, at, yaw, chase, h, pitch, horizon);

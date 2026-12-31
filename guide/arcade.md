@@ -49,6 +49,11 @@ kerb. Start feeding in throttle as you open the steering. If you run wide,
 back off and use less lock so the front tyres can grip again. A hard turn
 under power can break the rear loose.
 
+Listen for which side of the car runs over the kerb. On the loose
+shoulder, the wheels have less grip. Braking with one side on gravel
+can pull the nose toward the tyres still on the road. Watch the front
+wheels and listen for scrub to catch it in the replay.
+
 Try **Driver view** with C or the camera button. Watch the speedometer
 and the shift lights through the wheel. Check behind you in the centre
 mirror or, on a motorcycle, in the pair above the grips.
@@ -305,6 +310,15 @@ fuel, oil and voltage gauges are decorative.
   and [combined tyre forces](https://www.racecar-engineering.com/tech-explained/tyre-dynamics/).
   The motorcycle model uses virtual steering and lean. It approximates the
   feel of a turn without simulating rider balance.
+- [Tyre contact](../docs/portfolio/arcade/tyres.js) projects each tread
+  onto the track, including the kerbs, bridge deck and loose shoulders.
+  The two sides of a car share an axle load but can run out of grip
+  separately. The difference in their longitudinal forces turns the car,
+  as in this [discussion of split-friction braking](https://skoge.folk.ntnu.no/prost/proceedings/cdc-ecc05/pdffiles/papers/1088.pdf#page=3).
+  There is no steering correction. Each hub follows the road triangles
+  under it. A motorcycle rolls onto the rounded shoulders of its tyres.
+  Wheel rotation and scrub are visual and audio approximations recorded
+  separately for each wheel.
 - The [engine](../docs/portfolio/arcade/engine.js) mixes pulses over two
   crank revolutions, intake, tyre scrub, passing engines and shift linkage.
   Four short loops cut from generated engine effects supply mechanical

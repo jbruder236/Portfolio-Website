@@ -33,7 +33,7 @@ function firingWave(context, phases) {
 
 export function engine() {
   let ctx, out, filter, exhaust, motor, inlet, rush, noise, rumble, curb, distant, other, pan;
-  let crank, induction, vibration, takes, character, perspective;
+  let crank, induction, vibration, takes, character, perspective, vehiclePan, shoulder, patches;
   let sound = true,
     standby,
     profile,
@@ -90,7 +90,7 @@ export function engine() {
   function play(start, length, level, pitch = 1) {
     if (!roadPack) return;
     const src = ctx.createBufferSource(),
-      g = gain(level, out);
+      g = gain(level, perspective);
     src.buffer = roadPack;
     src.playbackRate.value = pitch;
     src.connect(g);
@@ -121,8 +121,8 @@ export function engine() {
       const response = await fetch(new URL("./trackside.mp3", import.meta.url));
       if (!response.ok) return;
       roadPack = await ctx.decodeAudioData(await response.arrayBuffer());
-      grit = loop(2.1, 4.1);
-      rubber = loop(4.2, 5.35);
+      grit = loop(2.1, 4.1, roadPack, shoulder || perspective);
+      rubber = loop(4.2, 5.35, roadPack, perspective);
     } catch {
       // Keep the motor and road noise available on a failed media fetch.
     }
@@ -136,7 +136,15 @@ export function engine() {
     compressor.knee.value = 9;
     compressor.connect(ctx.destination);
     out = gain(0, compressor);
-    perspective = gain(1, out);
+    // The player's whole sound, including the tyre scrub and gear
+    // linkage, moves past the trackside listener as one source.
+    vehiclePan = ctx.createStereoPanner?.();
+    if (vehiclePan) vehiclePan.connect(out);
+    perspective = gain(1, vehiclePan || out);
+    shoulder = ctx.createStereoPanner?.();
+    shoulder?.connect(perspective);
+    patches = ctx.createStereoPanner?.();
+    patches?.connect(perspective);
     const block = eq("highpass", 37, -1, perspective);
     filter = eq("lowpass", 600, 0.6, block);
     exhaust = gain(0, filter);
@@ -154,7 +162,7 @@ export function engine() {
     const floor = ctx.createBufferSource();
     floor.buffer = air;
     floor.loop = true;
-    rush = gain(0, eq("bandpass", 760, 0.48, out));
+    rush = gain(0, eq("bandpass", 760, 0.48, perspective));
     noise = gain(0, eq("lowpass", 275, -2, block));
     vibration = gain(0, motor.detune);
     const scatter = eq("lowpass", 58, -2, vibration);
@@ -164,7 +172,7 @@ export function engine() {
     floor.connect(inlet);
     floor.start();
     // A low road resonance, roughened at kerb joints.
-    curb = gain(0, eq("lowpass", 210, 0.7, block));
+    curb = gain(0, eq("lowpass", 210, 0.7, patches || block));
     rumble = oscillator("triangle", curb);
     pan = ctx.createStereoPanner?.();
     if (pan) pan.connect(out);
@@ -218,13 +226,17 @@ export function engine() {
     const rpm = (idle + (redline - idle) * revs + jitter) * (track?.ratio ?? 1);
     const presence = track ? Math.min(1, 14 / (track.range + 5)) : 1;
     set(perspective.gain, presence, 0.061);
+    if (vehiclePan) set(vehiclePan.pan, track?.pan ?? 0, 0.064);
+    if (shoulder) set(shoulder.pan, track ? 0 : p.gritPan * 0.83, 0.045);
+    if (patches) set(patches.pan, track ? 0 : p.kerbPan * 0.8, 0.03);
     const cut = p.limiter && Math.sin(now * 65) < 0;
     const load = p.brake || p.shiftTime || cut ? 0 : p.gas;
     const body = nose && !p.bike;
     const speed = Math.abs(p.speed);
     const rolling = bound(speed / 29);
-    const slip = rolling * (p.gravel ? 0 : p.slip);
-    const gravel = p.gravel ? rolling : 0;
+    const slip = bound(speed / 19) * p.slip;
+    const gravel = Math.sqrt(p.dirtLoad) * rolling;
+    const ridge = Math.sqrt(p.kerbLoad) * rolling;
     if (takes) {
       const thumper = phases.length === 1;
       const twin = p.spec.id === "st4";
@@ -264,16 +276,13 @@ export function engine() {
     );
     set(inlet.gain, (0.055 + revs * 0.116) * load, 0.023);
     set(rush.gain, (track ? 0.042 : body ? 0.135 : 0.255) * (speed / 62) ** 1.8);
-    set(
-      noise.gain,
-      0.077 + rolling * 0.217 + (p.curb ? 0.52 * rolling : 0) + 0.22 * gravel + 0.63 * p.impact,
-    );
-    set(curb.gain, rolling * (p.curb ? 0.126 : 0) + 0.18 * p.impact, 0.014);
+    set(noise.gain, 0.077 + rolling * 0.217 + 0.52 * ridge + 0.22 * gravel + 0.63 * p.impact);
+    set(curb.gain, 0.132 * ridge + 0.18 * p.impact, 0.014);
     set(rumble.frequency, Math.max(37, speed * 3.4));
     if (grit) {
-      set(grit.speed, 0.5 + 0.65 * rolling);
+      set(grit.speed, (0.5 + 0.65 * rolling) * (track?.ratio ?? 1));
       set(grit.level, 0.79 * gravel, 0.071);
-      set(rubber.speed, 0.53 + slip * 0.37 + 0.045 * Math.sin(now * 14));
+      set(rubber.speed, (0.53 + slip * 0.37 + 0.045 * Math.sin(now * 14)) * (track?.ratio ?? 1));
       set(rubber.level, 0.32 * slip ** 1.35, 0.072);
     }
     if (p.impact > 0.33 && impact < 0.12) play(0.8, 1.2, 0.84 * p.impact, 0.84 + Math.random() * 0.17);

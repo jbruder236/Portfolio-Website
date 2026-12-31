@@ -2,8 +2,9 @@ import * as T from "../../web/vendor/three.module.min.js";
 import { seed, drawing, turn, group, mesh, box, rod, hose, plane, batch, half } from "./parts.js";
 import { visibleRuns } from "../../web/visible.js";
 import { sunlight } from "./sunlight.js";
+import { ribbonSteps, crest, deck, runoff as shoulder } from "./tyres.js";
 import { pavement, deposits, kerbs, runoff } from "./paving.js";
-import { HALF_ROAD, KERB, RAIL, capeDeck, bridgeDeck } from "./circuit.js";
+import { HALF_ROAD, RAIL, capeDeck, bridgeDeck } from "./circuit.js";
 import { landscape } from "./scenery.js";
 import { pitLane } from "./paddock.js";
 
@@ -185,7 +186,7 @@ function trackSurface(scene, software, circuit, style, receive, land) {
   const w = HALF_ROAD;
   // Every layer uses the same arc-length stations. In particular the
   // rumble strip cannot lift away from the asphalt at a sharp crest.
-  const stations = 4 * Math.round(length / 5.56);
+  const stations = ribbonSteps(length);
   const asphalt = ribbon(
     scene,
     receive(pavement(software)),
@@ -205,8 +206,7 @@ function trackSurface(scene, software, circuit, style, receive, land) {
     walls = [];
   const loose = [],
     paved = [],
-    verge = [],
-    edge = w + KERB;
+    verge = [];
   const coast = circuit.id === "cape";
   const dry = circuit.id === "ridge";
   const gravel = dry ? 0xd2b086 : coast ? 0xb7ad92 : 0xad9c85;
@@ -215,12 +215,9 @@ function trackSurface(scene, software, circuit, style, receive, land) {
     // A stone-filled shoulder beyond the kerb and a concrete gutter.
     // The bridge carries the full width on a suspended slab.
     loose.push(
-      at([
-        [edge, -0.023, 0xcac4b8, 0],
-        [edge + 0.418, -0.04, 0xb1a99a, 0.14],
-        [edge + 0.486, -0.058, gravel, 0.163],
-        [RAIL + 0.5, -0.117, gravel, 1],
-      ]),
+      at(
+        shoulder.map(([d, h], i) => [d, h, [0xcac4b8, 0xb1a99a, gravel, gravel][i], [0, 0.14, 0.163, 1][i]]),
+      ),
     );
     verge.push(
       at([
@@ -233,22 +230,13 @@ function trackSurface(scene, software, circuit, style, receive, land) {
     if (coast)
       paved.push(
         at([
-          [edge, -0.023, 0xdbd7c9, 0],
-          [edge + 0.418, -0.04, 0xb6afab, 0.14],
-          [RAIL + 0.59, -0.117, 0xaaa59f, 1],
+          ...deck.map(([d, h], i) => [d, h, [0xdbd7c9, 0xb6afab, 0xaaa59f][i], [0, 0.14, 1][i]]),
           [11.78, -0.179, 0x90857d, 1.492],
           [11.78, -1.42, 0x68677a, 1.903],
           [0, -1.42, 0x50505f, 5.81],
         ]),
       );
-    kerb.push(
-      at([
-        [w, 0],
-        [w + 0.128, 0.031],
-        [edge - 0.133, 0.041],
-        [edge, -0.023],
-      ]),
-    );
+    kerb.push(at(crest));
     for (const h of [0.224, 0.57]) {
       rails.push(
         at([

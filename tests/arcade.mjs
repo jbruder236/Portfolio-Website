@@ -12,6 +12,7 @@ import {
   PerspectiveCamera,
   MeshLambertMaterial,
 } from "../docs/web/vendor/three.module.min.js";
+import { contact, tyres, treadHeight, support, ribbonSteps } from "../docs/portfolio/arcade/tyres.js";
 import { Recording, trackside } from "../docs/portfolio/arcade/replay.js";
 import { times, referenceClock } from "../docs/portfolio/arcade/timing.js";
 import { chasePose } from "../docs/portfolio/arcade/driving-view.js";
@@ -571,6 +572,11 @@ test("a bounded replay keeps the whole field and never rewinds the live session"
     for (const key of ["s", "offset", "gear", "revs", "speed", "heading", "wheel", "travel"])
       assert.ok(Math.abs(copy[key] - car[key]) < 0.001, key);
   }
+  for (let i = 0; i < s.player.tyres.length; i++) {
+    const tyre = finish.player.tyres[i];
+    assert.ok(Math.abs(tyre.travel - s.player.tyres[i].travel) < 0.001);
+    assert.ok(Math.abs(tyre.scrub - s.player.tyres[i].scrub) < 1e-6);
+  }
   movie.at(4.1);
   assert.equal(JSON.stringify(s), before);
   assert.equal(movie.at(movie.begin).player.s, beginning);
@@ -612,6 +618,7 @@ test("trackside pictures and sound reverse correctly when seeking through a pass
     exit = pose(44);
   assert.deepEqual(exit.location, approach.location);
   assert.ok(approach.heard.ratio > 1 && exit.heard.ratio < 1);
+  assert.ok(approach.heard.pan < -0.4 && exit.heard.pan > 0.4);
   assert.deepEqual(approach, pose(3));
   assert.notDeepEqual(pose(68).location, approach.location);
 });
@@ -733,6 +740,99 @@ test("analog wheel has a neutral zone and the pedals can swap", () => {
   }
   assert.ok(half.speed > 0 && half.speed < full.speed);
   assert.ok(half.steer > 0 && half.steer < full.steer);
+});
+
+test("one pair on loose ground brakes asymmetrically, with opposite yaw on the other side", () => {
+  const flat = { id: "dry", road: () => ({ yaw: 0, slope: 0, bank: 0, bend: 0 }) };
+  for (const spec of fleet.slice(0, 3)) {
+    const stop = (offset) => {
+      const p = driver(spec, 0, offset);
+      p.speed = 30;
+      p.gear = 3;
+      for (let k = 0; k < 28; k++) drive(p, { brake: 1 }, false, flat);
+      return p;
+    };
+    const right = stop(7.29),
+      left = stop(-7.29),
+      dry = stop(0);
+    assert.equal(right.steer, 0);
+    assert.equal(left.steer, 0);
+    assert.ok(right.dirtLoad > 0.42 && right.dirtLoad <= 0.5);
+    assert.ok(right.gritPan > 0.51 && left.gritPan < -0.51);
+    assert.ok(right.heading < -0.03 && left.heading > 0.03);
+    assert.ok(right.speed > dry.speed);
+    assert.ok(Math.abs(right.speed - left.speed) < 1e-7);
+    assert.equal(dry.heading, 0);
+    assert.ok(right.tyres[1].travel < right.tyres[3].travel);
+  }
+});
+
+test("a diagonal kerb strike loads one wheel and the outside tyre travels farther", () => {
+  const p = driver(fleet[0], 8, 5.9);
+  p.heading = 0.24;
+  const t = contact(p, meridian);
+  assert.equal(t.filter((w) => w.kerb > 0.9).length, 1);
+  assert.ok(p.kerbPan > 0.5 && p.kerbLoad > 0.2 && p.kerbLoad < 0.28);
+  const q = driver(fleet[0]);
+  q.speed = 20;
+  q.gear = 2;
+  for (let i = 0; i < 33; i++) drive(q, { steer: 0.74 }, false, meridian);
+  assert.ok(q.tyres[3].travel > q.tyres[1].travel);
+  assert.ok(q.tyres[2].travel > q.tyres[0].travel);
+});
+
+test("wheel support uses the two real road triangles across a change in banking", () => {
+  for (const circuit of circuits) {
+    const count = ribbonSteps(circuit.length);
+    const asphalt = sweep(
+      circuit,
+      new Scene(),
+      new MeshLambertMaterial(),
+      [
+        [
+          [-6.65, 0],
+          [6.65, 0],
+        ],
+      ],
+      { stations: count },
+    );
+    const {
+      index,
+      attributes: { position },
+    } = asphalt.geometry;
+    for (let i = 0; i < count; i += 23) {
+      for (const side of [0, 3]) {
+        const j = i * 6 + side;
+        const center = new Vector3();
+        for (let k = j; k < j + 3; k++)
+          center.add(new Vector3().fromBufferAttribute(position, index.getX(k)));
+        center.multiplyScalar(1 / 3);
+        const s = ((i + (side === 0 ? 1 : 2) / 3) * circuit.length) / count;
+        const h = treadHeight(circuit, s, 0, center.x, center.z);
+        assert.ok(Math.abs(h - center.y) < 0.00008, [s, h, center.y]);
+      }
+    }
+    asphalt.geometry.dispose();
+    asphalt.material[0].dispose();
+  }
+});
+
+test("a leaned bike loads both tyres and the car's independent hubs follow the kerb", () => {
+  for (const spec of fleet) {
+    const p = driver(spec, 2491.305, 6.19);
+    p.heading = -0.28;
+    const w = tyres(spec);
+    const level = support(w, p, ridge);
+    assert.ok(Number.isFinite(level.y));
+    if (p.bike) {
+      p.lean = 0.73;
+      const leaning = support(w, p, ridge);
+      assert.ok(leaning.y > level.y + 0.01);
+    } else {
+      assert.ok(w.some((t) => Math.abs(t.compression) > 0.004));
+      assert.ok(w.every((t) => Math.abs(t.compression) < 0.07));
+    }
+  }
 });
 
 test("the concrete shoulder on both bridge spans stays dry on lap two and has no gravel effects", () => {
