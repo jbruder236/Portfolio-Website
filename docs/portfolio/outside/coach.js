@@ -162,12 +162,12 @@ export function coachmen() {
       tilt: [-0.42, 0.874],
     },
     power: {
-      center: [-0.06, 1.63, -0.347],
+      center: [-0.06, 1.748, -0.214],
       distance: 4.324,
       yaw: -1.268,
       pitch: 0.467,
-      height: 2.933,
-      width: 3.726,
+      height: 3.123,
+      width: 3.581,
       orbit: 0.55,
       tilt: [0.19, 1.28],
     },
@@ -182,12 +182,12 @@ export function coachmen() {
       tilt: [0.25, 1.56],
     },
     inverter: {
-      center: [-0.742, 1.011, 0.269],
+      center: [-0.742, 1.003, 0.269],
       distance: 0.861,
-      yaw: -1.587,
-      pitch: 1.158,
-      height: 0.64,
-      width: 0.912,
+      yaw: -1.177,
+      pitch: 0.934,
+      height: 0.548,
+      width: 0.792,
       orbit: 1.463,
       tilt: [0.173, 1.53],
     },
@@ -282,6 +282,7 @@ export function coachmen() {
     pins,
     select,
     test: (index) => cables?.test(index),
+    update: (now, reduce) => cables?.update(now, reduce),
     cover(value) {
       skin.nose.visible = value;
       frame.visible = !value;

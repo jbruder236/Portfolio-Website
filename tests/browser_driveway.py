@@ -167,6 +167,12 @@ def phone(browser, url):
         pin("rv/" + key).tap()
         stop(page, key)
         if key == "monitor":
+            # Both sides of the panel drive the same samples. A finger
+            # can also hit just to the left of the tiny switch stem.
+            page.touchscreen.tap(163, 264)
+            expect(page.locator("#driveway p")).to_contain_text("grey water")
+            page.touchscreen.tap(154, 320)
+            expect(page.locator("#driveway p")).to_contain_text("charging")
             # The printed switches between the LEDs and the right bezel work too.
             page.touchscreen.tap(315, 318)
             expect(page.locator("#driveway p")).to_contain_text("fresh water")

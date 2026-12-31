@@ -1,3 +1,4 @@
+import { traceLight } from "./tracer.js";
 import {
   batch,
   box,
@@ -632,31 +633,13 @@ export function pulsePosition(part, ms) {
   // nearest the radiator. Each 840 ms event follows the order 1,3,4,2.
   return [3, 1, 0, 2][Math.floor(event)] === part ? (fraction - 0.32) * 1.85 : -2;
 }
-function traceLight(base, key, part, lines) {
-  const material = base.clone();
-  const location = { value: -2 };
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.run = location;
-    shader.vertexShader =
-      "varying float lengthwise;\n" +
-      shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nlengthwise=uv.x;");
-    shader.fragmentShader =
-      "varying float lengthwise; uniform float run;\n" +
-      shader.fragmentShader.replace(
-        "#include <emissivemap_fragment>",
-        `
-      #include <emissivemap_fragment>
-      float lightBand=1.-smoothstep(.018,.14,abs(lengthwise-run));
-      totalEmissiveRadiance+=vec3(2.2,1.14,.28)*lightBand;
-    `,
-      );
-  };
-  lines.push({ material, location, key, part });
-  return material;
-}
 export function redblock(root, m) {
   const lines = [];
-  m.trace = (base, key, part) => traceLight(base, key, part, lines);
+  m.trace = (base, key, part) => {
+    const line = traceLight(base);
+    lines.push({ ...line, key, part });
+    return line.material;
+  };
   Object.assign(m, {
     coolant: finish(0x23232a, 0.68, 0.06),
     red: finish(0xbf2819, 0.58, 0.22),

@@ -36,7 +36,7 @@ const stops = {
   ],
   power: [
     "House power",
-    "The finished panels hide most of the build. Pick a component to follow the wiring in this cutaway.",
+    "Watch the red cable light up from the dinette to the ceiling. Pick a part to inspect it on the bench.",
   ],
   battery: [
     "The battery bay",
@@ -44,15 +44,15 @@ const stops = {
   ],
   inverter: [
     "The inverter",
-    "The blue Victron Phoenix 12/1200 converts battery power to AC. Its orange stripe makes it easy to find among the cables.",
+    "The blue Victron Phoenix 12/1200 turns battery power into AC. Rotate down to see the outlet at one end and the battery cables at the other.",
   ],
   breakers: [
     "Behind the panel",
-    "The breaker handles are all you normally see. Inside the enclosure, the conductors curve back to two rows of screw terminals.",
+    "The six handles on the front hide most of the work. Turn the enclosure to see the cable entries and the two rows of screw terminals.",
   ],
   monitor: [
     "Tank monitor",
-    "Five buttons share four indicator lights. Test the panel to see sample tank levels and battery readings.",
+    "Tap a switch on the bare board or its label on the cover. The same four LEDs show tank level or battery status.",
   ],
   galley: [
     "The galley",

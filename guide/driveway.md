@@ -69,9 +69,20 @@ compare the exterior with the woodwork from the same angle.
 
 ![The electrical cutaway, with four selectable assemblies](images/driveway-power.webp)
 
-Turn on the interior lights and follow the wiring to the four assemblies.
-Select one to examine it on the cutting mat. On the tank monitor, tap a
-printed button or cycle through the five examples with **Test panel**.
+From the aisle, turn toward the screen door and look through the windows.
+The openings reveal the driveway in 3D. The sketchbook on the dinette
+shows the cab-over and the cutout in the counter holds two pressed bowls.
+
+Open **House power** to trace a cable from the battery bay to the ceiling.
+Toggle the lights off and on to replay the highlight. It stays still with
+reduced motion. Select one of four assemblies to examine it on the cutting
+mat. The shape of the Phoenix enclosure follows [Victron's 12/1200 drawing](https://www.victronenergy.com/upload/documents/Inverter-VE.Direct-12V-1200VA.pdf).
+Lower the camera and turn to see the vented ends. The bench view leaves a
+divider off so you can see the terminals.
+
+On the tank monitor, tap the printed label or the corresponding switch on the
+circuit board. The lights on both sides show the same sample. **Test panel**
+cycles through all five readings.
 
 The frame, finishes and component choices draw on personal restoration photos.
 The site uses original geometry and procedural textures. It includes no private

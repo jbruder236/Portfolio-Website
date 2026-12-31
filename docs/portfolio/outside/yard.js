@@ -158,17 +158,29 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
       if (caster.ray.intersectsBox(entrance)) return "home";
     }
     if (model) {
-      const hit = caster.intersectObject(model.root, true).find((m) => m.object.userData.part && visible(m));
-      if (key === "monitor" && hit?.object.material.map?.userData.gauge) {
-        // Read the switch under the pointer directly from the printed face.
-        const x = hit.uv.x * 512,
-          y = (1 - hit.uv.y) * 640;
-        const index = Math.round((y - 119) / 88);
-        if (x > 226 && x < 512 && index >= 0 && index < 5)
-          return () => {
-            sample = index - 1;
-            $("#panel-test").click();
-          };
+      const hits = caster.intersectObject(model.root, true);
+      const hit = hits.find((m) => m.object.userData.part && visible(m));
+      if (key === "monitor" && hit) {
+        const choose = (index) => () => {
+          sample = index - 1;
+          $("#panel-test").click();
+        };
+        const contact = hit.object.material.userData.switchIndex;
+        if (contact !== undefined) return choose(contact);
+        if (hit.object.material.map?.userData.gauge) {
+          const x = hit.uv.x * 512,
+            y = (1 - hit.uv.y) * 640;
+          const index = Math.round((y - 119) / 88);
+          if (x > 226 && x < 512 && index >= 0 && index < 5) return choose(index);
+        }
+        // Give fingers room to hit the closely spaced switch stems.
+        // Project into the board even if the finger caught the metal bezel.
+        const board = hits.find((h) => h.object.material.map?.userData.switches && visible(h));
+        if (board && board.distance - hit.distance < 0.032) {
+          const y = 0.147 * (board.uv.y - 0.5);
+          const index = Math.round((0.037 - y) / 0.0235);
+          if (board.uv.x > 0.57 && board.uv.x < 0.96 && index >= 0 && index < 5) return choose(index);
+        }
       }
       if (hit && pins.some((p) => p.to === hit.object.userData.part)) return hit.object.userData.part;
     }
@@ -381,12 +393,13 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     volvo.update(t, engine && !reduce.matches ? Math.max(0, now - started) : 0);
     frame(w, h, t);
     const rotating = engine && !reduce.matches;
-    const fast = moving || animating || rotating;
+    const tracing = rv.update(now, reduce.matches);
+    const fast = moving || animating || rotating || tracing;
     filmPass.draw(scene, camera, w, h, fast, lightDirty || (animating && type === "volvo"));
     lightDirty = animating;
     clearTimeout(spinTimer);
     if (animating || arrived) request();
-    else if (rotating) spinTimer = setTimeout(request, software ? 80 : 21);
+    else if (rotating || tracing) spinTimer = setTimeout(request, software ? 80 : 21);
     return !fast;
   }
   function leave() {
