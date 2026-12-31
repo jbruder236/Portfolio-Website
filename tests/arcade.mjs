@@ -1,4 +1,5 @@
 import test from "node:test";
+import { speedScale } from "../docs/portfolio/arcade/readouts.js";
 import { mirrorU } from "../docs/portfolio/arcade/instruments.js";
 import { outfit } from "../docs/portfolio/arcade/rider.js";
 import { gripWheel } from "../docs/portfolio/arcade/cabinet.js";
@@ -28,9 +29,8 @@ import {
   raceGap,
   ridge,
 } from "../docs/portfolio/arcade/circuit.js";
-import { deflection, orientation, swipe } from "../docs/portfolio/arcade/tilt.js";
+import { barShift, deflection, orientation, swipe } from "../docs/portfolio/arcade/tilt.js";
 import { projectRoute } from "../docs/portfolio/arcade/routes.js";
-const { length } = meridian;
 import {
   Session,
   fleet,
@@ -41,6 +41,22 @@ import {
   drive,
   stopwatch,
 } from "../docs/portfolio/arcade/simulation.js";
+
+const { length } = meridian;
+
+test("digital dashes, playback and the speedometer share one reversible unit setting", () => {
+  const display = speedScale(null, "en-US");
+  assert.equal(display.label, "mph");
+  assert.equal(display.speed(10.72896), 24);
+  assert.equal(display.speed(-4.4704), 10);
+  display.miles = false;
+  assert.equal(display.label, "km/h");
+  assert.equal(display.speed(10.72896), 39);
+  assert.equal(speedScale(null, "en-GB").miles, true);
+  assert.equal(speedScale(null, "en-CA").miles, false);
+  assert.equal(speedScale(false, "en-US").miles, false);
+  assert.equal(speedScale(true, "de-DE").miles, true);
+});
 
 test("only the seven vehicles in the owner's garage are selectable", () => {
   assert.deepEqual(
@@ -848,6 +864,21 @@ test("tilt dead band, calibration, sign and saturation", () => {
   assert.equal(input(4, -20).pedal, 1);
   assert.equal(input(4, 74).pedal, -1);
   assert.ok(!deflection({ pitch: -179, roll: 0 }, { pitch: 179, roll: 0 }).pedal);
+});
+test("a thumb can shift after holding a pedal and shift again without releasing it", () => {
+  const point = (clientX, clientY, timeStamp) => ({ clientX, clientY, timeStamp });
+  const flick = barShift(point(300, 730, 0), 844);
+  assert.equal(flick(point(300, 630, 4400)), 1);
+  assert.equal(flick(point(300, 605, 4520)), 0);
+  assert.equal(flick(point(300, 701, 4630)), 0);
+  assert.equal(flick(point(300, 730, 4650)), 0);
+  assert.equal(flick(point(302, 650, 5250)), 1);
+  assert.equal(flick(point(300, 731, 5320)), 0);
+  assert.equal(flick(point(194, 728, 6314)), 0);
+  assert.equal(flick(point(190, 801, 6420)), -1);
+  assert.equal(flick(point(190, 730, 6640)), 0);
+  assert.equal(flick(point(190, 710, 6690)), 0);
+  assert.equal(flick(point(190, 657, 7620)), 0);
 });
 test("gear swipes ignore taps, horizontal drags and long touches on either side", () => {
   for (const x of [42, 340]) {

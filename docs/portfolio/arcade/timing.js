@@ -69,7 +69,7 @@ export const playbackMarkup = `
        </svg>
      </button>
      <div class="film-clock"><span></span><small></small></div>
-     <div class="film-speed"><b></b> km/h <em></em></div>
+     <div class="film-speed"><b></b> <span class="speed-unit"></span> <em></em></div>
      <div class="film-inputs"><span>Gas <i></i></span><span>Brake <i></i></span></div>
    </div>
    <div class="trace">
@@ -116,7 +116,7 @@ function trace(canvas, recording, session) {
   }
 }
 
-export function playback(dialog) {
+export function playback(dialog, units) {
   const get = (key) => dialog.querySelector(key);
   const time = get(".film-clock span"),
     total = get(".film-clock small");
@@ -147,7 +147,7 @@ export function playback(dialog) {
         (100 * (frame.time - Number(range.min))) / (range.max - range.min) + "%",
       );
       time.textContent = stopwatch(frame.time);
-      speed.textContent = Math.round(Math.abs(p.speed) * 3.6);
+      speed.textContent = units.speed(p.speed);
       gear.textContent = p.speed < 0 ? "R" : p.gear;
       gas.style.setProperty("--pressed", 100 * p.gas + "%");
       brake.style.setProperty("--pressed", 100 * p.brake + "%");

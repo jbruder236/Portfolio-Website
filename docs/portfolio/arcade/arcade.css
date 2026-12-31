@@ -507,6 +507,24 @@ body.launching {
 }
 #game .how .preferences {
   margin-top: 12px;
+  gap: clamp(10px, 2vw, 22px);
+  flex-wrap: wrap;
+}
+#game .how button.unit-pref {
+  border: 1px solid #fff3;
+  border-radius: 10px;
+  min-width: 4.2em;
+  height: 40px;
+  color: var(--accent);
+  font-size: clamp(13px, 1.018vw, 18px);
+}
+#game .how button.unit-pref:hover {
+  border-color: var(--accent);
+}
+@media (max-width: 425px) {
+  #game .how .shift-pref b::before { display: none; }
+  #game .how .preferences button { gap: 5px; }
+  #game .how .preferences { justify-content: space-between; }
 }
 #game .record:empty {
   display: none;

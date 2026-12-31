@@ -423,9 +423,17 @@ def mobile(browser, url):
     shot(page, "phone-race")
     # Slide both thumbs across centre without lifting. A vertical swipe on
     # the gas pad should also change gear without releasing the steering.
-    touches[0]["y"] -= 102
-    client.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": touches})
+    page.wait_for_timeout(800)  # A held pedal must not time out before the flick.
+    def flick(dy):
+        touches[0]["y"] += dy
+        client.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": touches})
+    flick(-102)
     expect(page.locator(".gear")).to_have_text("2")
+    flick(102)
+    expect(page.locator(".gear")).to_have_text("2")
+    page.wait_for_timeout(370)
+    flick(-102)
+    expect(page.locator(".gear")).to_have_text("3")
     touches[0]["x"] -= box["width"]
     touches[1]["x"] -= box["width"]
     client.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": touches})
@@ -442,6 +450,11 @@ def mobile(browser, url):
     shot(page, "phone-driver")
     click(page, "pause")
     state(page, "pause")
+    original = page.locator(".speedometer small").text_content()
+    click(page, "units")
+    updated = "mph" if original == "km/h" else "km/h"
+    assert page.locator(".speed-unit").all_text_contents() == [updated] * 3
+    assert page.evaluate("JSON.parse(localStorage['garage-seven.v1.mph'])") == (updated == "mph")
     click(page,"review")
     state(page,"replay")
     scrub=page.locator(".trace input")

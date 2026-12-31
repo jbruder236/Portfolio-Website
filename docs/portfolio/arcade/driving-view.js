@@ -19,6 +19,7 @@ import { trackside } from "./replay.js";
 import { car } from "./cars.js";
 import { bike } from "./motorcycles.js";
 import { instruments } from "./instruments.js";
+import { speedScale } from "./readouts.js";
 import { cockpit } from "./play-cabinet.js";
 import { drivingDetail } from "./lod.js";
 import { buildTrack } from "./track.js";
@@ -268,7 +269,7 @@ export function chasePose(road, p, at, yaw, chase, height, pitch, horizon) {
   return { x, y, z, yaw, tilt, lift };
 }
 
-export function drivingView(canvas, cabinet) {
+export function drivingView(canvas, cabinet, units = speedScale(false)) {
   const gl = canvas.getContext("webgl2", {
     alpha: false,
     antialias: false,
@@ -511,7 +512,7 @@ export function drivingView(canvas, cabinet) {
     } else if (nose) {
       if (cabin?.spec !== p.spec) {
         cabin?.dispose();
-        cabin = instruments(p.spec, environment, software);
+        cabin = instruments(p.spec, environment, software, units);
       }
       cabin.rear(renderer, course, at, yaw, pitch, session.time, camera.aspect);
       render(course.scene, () => cabin.draw(renderer, p, size, reduce, session.time, course.sun, camera));

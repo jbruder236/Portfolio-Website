@@ -44,7 +44,7 @@ const terrain = {
   hills: "Alpine lake · Uphill esses",
   cape: "Coast · Twin bridges",
 };
-export function buildDisplay(dialog) {
+export function buildDisplay(dialog, units) {
   const $ = (s) => dialog.querySelector(s);
   const all = (s) => [...dialog.querySelectorAll(s)];
   const help = instructions.map((pair) => keys(...pair)).join("");
@@ -110,7 +110,7 @@ export function buildDisplay(dialog) {
          <path class="rpm" d="M26 152 A90 90 0 1 1 174 152" pathLength="100"/>
          <path class="redline" d="M26 152 A90 90 0 1 1 174 152" pathLength="100"/>
        </svg>
-       <div class="gear-box"><span>Gear</span><b class="gear"></b></div><strong class="speed"></strong><small>km/h</small>
+       <div class="gear-box"><span>Gear</span><b class="gear"></b></div><strong class="speed"></strong><small class="speed-unit"></small>
        <span class="drive-mode"></span>
      </div>
      <div class="swipe-guide" aria-hidden="true">${["left", "right"].map(() => "<div><b>⌃</b>+<i></i>−<b>⌄</b></div>").join("")}</div>
@@ -166,7 +166,7 @@ export function buildDisplay(dialog) {
          <p>WASD also works. Hold brake at a stop to reverse. Press R to recover. A reset, a rail hit or a shortcut costs you the lap record.</p>
          <p class="phone-help">Slide across the arrows to steer and between the pedals to vary pressure. Swipe up or down with either thumb to shift.</p>
          <p class="phone-help">With Tilt on, lean to steer. Tip forward for gas and back for brake. Hold brake at a stop to reverse.</p>
-         <div class="preferences">${tiltSwitch()}<button class="shift-pref" data-action="assist">Shifts <b></b></button></div>
+         <div class="preferences">${tiltSwitch()}<button class="shift-pref" data-action="assist">Shifts <b></b></button><button type="button" class="unit-pref" data-action="units"><b class="speed-unit"></b></button></div>
          <p class="pad-info" hidden><output></output> <button type="button" data-action="pedals">Swap pedals (F)</button></p>
        </div>
        <div class="choices">
@@ -212,6 +212,14 @@ export function buildDisplay(dialog) {
       "Controller connected. " + throttle + " accelerates. " + brake + " brakes. Use " + lever + " to shift.";
     $(".pad-info button").setAttribute("aria-pressed", String(swap));
   }
+  function showUnits() {
+    for (const field of all(".speed-unit")) field.textContent = units.label;
+    const change = units.miles ? "Switch speed to km/h" : "Switch speed to mph";
+    const button = $(".unit-pref");
+    button.title = change;
+    button.setAttribute("aria-label", "Speed in " + units.label + ". " + change);
+  }
+  showUnits();
   const drawMap = courseMap($(".course-map canvas"));
   function venue(track) {
     $(".venue").innerHTML = track.name + " <i></i> " + distance(track);
@@ -373,7 +381,7 @@ export function buildDisplay(dialog) {
     $(".lap span").textContent = " / " + session.laps;
     clock.textContent = stopwatch(p.finished ? session.splits.at(-1) : session.time - session.lapStart);
     $(".timed output").textContent = best ? stopwatch(best.time) : "–:––.–––";
-    speed.textContent = Math.round(Math.abs(p.speed) * 3.6);
+    speed.textContent = units.speed(p.speed);
     const nextGear = p.speed < 0 ? "R" : String(p.gear);
     if (gear.textContent !== nextGear) {
       gear.textContent = nextGear;
@@ -410,7 +418,8 @@ export function buildDisplay(dialog) {
   }
   return {
     canvas: $(".video"),
-    playback: playback(dialog),
+    playback: playback(dialog, units),
+    showUnits,
     select,
     assist,
     tilt,

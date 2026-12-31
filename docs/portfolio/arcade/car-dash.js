@@ -235,14 +235,16 @@ function display(base, m, rpm) {
   const miles = counter(base, -0.145, y - 0.054, z + 0.001);
   let prev = -1,
     prevRev = -1;
-  return (p) => {
-    const v = Math.round(Math.abs(p.speed) * mph);
-    if (prev !== v) {
+  let scale;
+  return (p, time, units) => {
+    const v = units.speed(p.speed);
+    if (prev !== v || scale !== units.label) {
+      scale = units.label;
       const g = speed.image.getContext("2d");
       g.fillStyle = "#070e10";
       g.fillRect(0, 0, 308, 124);
       number(g, v, 26, 18, 2.39);
-      label(g, "MPH", 256, 83, 33, green);
+      label(g, scale.toUpperCase(), 257, 83, units.miles ? 33 : 29, green);
       speed.needsUpdate = true;
       prev = v;
     }
@@ -270,8 +272,8 @@ export function carDash(base, moving, m, spec, rpm) {
   const cluster =
     spec.id === "z31" ? display(base, m, rpm) : conventional(base, moving, m, spec.id === "ranger");
   const light = shiftLamp(base, m, 0, y + 0.083, z + 0.009);
-  return (p, time) => {
-    cluster(p, time);
+  return (p, time, units) => {
+    cluster(p, time, units);
     light(p.revs);
   };
 }

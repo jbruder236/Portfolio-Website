@@ -52,6 +52,9 @@ under power can break the rear loose.
 Try **Driver view** with C or the camera button. Watch the speedometer
 and the shift lights through the wheel. Check behind you in the centre
 mirror or, on a motorcycle, in the pair above the grips.
+In Pause, tap **mph** or **km/h** to switch the speed display, replay and
+digital instruments together. The setting is saved on this device.
+The distance boards on the circuit always use metres.
 
 The three marks under the clock show your sectors at the overhead gates. Green beats your
 previous best at that split. Orange means you have time to find. A struck
@@ -93,7 +96,9 @@ shows how that part compares to the previous run. Green marks a gain.
    you to accelerate. Pull it toward you to brake. Hold the brake at a stop
    for reverse.
 3. Swipe up to shift up or down to shift down. Use either side of the road
-   view. Each swipe shifts once. Select **Manual** to hold each gear.
+   view. You can keep the gas pressed through several shifts. Flick up,
+   bring your thumb back to the pedal, then flick again. Each outward
+   stroke shifts once. Select **Manual** to hold each gear.
    In **Auto**, a swipe takes over for 2.4 seconds. The tachometer shows
    the current gear, including R for reverse.
 4. Watch the dot for steering and pedal travel. Green shows throttle and
@@ -212,7 +217,7 @@ has an amber scale, paired indicator banks and a central gear display.
 The Ducati's two gauges sit at different heights. The KTM gets a
 [compact digital instrument](https://aomc.mx/pdf/KTM2008/2008_250XCFW.pdf#page=29).
 Additional shift lights and readouts are game instruments. The analog
-bikes use mph and the KTM uses km/h. Both rear-view pods sample one
+bikes retain their mph scale. Both rear-view pods sample one
 rear camera, with a small overlap directly behind the bike.
 
 The [car interiors](../docs/portfolio/arcade/car-interior.js) take their

@@ -303,8 +303,8 @@ export function carInterior(base, moving, m, spec, rpm) {
   wheelPad(wheel, m, spec, deep, nissan);
 
   batch(wheel);
-  return (p, time) => {
-    dials(p, time);
+  return (p, time, units) => {
+    dials(p, time, units);
     clock?.(time);
     wheel.rotation.z = -p.steer * 1.14 - p.wheel * 1.68;
   };

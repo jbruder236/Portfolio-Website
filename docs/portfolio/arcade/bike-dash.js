@@ -126,12 +126,12 @@ function enduro(base, m, z, accent) {
   const map = drawing(352, 154, () => {});
   plane(base, luminous(0xffffff, { map }), 0, -0.253, z + 0.002, 0.142, 0.061);
   let last = "";
-  return (p) => {
-    const speed = Math.round(Math.abs(p.speed) * 3.6),
-      trip = (Math.abs(p.travel) / 1000).toFixed(1),
+  return (p, units) => {
+    const speed = units.speed(p.speed),
+      trip = (Math.abs(p.travel) / units.metreCount).toFixed(1),
       ratio = p.speed < 0 ? "R" : p.gear;
     const load = Math.floor(p.revs * 16);
-    const key = [speed, trip, ratio, load].join("-");
+    const key = [speed, trip, ratio, load, units.miles].join("-");
     if (last === key) return;
     last = key;
     const g = map.image.getContext("2d");
@@ -148,9 +148,9 @@ function enduro(base, m, z, accent) {
     g.fillStyle = "#191f11";
     g.fillText(speed, 179, 99);
     g.font = "bold 25px Arial";
-    g.fillText("KM/H", 255, 99);
+    g.fillText(units.label.toUpperCase(), 255, 99);
     g.font = "bold 29px monospace";
-    g.fillText("TRIP " + trip + " KM", 340, 141);
+    g.fillText("TRIP " + trip + (units.miles ? " MI" : " KM"), 340, 141);
     g.fillRect(274, 23, 69, 79);
     g.fillStyle = "#dee0bc";
     g.font = "bold 76px monospace";

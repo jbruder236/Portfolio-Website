@@ -177,8 +177,8 @@ function moto(base, moving, m, spec) {
     ring(bars, m.alloy, 0.007, 0.044, -0.029, 0.014, 0.0017, 16, 6);
   }
   batch(bars);
-  return (p) => {
-    dials(p);
+  return (p, time, units) => {
+    dials(p, units);
     bars.rotation.y = clamp(p.wheel * 0.49, -0.19, 0.19);
     bars.rotation.z = p.steer * 0.018;
   };
@@ -221,7 +221,7 @@ function mirrorPane(mount, glass, m, sign, spec, w, h) {
   }
 }
 
-export function instruments(spec, environment, software) {
+export function instruments(spec, environment, software, units) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(60, 1, 0.015, 4);
   const cabin = group(scene),
@@ -307,7 +307,7 @@ export function instruments(spec, environment, software) {
         mirrors.scale.setScalar(scale);
         mirrors.position.set((aspect > 1.05 ? 0.185 : 0.035) * aspect, 0.328 / camera.zoom, -distance);
       }
-      update(p, time);
+      update(p, time, units);
       renderer.autoClear = false;
       renderer.clearDepth();
       renderer.render(scene, camera);

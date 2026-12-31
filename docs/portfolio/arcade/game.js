@@ -2,10 +2,11 @@ import { drivingView } from "./driving-view.js";
 import { buildDisplay } from "./display.js";
 import { fleet, Session, step, grid, changeGear, stopwatch } from "./simulation.js";
 import { engine } from "./engine.js";
+import { speedScale } from "./readouts.js";
 import { Recording } from "./replay.js";
 import { pollController } from "./controller.js";
 import { circuits, meridian, ridge } from "./circuit.js";
-import { motionControls, swipe } from "./tilt.js";
+import { barShift, motionControls, swipe } from "./tilt.js";
 
 const control = {
   ArrowUp: "gas",
@@ -51,9 +52,10 @@ function personalBest(id) {
 }
 
 export function createGame(dialog, exit, cabinet) {
-  const ui = buildDisplay(dialog),
+  const units = speedScale(read("mph"), navigator.language);
+  const ui = buildDisplay(dialog, units),
     motor = engine();
-  const display = drivingView(ui.canvas, cabinet);
+  const display = drivingView(ui.canvas, cabinet, units);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   // Keep the user's preferences. Records from the old handling model
   // remain in storage and are never compared against unassisted laps.
@@ -472,6 +474,11 @@ export function createGame(dialog, exit, cabinet) {
       case "event":
         eventMode(mode === "trial" ? "race" : "trial");
         break;
+      case "units":
+        units.miles = !units.miles;
+        save("mph", units.miles);
+        ui.showUnits();
+        break;
       case "pedals":
         swap = !swap;
         save("swapPedals", swap);
@@ -617,8 +624,7 @@ export function createGame(dialog, exit, cabinet) {
       if (Array.from(pads.values()).some((value) => value.axis === axis)) return;
       button.setPointerCapture(e.pointerId);
       const box = bar.getBoundingClientRect();
-      pads.set(e.pointerId, { axis, bar, box, request: 0 });
-      strokes.set(e.pointerId, e);
+      pads.set(e.pointerId, { axis, bar, box, request: 0, flick: barShift(e, ui.canvas.clientHeight) });
       slidePad(e);
       e.preventDefault();
     } else if (state === "drive" && e.pointerType === "touch" && !e.target.closest("button")) {
@@ -646,6 +652,12 @@ export function createGame(dialog, exit, cabinet) {
     pad.bar.lastElementChild.classList.toggle("pressed", pad.request > 0);
   }
   function stroke(e) {
+    const pad = pads.get(e.pointerId);
+    if (pad?.flick) {
+      const by = pad.flick(e);
+      if (by) shift(by);
+      return;
+    }
     const first = strokes.get(e.pointerId);
     if (!first) return;
     const by = swipe(first, e, ui.canvas.clientHeight);

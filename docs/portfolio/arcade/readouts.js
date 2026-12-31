@@ -1,7 +1,24 @@
-// Mechanical trip register, warning lights and segmented gear repeater
-// shared by the driver and rider views.
 import { box, disc, drawing, luminous, plane } from "./parts.js";
 
+// The simulated speed stays in metres per second, including in stored
+// replays. Share one scale between the race, digital dashes and playback.
+export function speedScale(saved, locale = "") {
+  return {
+    miles: typeof saved === "boolean" ? saved : /-(US|GB)($|-)/i.test(locale),
+    get label() {
+      return this.miles ? "mph" : "km/h";
+    },
+    get metreCount() {
+      return this.miles ? 1609.344 : 1000;
+    },
+    speed(value) {
+      return Math.round((Math.abs(value) * 3600) / this.metreCount);
+    },
+  };
+}
+
+// Mechanical trip register, warning lights and segmented gear repeater
+// shared by the driver and rider views.
 // Update only the narrow mechanical counter strip between the dial and
 // the hand. Travel is part of the recorded sample, including on rewind.
 export function counter(base, x, y, z) {
