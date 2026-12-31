@@ -755,7 +755,7 @@ function ranger(parent, m, d) {
   box(parent, m.stop, 0, 1.61, -0.38, 0.317, 0.048, 0.041, 0.012);
 }
 
-export function car(spec, { open = false } = {}) {
+export function car(spec, { open = false, parked = open } = {}) {
   const truck = spec.kind === "pickup",
     zcar = spec.kind === "coupe";
   const d = {
@@ -802,6 +802,6 @@ export function car(spec, { open = false } = {}) {
     z: -d.l - 0.136,
     width: zcar ? 0.88 : 0.56,
   };
-  const pilot = open ? null : occupant(body, d);
+  const pilot = parked ? null : occupant(body, d);
   return { root, body, wheels, stop: m.stop, lamps, pilot };
 }

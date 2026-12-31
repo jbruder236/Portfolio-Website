@@ -1,7 +1,7 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { vec } from "../arcade/parts.js";
 import { route, outsideKey, vehicle, equipment, frameStory } from "./notes.js";
-import { street, reflections, workshop } from "./street.js";
+import { street, reflections } from "./street.js";
 import { volvo240 } from "./volvo.js";
 import { coachmen, coachPoint, coachWidth } from "./coach.js";
 import { gesture } from "./gesture.js";
@@ -22,8 +22,7 @@ const yardView = {
 export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce, request, active }) {
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(40, 1, 0.025, 72);
-  const { lamp, work, wall, coupe, clearView } = street(scene);
-  const doorway = workshop(scene, request, software, roomAtlas);
+  const { lamp, work, wall, coupe, clearView, doorway } = street(scene, request, software, roomAtlas);
   const entrance = new T.Box3(vec(-1.33, 0.02, 9.3), vec(1.75, 2.66, 9.6));
   const volvo = volvo240(),
     rv = coachmen();

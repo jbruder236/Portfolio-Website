@@ -6,8 +6,29 @@ import { buildWorkshop } from "../docs/web/workshop.js";
 import { coachPoint, coachWidth } from "../docs/portfolio/outside/coach.js";
 import { pressing } from "../docs/portfolio/outside/pressings.js";
 import { Raycaster, Vector3, Mesh } from "../docs/web/vendor/three.module.min.js";
+import { dryLeaves } from "../docs/portfolio/outside/neighborhood.js";
 import { hoodPanel } from "../docs/portfolio/outside/volvo.js";
 import { beltPath, pulleys, pulsePosition } from "../docs/portfolio/outside/redblock.js";
+
+test("fallen leaves form a single indexed surface above the pavement", () => {
+  const g = dryLeaves(
+    [
+      [1, 3, 0.06, 1],
+      [4, 3, 0.11, 2],
+      [-3, 5, 0.09, -3],
+    ],
+    () => 0.5,
+  );
+  assert.equal(g.index.count, 3 * 8 * 3);
+  const { position, normal, color } = g.attributes;
+  for (let j = 0; j < position.count; j++) {
+    assert.ok(position.getY(j) > 0.001);
+    assert.ok(normal.getY(j) > 0.7);
+    assert.ok(color.getX(j) > 0);
+  }
+  assert.ok(g.index.array.every((i) => i < position.count));
+  g.dispose();
+});
 
 test("orbit keeps the camper framed and presents only exterior markers on the visible wall", () => {
   assert.equal(coachPoint("power", Math.PI), null);
