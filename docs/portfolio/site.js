@@ -2,6 +2,7 @@ import { openPrint, tripKey } from "./road/journal.js";
 import { transform } from "./examples.js";
 import { describe, outsideKey } from "./outside/notes.js";
 import { setupSound } from "./audio.js";
+import { createMixer } from "./mixer.js";
 
 const $ = (selector) => document.querySelector(selector);
 const body = document.body;
@@ -15,6 +16,7 @@ let page,
   game,
   launching = false;
 
+const mixer = createMixer(sound, () => scene?.light());
 $("#menu").onclick = () => menu.showModal();
 $("#dismiss").onclick = closeMenu;
 menu.addEventListener("click", (e) => {
@@ -67,6 +69,7 @@ function navigate(recenter = false) {
   page = section.id;
   body.dataset.page = page;
   sound.visit(outsideKey() || tripKey() || page);
+  mixer.select(page === "lights");
   sound.orient(tripKey() || page, 0);
   body.classList.toggle("detail", section.classList.contains("detail"));
   for (const el of sections) el.hidden = el !== section;
@@ -198,15 +201,8 @@ async function play() {
 }
 launchButton.onclick = play;
 
-for (const button of document.querySelectorAll(".palettes button")) {
-  button.onclick = () => {
-    for (const other of button.parentElement.children)
-      other.setAttribute("aria-pressed", String(other === button));
-    scene?.light(button.dataset.light);
-  };
-}
-
 function fallback() {
+  mixer.fallback();
   setFull(false);
   body.classList.remove("ready", "outdoors");
   body.classList.add("static");
@@ -218,6 +214,7 @@ import("./scene.js")
     scene = startScene({
       initial: page,
       sound,
+      mixer,
       fallback,
       word: transform(word.value),
       play,

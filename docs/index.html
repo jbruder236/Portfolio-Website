@@ -178,17 +178,39 @@
         <h2>Sound Lighting<span>.</span></h2>
         <div class="stack">Python · Raspberry Pi · Three.js</div>
         <p>
-          My laptop splits music into six frequency bands. A Raspberry Pi turns them into moving color across
-          100 groups of LEDs.
+          My laptop splits music into six bands. A Raspberry Pi maps the mix to 100 groups of LEDs.
         </p>
-        <p>
-          This garage started as a preview for the real lights.
-          <span class="live-only">Listen to hear what’s driving them.</span>
+        <p class="flow-story">
+          I built this room to preview the lights. In Flow, each band competes with its own three-second average, so a quiet cymbal can cut through a loud bass line.
         </p>
-        <div class="demo palettes" role="group" aria-label="Bench lighting">
-          <button data-light="warm" aria-pressed="true">Ember</button>
-          <button data-light="aurora" aria-pressed="false">Aurora</button>
-          <button data-light="sunset" aria-pressed="false">Sunset</button>
+        <div id="console" hidden>
+          <div class="rack">
+            <div class="rack-head">
+              <span id="mix-note" role="status"></span>
+              <button id="open-track" title="Choose an audio file. It stays on this device.">
+                <svg viewBox="0 0 24 24"><path d="M3 6h7l2 3h9v10H3zM12 12v4m-2-2h4"/></svg>
+                Use a track
+              </button>
+              <button id="eject-track" hidden title="Remove your track and return to the garage loop">
+                Garage mix <svg><use href="#close" /></svg>
+              </button>
+              <input type="file" id="audio-file" accept="audio/*" hidden />
+            </div>
+            <div id="meters" role="group" aria-label="Solo a frequency band. Select it again for the full mix."></div>
+            <div class="tape"><canvas width="500" height="10" id="leds" aria-label="100 groups of lights in wiring order"></canvas></div>
+            <div class="dimmer">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M2 12h2M12 20v2M20 12h2M5 5l1.5 1.5M5 19l1.5-1.5M19 19l-1.5-1.5M19 5l-1.5 1.5"/></svg>
+              <label for="brightness">Brightness</label>
+              <input id="brightness" type="range" min="0" max="100" value="100" />
+              <output for="brightness" id="brightness-value">100%</output>
+            </div>
+          </div>
+          <div class="palettes" role="group" aria-label="Bench lighting">
+            <button data-light="spectrum" aria-pressed="true">Flow</button>
+            <button data-light="warm" aria-pressed="false">Ember</button>
+            <button data-light="aurora" aria-pressed="false">Aurora</button>
+            <button data-light="sunset" aria-pressed="false">Sunset</button>
+          </div>
         </div>
         <div class="actions">
           <a

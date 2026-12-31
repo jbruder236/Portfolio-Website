@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { transform, signal } from "../docs/portfolio/examples.js";
+import { transform, signal, flow, bandInk, edges } from "../docs/portfolio/examples.js";
 import { fitOut } from "../docs/portfolio/drafting.js";
 import { buildWorkshop } from "../docs/web/workshop.js";
 
@@ -30,6 +30,32 @@ test("the lighting preview produces six bounded levels and 100 RGB groups", () =
     assert.notDeepEqual(frames[2].colors, frames[3].colors);
   }
   assert.equal(new Set(palettes.map((p) => signal(0, p).colors[0])).size, 3);
+});
+
+test("Flow distinguishes a rest frame, a quiet input and transient energy", () => {
+  assert.deepEqual(edges, [40, 160, 400, 1000, 2500, 6000, 12000]);
+  const update = flow();
+  const low = [1, 0, 0, 0, 0, 0];
+  const high = [0, 0, 0, 0, 0, 1];
+  const silence = Array(6).fill(0);
+  for (const palette of ["spectrum", "warm", "aurora", "sunset"]) {
+    assert.equal(new Set(update(0, palette, null, 0).colors).size > 4, true);
+    const a = update(0.1, palette, low, 0.1);
+    const b = update(0.1, palette, high, 0.1);
+    assert.deepEqual(a.colors, b.colors, "sampling the same moment twice cannot run the animation faster");
+    let next;
+    for (let i = 1; i <= 100; i++) next = update(0.1 + i * 0.04, palette, high, 0.1);
+    assert.notDeepEqual(a.colors, next.colors);
+    assert.ok(next.colors.every((c) => /^#[0-9a-f]{6}$/.test(c)));
+    assert.equal(next.colors.length, 100);
+    assert.ok(update(4.2, palette, high, 0.1, 5).colors.every((c) => c === bandInk(palette, 5)));
+    assert.ok(update(4.3, palette, low, 0.1, 0, 0).colors.every((c) => c === "#000000"));
+    for (let i = 1; i <= 80; i++) next = update(4.3 + i * 0.04, palette, silence, 0, 0);
+    assert.ok(
+      next.colors.every((c) => c === "#000000"),
+      "a silent file does not animate the strip",
+    );
+  }
 });
 
 test("the portfolio furniture is built into both resolutions without changing the Studio default", () => {

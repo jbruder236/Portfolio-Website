@@ -38,3 +38,113 @@ export function signal(seconds, palette, bands) {
   });
   return { colors, levels };
 }
+
+export const edges = [40, 160, 400, 1000, 2500, 6000, 12000];
+export const bandNames = ["Bass", "Body", "Mids", "Lead", "Air", "Shine"];
+
+// The physical strip's Flow effect in a browser-sized form. The full arc
+// matches the Pi's band order. Three shorter arcs suit the garage at night.
+// Work on an unwrapped hue scale so passing red never reverses the gradient.
+const paths = {
+  spectrum: [0, 42, 122, 180, 226, 305],
+  warm: [4, 15, 29, 43, 24, -8],
+  aurora: [152, 174, 188, 203, 224, 258],
+  sunset: [18, 0, -20, -39, -61, -91],
+};
+export function tint(hue, brightness = 1) {
+  const h = (hue / 60 + 6) % 6;
+  let color = 0;
+  for (const offset of [5, 3, 1]) {
+    const angle = (offset + h) % 6;
+    const scale = 1 - 0.93 * Math.max(0, Math.min(1, angle, 4 - angle));
+    color = color * 256 + Math.round(scale * brightness * 255);
+  }
+  return "#" + color.toString(16).padStart(6, "0");
+}
+export const bandInk = (palette, i) => tint(paths[palette][i]);
+const approach = (now, target, ease, limit) => now + limit * Math.tanh(((target - now) * ease) / limit);
+const sum = (values) => values.reduce((a, b) => a + b, 0);
+export function flow() {
+  let previous,
+    reference,
+    smoothed,
+    volume,
+    pool,
+    hue,
+    last,
+    quiet = 0,
+    key;
+  return (seconds, palette, input, rms, solo = -1, brightness = 1) => {
+    const dt = Math.max(0, Math.min(1 / 20, seconds - (previous ?? seconds)));
+    previous = seconds;
+    const path = paths[palette];
+    const levels = input ?? [0.52, 0.26, 0.15, 0.31, 0.19, 0.39];
+    const mode = palette + "/" + solo + "/" + !!input;
+    if (key !== mode) {
+      key = mode;
+      reference = null;
+      hue = null;
+      quiet = 0;
+    }
+    const total = sum(levels);
+    const playing = input && total > 0 && rms >= 0.0008;
+    quiet = playing ? 0 : quiet + dt;
+    if (quiet > 1.8) reference = null;
+    let stops;
+    if (playing) {
+      const balance = levels.map((v) => v / total);
+      const loudness = balance.map((v) => Math.log(rms) + 0.5 * Math.log(0.05 + v));
+      if (!reference) {
+        reference = balance.slice();
+        smoothed = balance.slice();
+        volume = loudness.slice();
+        pool = balance.map(() => 0.765);
+      }
+      const smooth = 1 - Math.exp(-dt / 0.115),
+        drift = 1 - Math.exp(-dt / 3);
+      const weights = balance.map((v, i) => {
+        smoothed[i] += (v - smoothed[i]) * smooth;
+        reference[i] += (v - reference[i]) * drift;
+        volume[i] += (loudness[i] - volume[i]) * (1 - Math.exp(-dt / 1.8));
+        const goal = 0.765 + 0.235 * Math.tanh(1.8 * (loudness[i] - volume[i]));
+        const ease = 1 - Math.exp(-dt / (goal > pool[i] ? 0.065 : 0.2));
+        pool[i] = approach(pool[i], goal, ease, 2 * dt || 1);
+        return smoothed[i] ** 1.7 / (0.04 + reference[i]) ** 1.05;
+      });
+      let edge = 0;
+      const width = sum(weights);
+      stops = weights.slice(0, -1).map((v) => (edge += v / width));
+    }
+    const positions = new Float32Array(100);
+    let visible = 0;
+    const colors = Array.from({ length: 100 }, (_, group) => {
+      const x = group / 99,
+        j = Math.min(4, Math.floor(x * 5)),
+        mix = x * 5 - j;
+      let value = 1,
+        color = path[j] + (path[j + 1] - path[j]) * mix;
+      if (playing) {
+        const u = 0.5 + (x - 0.5) * 0.67;
+        color = path[0];
+        for (let k = 0; k < stops.length; k++)
+          color += 0.5 * (path[k + 1] - path[k]) * (1 + Math.tanh((u - stops[k]) / 0.15));
+        if (hue) color = approach(hue[group], color, 1 - Math.exp(-dt / 0.2), dt * 94 || 1);
+        value = pool[j] + (pool[j + 1] - pool[j]) * mix;
+      } else if (input) {
+        color = hue?.[group] ?? color;
+        value = (last ?? 0) * Math.exp(-dt / 0.085);
+      }
+      if (solo >= 0) {
+        color = path[solo];
+        if (playing) value = Math.min(1, Math.sqrt(levels[solo]) * 1.45);
+      }
+      positions[group] = color;
+      visible += value;
+      return tint(color, value * brightness);
+    });
+    // A pause fades the previous frame, retaining the last hue distribution.
+    hue = positions;
+    last = visible / colors.length;
+    return { colors, levels };
+  };
+}

@@ -61,21 +61,48 @@ export function details() {
       for (let j = 0; j < 5; j++)
         rect(j * 12 + 22, i * 18 + 423, 12, 18, (i + j) % 2 ? "#2b2c2c" : "#e9e0d1");
   });
-  tile(1, "#121e2d", () => {
-    rect(0, 0, 512, 26, "#264357");
-    rect(0, 237, 512, 18, "#368c9d");
-    rect(0, 495, 512, 17, "#408aa0");
-    rect(12, 27, 488, 207, "#07131f");
-    for (let j = 0; j < 23; j++) {
-      const cols = [1, 2, 4, 5, 8][j % 5];
-      let x = 33 + (j % 7) * 8;
-      for (let i = 0; i < cols; i++) {
-        const w = 24 + random() * 98;
-        rect(x, 269 + j * 9.26, w, 4, ["#c6e6e4", "#eeae7e", "#95ceaf", "#878ad4"][Math.floor(random() * 4)]);
-        x += w + 9;
-      }
+  tile(1, "#0b1421", () => {
+    // The graph and output strip are drawn by the live shader. Keep the
+    // static screen art at the monitor's aspect ratio, even in the atlas.
+    rect(0, 0, 512, 38, "#1a3243");
+    rect(14, 45, 484, 201, "#070d19");
+    rect(14, 252, 484, 21, "#080d12");
+    for (let i = 0; i < 6; i++) rect(44, 56 + i * 31, 410, 1, "#172733");
+    function label(value, x, y, size, color) {
+      g.save();
+      g.translate(x, y);
+      g.scale(1, 0.63);
+      g.font = "bold " + size + "px monospace";
+      g.fillStyle = color;
+      g.fillText(value, 0, 0);
+      g.restore();
     }
-    for (let i = 0; i < 9; i++) rect(21 + i * 51, 8, 38, 7, "#7ba1b1");
+    label("SOUND LIGHTING", 25, 25, 29, "#a6dedb");
+    label("FFT / 2048", 335, 24, 24, "#81a8bb");
+    ["BASS", "BODY", "MIDS", "LEAD", "AIR", "SHINE"].forEach((key, i) => {
+      label(key, 44 + i * 70.6, 232, 18, "#7499ba");
+    });
+    rect(0, 285, 512, 28, "#1d3547");
+    label("flow.py", 24, 305, 24, "#89dacc");
+    label("100 GROUPS", 348, 304, 21, "#86aabd");
+    const code = [
+      ["def", " update(dt, bands):"],
+      ["    total", " = sum(bands)"],
+      ["    if", " not total:"],
+      ["        return", " fade(dt)"],
+      ["    for", " i, b in enumerate(bands):"],
+      ["        follow", "(i, b / total, dt)"],
+      ["    return", " frame()"],
+    ];
+    code.forEach(([token, rest], i) => {
+      const y = 338 + i * 21;
+      label(String(i + 1), 21, y, 18, "#5c6b7d");
+      label(token, 57, y, 21, "#d79075");
+      label(rest, 57 + token.length * 12.65, y, 21, "#93acc7");
+    });
+    rect(0, 486, 512, 26, "#214956");
+    label("PYTHON", 22, 504, 21, "#92bfca");
+    label("RASPBERRY PI 4", 305, 504, 21, "#9ac4bd");
   });
   tile(2, "#a49a88", () => {
     rect(11, 16, 490, 481, "#dbcda5");

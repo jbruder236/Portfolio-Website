@@ -1,6 +1,6 @@
 // The tape follows the music in the room, never the ear's distance from
 // the speaker. Effects and the outside ambience stay out of its analyser.
-const edges = [40, 160, 400, 1000, 2500, 6000, 12000];
+import { edges } from "./examples.js";
 const preference = "workbench.muted";
 export function setupSound(button) {
   const AudioEngine = window.AudioContext || window.webkitAudioContext;
@@ -10,8 +10,12 @@ export function setupSound(button) {
     context,
     master,
     filters,
+    dry,
+    soloChannels,
+    track,
     analyser,
     bins,
+    samples,
     limits;
   let room = "home",
     bearing = 1,
@@ -50,7 +54,7 @@ export function setupSound(button) {
       if (room === "pines") loop(falls, "./road/falls.mp3", falls.gain);
     } else {
       loop(air, "./evening.mp3", air.gain);
-      loop(music, "./workbench.mp3", analyser);
+      loop(music, "./workbench.mp3", music.feed);
     }
   }
   function orient(page, angle) {
@@ -187,6 +191,10 @@ export function setupSound(button) {
   }
   function visit(next) {
     const prior = stop;
+    if (prior === "lights" && next !== "lights") {
+      discardTrack();
+      solo(-1);
+    }
     stop = next;
     if (!prior || prior === next || !context || !active()) return;
     endMovement();
@@ -242,6 +250,83 @@ export function setupSound(button) {
       idleBuffer = null;
     }
   }
+  // Side-by-side listening paths keep the analyser ahead of both filters
+  // and the volume control. Changing bands crossfades instead of retuning a
+  // filter while it is audible. The room and switches remain on their own bus.
+  let chosen = -1;
+  function solo(index) {
+    chosen = index;
+    if (!dry) return;
+    automate(dry.gain, index < 0 ? 1 : 0, 0.014);
+    soloChannels.forEach((bus, i) => automate(bus.gain, index === i ? (i > 2 ? 1.6 : 1) : 0, 0.014));
+  }
+  function listeningPaths() {
+    music.feed = context.createGain();
+    music.feed.connect(analyser);
+    dry = context.createGain();
+    analyser.connect(dry).connect(filters);
+    filters.connect(music.gain);
+    soloChannels = edges.slice(0, -1).map((lower, index) => {
+      const high = context.createBiquadFilter(),
+        low = context.createBiquadFilter();
+      high.type = "highpass";
+      low.type = "lowpass";
+      high.frequency.value = lower;
+      low.frequency.value = Math.min(context.sampleRate * 0.49, edges[index + 1]);
+      high.Q.value = low.Q.value = -3;
+      const gain = context.createGain();
+      gain.gain.value = 0;
+      analyser.connect(high).connect(low).connect(gain).connect(filters);
+      return gain;
+    });
+    solo(chosen);
+  }
+  function discardTrack() {
+    if (!track) return;
+    const { player, source, url } = track;
+    track = null;
+    player.onerror = null;
+    player.pause();
+    source.disconnect();
+    player.removeAttribute("src");
+    player.load();
+    URL.revokeObjectURL(url);
+    automate(music.feed.gain, 1, 0.032);
+  }
+  // Stream directly from the visitor's device. No upload, persisted path or
+  // whole-file decode. A navigation away from this exhibit releases the file.
+  function useTrack(file, fail) {
+    discardTrack();
+    if (!file) return;
+    if (!context && active()) sync();
+    if (!context || !active()) return fail();
+    const player = new Audio();
+    player.loop = true;
+    let node;
+    try {
+      node = context.createMediaElementSource(player);
+      node.connect(analyser);
+    } catch {
+      return fail();
+    }
+    const entry = { player, source: node, url: URL.createObjectURL(file) };
+    track = entry;
+    function failed() {
+      if (entry !== track) return;
+      discardTrack();
+      fail();
+    }
+    player.onerror = failed;
+    player.src = entry.url;
+    player
+      .play()
+      .then(() => {
+        if (entry === track) automate(music.feed.gain, 0, 0.018);
+      })
+      .catch(() => {
+        if (active()) failed();
+      });
+  }
   function prepare() {
     context = new AudioEngine();
     context.onstatechange = label;
@@ -257,13 +342,13 @@ export function setupSound(button) {
     filters.Q.value = -1;
     analyser = context.createAnalyser();
     analyser.fftSize = 2048;
-    analyser.smoothingTimeConstant = 0.65;
-    analyser.maxDecibels = -12;
-    bins = new Uint8Array(analyser.frequencyBinCount);
+    analyser.smoothingTimeConstant = 0.48;
+    bins = new Float32Array(analyser.frequencyBinCount);
+    samples = new Float32Array(analyser.fftSize);
     limits = edges.map((hz) =>
-      Math.min(bins.length, Math.round((hz * analyser.fftSize) / context.sampleRate)),
+      Math.min(bins.length, Math.ceil((hz * analyser.fftSize) / context.sampleRate)),
     );
-    analyser.connect(filters).connect(music.gain);
+    listeningPaths();
     orient(room, bearing);
   }
   function sync() {
@@ -280,7 +365,13 @@ export function setupSound(button) {
       }
       if (active()) {
         const file =
-          room === "pines" ? "./road/falls.mp3" : traveling() ? "./road/ridge.mp3" : "./evening.mp3";
+          room === "pines"
+            ? "./road/falls.mp3"
+            : traveling()
+              ? "./road/ridge.mp3"
+              : room === "lights"
+                ? "./workbench.mp3"
+                : "./evening.mp3";
         const href = new URL(file, import.meta.url).href;
         if (ambience.src !== href) {
           ambience.volume = traveling() ? 0.217 : 0.42;
@@ -293,6 +384,7 @@ export function setupSound(button) {
     }
     if (!active()) {
       endMovement();
+      track?.player.pause();
       label();
       if (!master) return;
       master.gain.setTargetAtTime(0, context.currentTime, 0.018);
@@ -304,6 +396,17 @@ export function setupSound(button) {
     try {
       if (!context) prepare();
       context.resume().then(label).catch(label);
+      if (track?.player.paused) {
+        const saved = track;
+        saved.player
+          .play()
+          .then(() => {
+            if (track === saved) automate(music.feed.gain, 0, 0.018);
+          })
+          .catch(() => {
+            if (active() && track === saved) saved.player.onerror?.();
+          });
+      }
       master.gain.setTargetAtTime(1, context.currentTime, 0.04);
       if (!requested) {
         requested = buffer("./switches.mp3")
@@ -360,6 +463,9 @@ export function setupSound(button) {
   return {
     engine,
     visit,
+    solo,
+    useTrack,
+    canListen: !!AudioEngine,
     orient,
     pause(value) {
       paused = value;
@@ -368,13 +474,24 @@ export function setupSound(button) {
     get muted() {
       return muted;
     },
+    power() {
+      if (!samples) return 0;
+      analyser.getFloatTimeDomainData(samples);
+      let sum = 0;
+      for (const sample of samples) sum += sample * sample;
+      return Math.sqrt(sum / samples.length);
+    },
     bands() {
-      if (!active() || !music.playing || context.state !== "running") return null;
-      analyser.getByteFrequencyData(bins);
+      if (!active() || (!music.playing && !track) || context?.state !== "running") return null;
+      analyser.getFloatFrequencyData(bins);
       return limits.slice(0, -1).map((start, band) => {
-        let peak = 0;
+        let peak = -Infinity;
         for (let i = start; i < limits[band + 1]; i++) peak = Math.max(peak, bins[i]);
-        return (peak / 255) ** 2;
+        // Give short high-frequency transients enough room on the display
+        // without amplifying them in the output. Silence remains black.
+        const floor = -88 - 4 * band;
+        const ceiling = -18 - 3 * band;
+        return Math.max(0, Math.min(1, (peak - floor) / (ceiling - floor))) ** 2;
       });
     },
   };

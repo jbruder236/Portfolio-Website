@@ -20,7 +20,7 @@ keeps your view. Select **JB** to face the workbench again.
 
 | Landmark | What to try | Link |
 | --- | --- | --- |
-| Portrait monitor | Choose a palette and listen for the six bands that drive the LEDs. | `#lights` |
+| Portrait monitor | Tap a band to hear it in isolation and watch its color take over the bench. | `#lights` |
 | Upright in the aisle or little CRT | [Inspect the conversion and drive Garage Seven](arcade.md). | `#arcade` |
 | Notebook on the green cutting mat | Enter up to nine letters to see the sorted rotations and last column of a Burrows–Wheeler transform. | `#compression` |
 | Open garage door | [Explore the Volvo and the RV rebuild](driveway.md). | `#driveway` |
@@ -35,6 +35,29 @@ Reduced motion removes camera transitions, momentum and animated lighting.
 Without WebGL 2, a rendered image replaces the scene and the list still works.
 Without JavaScript the page presents the sections in reading order.
 
+## Sound Lighting
+
+Open the portrait monitor. Select one of six meters to listen through that
+band and light the whole strip in its color. Select the same meter to
+return to the mix. The dimmer changes the lights independently of volume.
+The thin strip below the meters and the monitor both show the same 100
+groups in electrical order, beginning at the bench.
+
+The [hardware project](https://github.com/jbruder236/Sound-Lighting-Project/tree/feature/aurora-web-studio)
+splits the audio on the laptop and renders the colors on a Pi. Here a
+[Web Audio analyser](https://developer.mozilla.org/en-US/docs/Web/API/AnalyserNode/getFloatFrequencyData)
+takes a 2,048-sample window at the device sample rate. The browser demo
+uses band peaks and a simplified version of Flow with a three-second
+reference for each band, local brightness accents and limited hue speed.
+The display is upstream of the listening filters. The other meters still
+show what is happening in the mix when you solo one band.
+
+With sound enabled, **Use a track** plays an audio file from this device. It
+streams through a local object URL. Nothing gets uploaded or stored. **Garage
+mix** releases the file, as does leaving the project. Reduced motion keeps the
+preview still between adjustments. Without Web Audio, the meter buttons choose
+colors and the device plays the original loop if it supports MP3 playback.
+
 ## Sound
 
 The first tap, drag release or key interaction starts the mix. A saved mute
@@ -42,8 +65,8 @@ takes priority. The volume and position of the bench music change as you turn
 towards the open door. Open the monitor for an unobstructed stereo mix.
 The room fades out when the tab is hidden or the driving game is active.
 
-The original instrumental, the evening loop and the switch sounds are Sound
-generations. Only the instrumental enters the six-band analyser. Browsers
+Sound generated the original instrumental, evening loop, switch clicks and
+motion cues. Only the instrumental or your chosen local file reaches the analyser. Browsers
 with MP3 playback but no Web Audio API get the evening ambience in the garage
 and a single wind or waterfall track outdoors on the road.
 
@@ -56,6 +79,7 @@ and a single wind or waterfall track outdoors on the road.
   [bench.js](../docs/portfolio/bench.js) paints the CRT and notebook in the texture atlas.
 - [audio.js](../docs/portfolio/audio.js) mixes the room. [examples.js](../docs/portfolio/examples.js)
   maps levels to the preview and provides the notebook example.
+  [mixer.js](../docs/portfolio/mixer.js) updates the meters, strip and listening controls.
 - [arcade/](../docs/portfolio/arcade/) contains the cabinet, 360° camera, seven
   vehicles and the racing game. The [arcade guide](arcade.md) covers
   the controls, artwork, lighting bake and standalone model export.

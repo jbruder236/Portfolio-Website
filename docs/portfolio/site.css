@@ -88,7 +88,7 @@ svg {
   height: 0;
 }
 .stage,
-canvas,
+.stage canvas,
 .shade {
   position: fixed;
   inset: 0;
@@ -98,11 +98,11 @@ canvas,
 .stage {
   z-index: -1;
 }
-canvas {
+.stage canvas {
   touch-action: none;
   cursor: grab;
 }
-canvas:active {
+.stage canvas:active {
   cursor: grabbing;
 }
 canvas:focus-visible {
@@ -261,30 +261,6 @@ p + p {
   font-size: 15px;
   min-height: 44px;
 }
-.palettes button {
-  padding: 0 16px;
-  min-height: 42px;
-  gap: 8px;
-  border: 1px solid #fff4;
-  border-radius: 24px;
-}
-.palettes button::before {
-  content: "";
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #ffc148, #ff5212);
-}
-.palettes button:nth-child(2)::before {
-  background: linear-gradient(135deg, #31f6e8, #406aff);
-}
-.palettes button:nth-child(3)::before {
-  background: linear-gradient(135deg, #f96572, #af27e0);
-}
-.palettes button[aria-pressed="true"] {
-  background: #fff2;
-  border-color: #fffc;
-}
 output,
 #word {
   font: 600 16px monospace;
@@ -341,7 +317,7 @@ body:not(.ready) .stage {
 body:not(.ready) #garage {
   visibility: hidden;
 }
-body:not(.ready) :is(.live-only, .palettes, .hint),
+body:not(.ready) :is(.live-only, .hint),
 .flat {
   display: none;
 }
@@ -747,13 +723,6 @@ body.detail:not([data-page="arcade"]) canvas {
   .detail .actions {
     gap: 14px;
   }
-  .palettes {
-    gap: 6px;
-  }
-  .palettes button {
-    padding: 0 11px;
-    font-size: 14px;
-  }
   #arcade .actions {
     gap: 12px;
   }
@@ -942,10 +911,6 @@ body.detail:not([data-page="arcade"]) canvas {
   .demo {
     gap: 5px;
   }
-  .palettes button {
-    padding: 0 9px;
-    font-size: 13px;
-  }
   .transform {
     font-size: 13px;
   }
@@ -1081,13 +1046,6 @@ body.detail:not([data-page="arcade"]) canvas {
     display: none;
   }
   .demo,
-  .palettes {
-    gap: 6px;
-  }
-  .palettes button {
-    padding: 0 10px;
-    font-size: 13px;
-  }
   .list a {
     padding-block: 10px;
     gap: 14px;
@@ -1188,14 +1146,6 @@ body.detail:not([data-page="arcade"]) canvas {
   .assembly button {
     font-size: 12px;
   }
-  .palettes button {
-    padding: 0 7px;
-    gap: 4px;
-  }
-  .palettes button::before {
-    width: 9px;
-    height: 9px;
-  }
   #arcade #play {
     font-size: 13px;
     padding: 0 8px;
@@ -1208,9 +1158,6 @@ body.detail:not([data-page="arcade"]) canvas {
   }
 }
 @media (max-height: 350px) and (orientation: landscape) {
-  #lights .demo {
-    margin-top: 4px;
-  }
   .detail .actions,
   #arcade .actions {
     margin-top: 5px;
@@ -1227,5 +1174,419 @@ body.detail:not([data-page="arcade"]) canvas {
   }
   .transform label {
     display: none;
+  }
+}
+
+/* A 100-segment light strip and six listening keys. Keep these controls
+   usable independently of WebGL and accessible from the keyboard. */
+#lights .flow-story {
+  display: none;
+}
+@media (min-aspect-ratio: 1.1/1) and (min-height: 849px) and (min-width: 1250px) {
+  #lights .flow-story {
+    display: block;
+  }
+  #lights .stack {
+    margin-bottom: 1em;
+  }
+}
+@media (orientation: portrait) and (min-height: 800px) and (max-height: 899px) {
+  #lights .stack {
+    margin-bottom: 0.3em;
+  }
+  #lights .actions {
+    margin-top: 4px;
+  }
+}
+#console {
+  margin-top: clamp(12px, 2.2vh, 26px);
+  --line: #f4efe528;
+  color: #e9e9eb;
+  font-size: 14px;
+  max-width: 550px;
+}
+.rack {
+  border-radius: 15px;
+  border: 1px solid var(--line);
+  background: linear-gradient(155deg, #222432e8, #11121bec 75%);
+  padding: 0 clamp(11px, 1.1vw, 18px);
+  box-shadow:
+    0 9px 30px #03010638,
+    inset 0 1px #ffffff08;
+}
+.rack-head,
+.dimmer {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.rack-head {
+  justify-content: space-between;
+  min-height: 40px;
+  font-weight: 550;
+}
+.rack-head button {
+  font-size: inherit;
+  min-height: 40px;
+  gap: 6px;
+  color: var(--ink);
+}
+.rack-head button:hover {
+  color: var(--accent);
+}
+.rack-head svg,
+.dimmer svg {
+  width: 17px;
+  height: 17px;
+}
+#mix-note {
+  color: #d3d3dd;
+}
+#mix-note::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  display: inline-block;
+  border-radius: 50%;
+  margin: 0 8px 2px 0;
+  background: #888899;
+}
+.listening #mix-note::before {
+  background: #5ff1b7;
+  box-shadow: 0 0 8px #5ff1b788;
+}
+#meters {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+#meters button {
+  padding: 7px 5px;
+  display: flex;
+  gap: 6px;
+  flex-direction: column;
+  background: #07080f94;
+  border: 1px solid #ffffff0c;
+  border-radius: 7px;
+  font:
+    560 13px/1 DM,
+    sans-serif;
+}
+#meters button:hover {
+  color: #fff;
+  border-color: #fff6;
+}
+#meters i {
+  display: block;
+  width: 84%;
+  height: clamp(32px, 6.25svh, 72px);
+  background: #f0f3ff0e;
+  mask: repeating-linear-gradient(to top, #000 0 3px, transparent 3px 4px);
+}
+#meters b {
+  transform-origin: bottom;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--tint);
+}
+#meters [aria-pressed="true"] {
+  border-color: var(--tint);
+  background: #fff1;
+  color: #fff;
+}
+.filtered #meters button[aria-pressed="false"] i {
+  opacity: 0.39;
+}
+.tape {
+  margin-top: 12px;
+  padding: 3px;
+  border: 1px solid #ffffff0d;
+  background: #070812;
+  border-radius: 4px;
+}
+#leds {
+  height: 8px;
+  width: 100%;
+  display: block;
+}
+.dimmer {
+  min-height: 42px;
+  color: #d3d3dc;
+  font-size: 13px;
+}
+.dimmer output {
+  min-width: 4.2ch;
+  text-align: right;
+  font: 500 12px monospace;
+}
+#brightness {
+  appearance: none;
+  flex: 1;
+  width: 0;
+  cursor: pointer;
+  height: 40px;
+  margin: 0 4px;
+  background: transparent;
+  accent-color: #ff9b66;
+  touch-action: pan-y;
+}
+#brightness::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #ff996b var(--amount), #ffffff22 var(--amount));
+}
+#brightness::-webkit-slider-thumb {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -5.5px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow:
+    0 0 0 1px #0004,
+    0 2px 5px #070713;
+}
+#brightness::-moz-range-track {
+  height: 4px;
+  background: #ffffff22;
+}
+#brightness::-moz-range-progress {
+  height: 4px;
+  background: #ff996b;
+}
+#brightness::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.palettes {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.palettes button {
+  min-height: 42px;
+  gap: 7px;
+  border: 1px solid #ffffff38;
+  border-radius: 24px;
+}
+.palettes button::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: conic-gradient(#ff623c, #febe34, #2eff80, #13cdff, #8644ff, #ed32ad, #ff623c);
+}
+.palettes [data-light="warm"]::before {
+  background: linear-gradient(135deg, #ffc148, #ff5212);
+}
+.palettes [data-light="aurora"]::before {
+  background: linear-gradient(135deg, #31f6e8, #406aff);
+}
+.palettes [data-light="sunset"]::before {
+  background: linear-gradient(135deg, #f96572, #af27e0);
+}
+.palettes button[aria-pressed="true"] {
+  background: #fff2;
+  border-color: #fffa;
+}
+#console :focus-visible {
+  outline-offset: 2px;
+}
+#lights .actions {
+  margin-top: clamp(8px, 1.3vh, 17px);
+}
+@media (max-width: 1180px) {
+  #console {
+    font-size: 13px;
+  }
+  .palettes button {
+    gap: 5px;
+    padding: 0 2px;
+    font-size: 13px;
+  }
+  .palettes button::before {
+    width: 10px;
+    height: 10px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  body[data-page="lights"].detail:not(.full) main #lights:not(#home) {
+    max-height: max(61dvh, min(440px, 72dvh));
+    padding-bottom: max(1.9svh, calc(env(safe-area-inset-bottom) + 10px));
+  }
+  body[data-page="lights"].detail .shade {
+    background: linear-gradient(#09091199, transparent 16%, transparent 27%, #070811d9 43%, #090a10 58%);
+  }
+  #meters i {
+    height: clamp(28px, 4.5svh, 55px);
+  }
+  #console {
+    max-width: none;
+    margin-top: 12px;
+  }
+}
+@media (max-width: 380px), (max-width: 900px) and (orientation: landscape) {
+  #console {
+    font-size: 12px;
+  }
+  #meters {
+    gap: 3px;
+  }
+  #meters button {
+    padding: 6px 2px;
+    font-size: 12px;
+  }
+  .palettes {
+    gap: 4px;
+  }
+  .palettes button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .palettes button::before {
+    width: 9px;
+    height: 9px;
+  }
+  .dimmer {
+    font-size: 12px;
+  }
+}
+@media (max-width: 330px), (max-width: 660px) and (orientation: landscape) {
+  .palettes button::before {
+    display: none;
+  }
+  #mix-note::before {
+    display: none;
+  }
+  .rack {
+    padding: 0 7px;
+  }
+  .rack-head button,
+  .rack-head {
+    gap: 4px;
+  }
+  #meters button {
+    font-size: 11px;
+  }
+}
+@media (max-height: 745px), (orientation: portrait) and (max-height: 805px) {
+  #console {
+    margin-top: 8px;
+  }
+  #meters i {
+    height: 24px;
+  }
+  #meters button {
+    gap: 4px;
+    padding-block: 5px;
+  }
+  .rack-head,
+  .dimmer,
+  #brightness,
+  .rack-head button {
+    min-height: 36px;
+    height: 36px;
+  }
+  .tape {
+    margin-top: 7px;
+    padding: 2px;
+  }
+  #leds {
+    height: 6px;
+  }
+  .palettes {
+    margin-top: 8px;
+  }
+  .palettes button {
+    min-height: 36px;
+  }
+  #lights .actions {
+    margin-top: 3px;
+  }
+}
+@media (orientation: portrait) and (max-height: 660px) {
+  body[data-page="lights"].detail:not(.full) main #lights:not(#home) {
+    max-height: 72dvh;
+    padding-top: 0;
+  }
+  body[data-page="lights"].detail .shade {
+    background: linear-gradient(#09091199, transparent 15%, #070811d9 32%, #090a10 49%);
+  }
+}
+@media (orientation: landscape) and (max-height: 465px) {
+  #lights .stack {
+    display: none;
+  }
+  body[data-page="lights"].detail main #lights:not(#home) {
+    max-height: calc(100dvh - 54px);
+    margin-block: 0 4px;
+  }
+  #meters i {
+    height: 16px;
+  }
+  #lights p {
+    font-size: 13px;
+  }
+  #lights .return {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 379px) {
+  body[data-page="lights"].detail main #lights:not(#home) {
+    width: 54vw;
+    margin-left: max(env(safe-area-inset-left), 3vw);
+    max-height: calc(100dvh - 48px);
+  }
+  #lights p {
+    font-size: 12px;
+    line-height: 1.22;
+  }
+  #lights h2 {
+    margin: 2px 0;
+    font-size: 21px;
+  }
+  #lights .rack-head,
+  #lights .dimmer,
+  #lights #brightness,
+  #lights .rack-head button {
+    min-height: 30px;
+    height: 30px;
+  }
+  #lights .palettes button {
+    min-height: 32px;
+  }
+  #lights #console,
+  #lights .palettes {
+    margin-top: 5px;
+  }
+  #lights .actions {
+    margin-top: 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 334px) {
+  #lights .actions a {
+    min-height: 28px;
+  }
+  #lights .actions a:last-child svg {
+    display: none;
+  }
+  #lights h2 {
+    font-size: 20px;
+    margin: 0;
+  }
+  #lights :is(.actions, .palettes) {
+    margin-top: 2px;
+  }
+  #lights p {
+    line-height: 1.1;
+  }
+  #lights .rack-head {
+    min-height: 27px;
+    height: 27px;
   }
 }

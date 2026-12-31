@@ -16,6 +16,7 @@ FILES = (
     "portfolio/share.jpg",
     "portfolio/site.css",
     "portfolio/site.js",
+    "portfolio/mixer.js",
     "portfolio/scene.js",
     "portfolio/look.js",
     "portfolio/drafting.js",

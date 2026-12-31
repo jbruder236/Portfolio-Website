@@ -12,6 +12,8 @@ function relight(target, strip, levels, depth, stereo) {
     uniforms: {
       strip,
       levels,
+      spectrum: { value: new Float32Array(18) },
+      solo: { value: -1 },
       stereo: { value: stereo },
       inspect: { value: false },
       base: { value: base },
@@ -29,6 +31,8 @@ function relight(target, strip, levels, depth, stereo) {
     fragmentShader: `
       uniform sampler2D strip, base, overhead, bench, sill, depthMap;
       uniform float levels[6];
+      uniform vec3 spectrum[6];
+      uniform int solo;
       uniform bool stereo, inspect;
       varying vec2 at;
       vec3 reflectLight(vec4 sampleAt) {
@@ -47,12 +51,19 @@ function relight(target, strip, levels, depth, stereo) {
         vec3 color=cached.rgb+glow/(1.+.47*glow);
         if(cached.a<(stereo ? .65 : .38)) {
           vec2 uv=vec2(a.a,b.a);
+          if (cached.a<.38 && uv.y>.478 && uv.y<.501 && uv.x>.049 && uv.x<.951) {
+            float cell=(uv.x-.049)/.902*100.;
+            vec3 light=texelFetch(strip,ivec2(clamp(int(cell),0,99),0),0).rgb;
+            color+=light*(.53+.47*step(.18,fract(cell)));
+          }
           uv.y=(uv.y-(cached.a<.38?.583:.111))/(cached.a<.38?.309:.634);
           uv.x=(uv.x-.086)*7.24;
           if(uv.x>=0. && uv.x<6. && uv.y>=0. && uv.y<1.) {
             float value=levels[int(uv.x)];
             float strength=step(fract(uv.x),.798)*step(uv.y,value)*(.61+.39*step(.212,fract(uv.y*15.)));
-            vec3 phosphor=mix(vec3(.34,.98,.87),vec3(1.,.509,.163),smoothstep(.621,.739,uv.y));
+            vec3 phosphor=spectrum[int(uv.x)];
+            if (solo>=0 && int(uv.x)!=solo) strength*=.21;
+            phosphor=mix(phosphor,vec3(1.),.065+.18*smoothstep(.71,.94,uv.y));
             color+=phosphor*strength;
           }
         }
@@ -448,7 +459,7 @@ export function createGarage(canvas, context, repaint, options = {}) {
       room.restore();
       exhibit?.restore();
     },
-    draw(colors, bands, master = 0) {
+    draw(colors, bands, master = 0, ink = null, solo = -1) {
       const w = canvas.clientWidth,
         h = canvas.clientHeight;
       if (!w || !h) return;
@@ -488,7 +499,18 @@ export function createGarage(canvas, context, repaint, options = {}) {
         pass = 0;
       }
       const key =
-        width + "x" + height + "/" + master + colors.join("") + (bands || []).join(",") + "/" + revision;
+        width +
+        "x" +
+        height +
+        "/" +
+        master +
+        colors.join("") +
+        (bands || []).join(",") +
+        "/" +
+        revision +
+        "/" +
+        solo +
+        (ink?.join("") ?? "");
       const count = moving || software ? 1 : samples.length;
       if (pass >= count && key === signature) return;
       if (pass < count) {
@@ -504,8 +526,15 @@ export function createGarage(canvas, context, repaint, options = {}) {
       }
       signature = key;
       updateStrip(strip, colors, master);
-      for (let i = 0; i < 6; i++)
+      const uniforms = backdrop.material.uniforms;
+      uniforms.solo.value = solo;
+      for (let i = 0; i < 6; i++) {
         levels.value[i] = Number.isFinite(bands?.[i]) ? Math.sqrt(clamp(bands[i], 0, 1)) : 0;
+        const rgb = ink ? parseInt(ink[i].slice(1), 16) : 0x57efcf;
+        uniforms.spectrum.value[3 * i] = (rgb >> 16) / 255;
+        uniforms.spectrum.value[3 * i + 1] = ((rgb >> 8) & 255) / 255;
+        uniforms.spectrum.value[3 * i + 2] = (rgb & 255) / 255;
+      }
       exhibit?.update(inspect);
       renderer.render(scene, camera);
       const fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0);

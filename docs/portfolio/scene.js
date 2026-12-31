@@ -70,10 +70,9 @@ const compact = matchMedia("(max-aspect-ratio: 1/1)");
 const canvas = document.querySelector("#garage");
 const gl = canvas.getContext("webgl2", { alpha: false, antialias: false });
 
-export function startScene({ sound, initial, word, play, fallback }) {
+export function startScene({ sound, mixer, initial, word, play, fallback }) {
   if (!gl) return null;
   let current = initial,
-    palette = "warm",
     invalidate = request,
     lens,
     raf,
@@ -124,7 +123,7 @@ export function startScene({ sound, initial, word, play, fallback }) {
         fov: view.fov,
         zoom: Math.min(1, aspect / frame),
         x: compact.matches ? 0 : -0.197,
-        y: compact.matches ? 0.225 : 0,
+        y: compact.matches ? (current === "lights" ? 0.274 : 0.225) : 0,
       };
     }
     const { yaw, pitch, zoom } = look;
@@ -324,13 +323,16 @@ export function startScene({ sound, initial, word, play, fallback }) {
       const still = reduce.matches || (current === "arcade" && inspector.software);
       const seconds = still ? 0 : time / 1000;
       inspector.update(seconds);
-      const bands = still ? null : sound.bands();
-      const { colors, levels } = signal(seconds, palette, bands);
-      room.draw(colors, levels, 255);
+      const panel = current === "lights";
+      const bands = panel || still ? null : sound.bands();
+      const { colors, levels, ink, solo } = panel
+        ? mixer.draw(seconds, still)
+        : signal(seconds, "warm", bands);
+      room.draw(colors, levels, 255, ink, solo);
       body.classList.remove("static");
       body.classList.add("ready");
       clearTimeout(timer);
-      if (!still) timer = setTimeout(request, bands ? 36 : 86);
+      if (!still) timer = setTimeout(request, bands || panel ? 36 : 86);
     } catch (error) {
       if (sites.has(current)) {
         body.classList.add("yard-error");
@@ -414,8 +416,7 @@ export function startScene({ sound, initial, word, play, fallback }) {
         invalidate();
       }
     },
-    light(name) {
-      palette = name;
+    light() {
       request();
     },
   };

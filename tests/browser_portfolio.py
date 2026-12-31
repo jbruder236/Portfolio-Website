@@ -1,6 +1,10 @@
 """Run against a temporary static export, without Studio, the Pi or external calls."""
 
+import io
+import math
+import struct
 import sys
+import wave
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -25,6 +29,109 @@ class PreviewServer(ThreadingHTTPServer):
 class Static(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+
+def check_mixer(browser, url):
+    page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
+    errors, uploads = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("request", lambda r: uploads.append(r.url) if r.method not in ("GET", "HEAD") else None)
+    page.add_init_script("""if (window.AudioNode) {
+        const connect = AudioNode.prototype.connect;
+        AudioNode.prototype.connect = function(to, ...args) {
+            if (to instanceof AudioDestinationNode) {
+                const scope = this.context.createAnalyser();
+                scope.fftSize = 4096;
+                scope.smoothingTimeConstant = 0;
+                connect.call(this, scope);
+                window.readLevel = (hz) => {
+                    const bins = new Float32Array(scope.frequencyBinCount);
+                    scope.getFloatFrequencyData(bins);
+                    return bins[Math.round(hz * scope.fftSize / scope.context.sampleRate)];
+                };
+            }
+            return connect.call(this, to, ...args);
+        };
+        const revoke = URL.revokeObjectURL;
+        window.released = 0;
+        URL.revokeObjectURL = function(href) {
+            window.released++;
+            return revoke.call(this, href);
+        };
+    }""")
+    page.goto(url + "#lights")
+    expect(page.locator("body.ready")).to_be_visible(timeout=25000)
+    expect(page.locator("#meters button")).to_have_count(6)
+    page.locator("#sound").tap()
+    if not page.evaluate("Boolean(window.AudioContext || window.webkitAudioContext)"):
+        expect(page.locator("#open-track")).to_be_hidden()
+        expect(page.locator("#mix-note")).to_contain_text("for color")
+        page.locator("#meters button").first.tap()
+        expect(page.locator("#mix-note")).to_contain_text("Bass")
+        page.locator("#brightness").fill("0")
+        expect(page.locator("#brightness-value")).to_have_text("0%")
+        assert not errors, errors
+        page.close()
+        return
+    expect(page.locator("#console.listening")).to_be_visible(timeout=10000)
+    page.wait_for_timeout(600)
+    assert page.locator("#leds").evaluate("""el=>{
+        const tape = el.getBoundingClientRect(), panel = el.closest('.rack').getBoundingClientRect();
+        return tape.top > panel.top && tape.bottom < panel.bottom && tape.width < panel.width;
+    }""")
+    page.screenshot(path=RESULTS / "portfolio-mixer.png")
+    # A pair of steady test tones. The browser receives only an in-memory WAV.
+    with io.BytesIO() as data:
+        with wave.open(data, "wb") as out:
+            out.setparams((1, 2, 48000, 48000, "NONE", ""))
+            out.writeframes(b"".join(
+                struct.pack("<h", round(5400 * sum(math.sin(2 * math.pi * f * n / 48000)
+                                                  for f in (750, 4500)))) for n in range(48000)))
+        track = {"name": "signal.wav", "mimeType": "audio/wav", "buffer": data.getvalue()}
+    picker = page.locator("#audio-file")
+    picker.set_input_files(track)
+    expect(page.locator("#eject-track")).to_be_visible()
+    page.wait_for_function("readLevel(750) > -38 && readLevel(4500) > -38")
+    mids, air = [page.locator("#meters button").nth(i) for i in (2, 4)]
+    mids.tap()
+    expect(mids).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#mix-note")).to_contain_text("400–1000 Hz")
+    page.wait_for_function("readLevel(750) - readLevel(4500) > 19")
+    air.tap()
+    expect(mids).to_have_attribute("aria-pressed", "false")
+    page.wait_for_function("readLevel(4500) - readLevel(750) > 14")
+    air.tap()
+    page.wait_for_function("Math.abs(readLevel(750) - readLevel(4500)) < 3")
+    level = page.locator("#brightness")
+    level.press("Home")
+    expect(page.locator("#brightness-value")).to_have_text("0%")
+    page.wait_for_function("""() => {
+        const pixels = document.querySelector('#leds').getContext('2d').getImageData(0,0,500,1).data;
+        return pixels.every((v,i) => i%4===3 || v===0);
+    }""")
+    level.press("End")
+    page.locator("#sound").tap()
+    expect(page.locator("#sound")).to_have_attribute("aria-pressed","false")
+    page.wait_for_timeout(200)
+    page.locator("#sound").tap()
+    page.wait_for_function("readLevel(750) > -38 && readLevel(4500) > -38")
+    page.locator("#eject-track").tap()
+    expect(page.locator("#open-track")).to_be_visible()
+    assert page.evaluate("released") == 1
+    picker.set_input_files(track)
+    page.wait_for_function("readLevel(750) > -38 && readLevel(4500) > -38")
+    air.tap()
+    page.locator("#lights .return").tap()
+    expect(page.locator("#home")).to_be_visible()
+    assert page.evaluate("released") == 2
+    page.go_back()
+    expect(page.locator("#meters [aria-pressed='true']")).to_have_count(0)
+    expect(page.locator("#open-track")).to_be_visible()
+    picker.set_input_files(dict(track, buffer=b"not an audio file"))
+    expect(page.locator("#mix-note")).to_contain_text("play this file")
+    expect(page.locator("#open-track")).to_be_visible()
+    assert not errors and not uploads, (errors, uploads)
+    page.close()
 
 
 def exercise(browser, url):
@@ -293,6 +400,7 @@ def main():
             try:
                 with sync_playwright() as playwright:
                     browser = playwright.chromium.launch(args=["--enable-unsafe-swiftshader"])
+                    check_mixer(browser, url)
                     exercise(browser, url)
                     touch(browser, url)
                     shading(browser, url)
