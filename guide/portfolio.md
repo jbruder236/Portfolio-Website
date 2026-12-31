@@ -77,6 +77,18 @@ stop code, before byte padding or storage of the decoding tree. For these
 short words the file overhead can outweigh the savings. **Unpack** decodes
 the bits, reverses move-to-front and reconstructs the sorted rows.
 
+Tap a row on the left page, or drag down the column to change rows. With
+the scene focused, Up and Down change the selection and Enter clears it.
+Swipe across the paper, tap its folded corner or use Left and Right to turn
+the page. Try row six of BANANA. The middle A becomes rank 3, then the
+code 110 across bits 15 through 17. On the last page the highlight returns
+to the fourth letter. The $ leaves the word during decoding.
+
+The pages bend about the binding in [paper.js](../docs/portfolio/paper.js).
+Their two faces use separate spreads. Updating a row leaves the surrounding
+workshop lighting in place. Reduced motion skips the turn. The page and pencil
+effects were cut and mixed from original Sound foley.
+
 ## Sound Lighting
 
 Tap the monitor or the board under it. Select one of six meters to listen through that

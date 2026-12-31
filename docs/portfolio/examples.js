@@ -69,6 +69,47 @@ export function encodeWord(word) {
   return { rows, result, ranks, codes, bits, restored };
 }
 
+// Tag an occurrence by its rotation, not by the letter. In particular,
+// the three A's of BANANA have different destinations on the way back.
+// The last byte of a rotation precedes its first byte in the original.
+export function traceByte(example, index) {
+  const { rows, result, ranks, codes, restored } = example;
+  const row = rows[index];
+  if (!row || !restored) return null;
+  const origin = (2 * row.length - 2 - row.indexOf("$")) % row.length;
+  const rank = ranks[index];
+  const code = codes.get(rank);
+  const offset = ranks.slice(0, index).reduce((n, r) => n + codes.get(r).length, 0);
+  const symbol = result[index];
+  const position = origin === restored.length ? "the end marker" : "letter " + (origin + 1);
+  const explanation = [
+    "Row " + (index + 1) + " ends in " + symbol + ". It came from " + position + ". Follow it to Rank.",
+    rank === 0
+      ? symbol + " repeats immediately, so its rank is 0. Look for that rank in Pack."
+      : symbol + " is at rank " + rank + ". Move it to the front, then look for " + rank + " in Pack.",
+    "Rank " +
+      rank +
+      " becomes " +
+      code +
+      ". " +
+      (code.length === 1
+        ? "It takes bit " + (offset + 1)
+        : "It fills bits " + (offset + 1) + "–" + (offset + code.length)) +
+      ".",
+    symbol === "$"
+      ? "The $ locates the original row. It drops out of the restored word."
+      : code +
+        " decodes to rank " +
+        rank +
+        ". Undoing the moves and sort puts " +
+        symbol +
+        " back at " +
+        position +
+        ".",
+  ];
+  return { index, origin, symbol, rank, code, offset, explanation };
+}
+
 const gradients = {
   warm: [
     [255, 75, 17],

@@ -181,12 +181,13 @@ export function createModel(draft = false) {
   function oval(x, y, z, w, h, d, c, f = 0, rot = identity) {
     stamp(ball, vec(x, y, z), vec(w, h, d), c, f, rot);
   }
-  function panel(x, y, z, w, h, tile, rot = identity, c = 0xffffff) {
+  function panel(x, y, z, w, h, tile, rot = identity, c = 0xffffff, screen = null) {
     stamp(card, vec(x, y, z), vec(w, h, 1), c, tile, rot);
-    // Keep only the two interactive panel transforms. The whole room can
+    // Keep only the interactive panel transforms. The whole room can
     // still draw as a single mesh, and picks match the actual tilted faces.
     if (tile === paint.monitor) screens.monitor = matrix.clone().invert();
     if (tile === paint.pixels) screens.board = matrix.clone().invert();
+    if (screen) screens[screen] = matrix.clone().invert();
   }
   function rod(a, b, r, c = 0x8890a1, f = paint.metal, segments = r > 0.056 ? 24 : r > 0.024 ? 15 : 9) {
     if (draft && r < 0.006) return;
@@ -312,7 +313,7 @@ export function createModel(draft = false) {
   }
   function finish() {
     const g = new T.BufferGeometry();
-    if (screens.monitor || screens.board) g.userData.screens = screens;
+    if (Object.keys(screens).length) g.userData.screens = screens;
     g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
     g.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
     g.setAttribute("paint", new T.Uint8BufferAttribute(paints, 4, false));

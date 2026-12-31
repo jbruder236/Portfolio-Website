@@ -326,6 +326,15 @@ output,
   overflow-wrap: anywhere;
   line-height: 1.3;
 }
+#compression output mark {
+  color: #fff9ea;
+  background: #24947e77;
+  outline: 1px solid #7aeed3;
+  border-radius: 2px;
+}
+body.detail[data-page="compression"] #garage {
+  touch-action: none;
+}
 #compression .transform svg {
   flex: none;
 }
@@ -1060,7 +1069,7 @@ body.detail:not([data-page="arcade"]) canvas {
     font-size: 14px;
   }
   #word {
-    width: 10ch;
+    width: calc(9ch + 17px);
     padding: 9px 6px;
     font-size: 16px;
   }
@@ -1262,7 +1271,7 @@ body.detail:not([data-page="arcade"]) canvas {
   }
   #word {
     font-size: 16px;
-    width: 10ch;
+    width: calc(9ch + 17px);
     padding: 8px 5px;
   }
   .transform output {

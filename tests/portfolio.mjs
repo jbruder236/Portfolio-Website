@@ -8,6 +8,7 @@ import {
   bandInk,
   edges,
   encodeWord,
+  traceByte,
   readBack,
 } from "../docs/portfolio/examples.js";
 import { steering, timing } from "../docs/portfolio/fieldnotes.js";
@@ -67,6 +68,34 @@ test("the notebook packs and decodes the actual ranks, including repeats and the
         Array.from(codes.values()).every((b) => a === b || !b.startsWith(a)),
       ),
     );
+  }
+});
+
+test("a traced occurrence follows the same source letter and exact code, even across a byte boundary", () => {
+  const x = encodeWord("BANANA");
+  const picked = traceByte(x, 5);
+  assert.equal(picked.origin, 3, "the middle A maps back to position four");
+  assert.equal(picked.symbol, "A");
+  assert.equal(picked.rank, 3);
+  assert.equal(picked.offset, 14);
+  assert.equal(picked.code, "110");
+  assert.equal(traceByte(x, -1), null);
+  assert.equal(traceByte(encodeWord(""), 0), null);
+  for (const word of ["A", "BANANA", "ALGORITHM", "MISSISSIP", "ABCDEFGHI", "ZZZZZZZZZ", "TATTOO"]) {
+    const example = encodeWord(word),
+      origins = new Set();
+    let offset = 0;
+    for (const [i, row] of example.rows.entries()) {
+      const selected = traceByte(example, i);
+      origins.add(selected.origin);
+      assert.equal(selected.symbol, row.at(-1));
+      assert.equal((word + "$")[selected.origin], selected.symbol);
+      assert.equal(selected.offset, offset);
+      offset += selected.code.length;
+      assert.equal(example.bits.slice(selected.offset, offset), selected.code);
+    }
+    assert.equal(origins.size, word.length + 1);
+    assert.equal(example.bits.slice(offset), example.codes.get(17));
   }
 });
 

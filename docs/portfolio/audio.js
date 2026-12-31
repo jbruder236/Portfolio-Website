@@ -160,6 +160,9 @@ export function setupSound(button) {
     stop,
     sequence = 0;
   const actions = {
+    forward: [0, 0.723, 0.105, 1.1, "paper"],
+    backward: [0.75, 0.701, 0.093, 1.066, "paper"],
+    pencil: [1.5, 0.475, 0.093, 1.3, "paper"],
     headUp: [0, 1, 0.24, 1, "actuator"],
     headDown: [1, 1, 0.24, 1, "actuator"],
     steps: [0, 1.5, 0.27, 1.04],
@@ -186,7 +189,9 @@ export function setupSound(button) {
     endMovement();
     const id = sequence;
     const [start, length, level, rate, sheet] = actions[key];
-    const file = sheet === "actuator" ? "./outside/actuator.mp3" : sheet === "trail" ? "./road/trail.mp3" : "./movement.mp3";
+    const file =
+      { actuator: "./outside/actuator.mp3", trail: "./road/trail.mp3", paper: "./paper.mp3" }[sheet] ||
+      "./movement.mp3";
     try {
       if (!movements.has(file)) movements.set(file, buffer(file));
       const data = await movements.get(file);
@@ -490,6 +495,7 @@ export function setupSound(button) {
     if (!el || el.matches("#popups,#seat,#tent,#night,#lookout,#bodywork") || (e.defaultPrevented && el.matches(".pin,#road .return")))
       return;
     const hash = el.hash;
+    if (el.closest("#stages")) return;
     if (el.id === "panel-test" || el.dataset.part) return void action("push");
     if (
       hash === "#arcade" ||
@@ -505,6 +511,7 @@ export function setupSound(button) {
     engine,
     headlights: (raised) => action(raised ? "headUp" : "headDown"),
     mechanical: () => action("push"),
+    paper: (direction) => action(direction === 0 ? "pencil" : direction > 0 ? "forward" : "backward"),
     latch: () => click(2),
     trail: action,
     visit,

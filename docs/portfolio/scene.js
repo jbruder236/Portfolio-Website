@@ -77,7 +77,7 @@ const compact = matchMedia("(max-aspect-ratio: 1/1)");
 const canvas = document.querySelector("#garage");
 const gl = canvas.getContext("webgl2", { alpha: false, antialias: false });
 
-export function startScene({ sound, mixer, initial, word, play, fallback }) {
+export function startScene({ sound, mixer, initial, word, mark, play, fallback }) {
   if (!gl) return null;
   let current = initial,
     invalidate = request,
@@ -89,6 +89,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
   let previous, transition, lastPose;
   const angle = document.querySelector("#rig-view");
   const desk = document.querySelector("#lights");
+  const notebook = document.querySelector("#compression");
   const about = document.querySelector("#about");
   const fit = document.querySelector("#bodywork"),
     ride = document.querySelector("#ride-gs");
@@ -293,6 +294,20 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
           bottom: cy + 0.31 * zoom * h,
         };
       }
+      if (current === "compression") {
+        // Bounds of the open covers in film heights. Leave space at the
+        // head of the frame for the top corner as it follows the rings.
+        const w = canvas.clientWidth,
+          h = canvas.clientHeight;
+        const panel = notebook.getBoundingClientRect();
+        const top = (document.querySelector("header").getBoundingClientRect().bottom + 3) / h;
+        const left = compact.matches ? 0.032 : Math.max(0.42, panel.right / w + 0.018);
+        const right = compact.matches ? 0.968 : 0.97;
+        const bottom = compact.matches ? Math.max(top + 0.17, panel.top / h - 0.012) : 1 - 0.54 * top;
+        const zoom = (next.zoom = Math.min(1.205, (aspect * (right - left)) / 0.712, (bottom - top) / 0.524));
+        next.x = 0.5 - (left + right) / 2 - (0.014 * zoom) / aspect;
+        next.y = 0.5 - (top + bottom) / 2 + 0.032 * zoom;
+      }
       if (rig) {
         // The control panel changes height with type size and browser chrome.
         // Fit the complete object in the part of the canvas left for it.
@@ -456,12 +471,46 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
       },
     });
   }
+  let book,
+    openingBook,
+    trace = null;
+  const reading = () => current === "compression" && !transition && !lost && !paused;
+  function prepareBook() {
+    if (book) return book.open(word, step, trace);
+    if (openingBook || !screens?.book) return;
+    openingBook = import("./paper.js")
+      .then(({ openBook }) => {
+        book = openBook({
+          canvas,
+          room,
+          screen: screens.book,
+          mark,
+          enabled: reading,
+          reduce,
+          sound,
+          rayAt(e) {
+            const { left, top, width, height } = canvas.getBoundingClientRect();
+            raycaster.setFromCamera(
+              { x: (2 * (e.clientX - left)) / width - 1, y: 1 - (2 * (e.clientY - top)) / height },
+              lens,
+            );
+            return raycaster.ray.clone();
+          },
+        });
+        if (current === "compression") book.open(word, step, trace);
+      })
+      .catch((err) => {
+        openingBook = null;
+        console.warn("Notebook preview", err);
+      });
+  }
   function visit() {
     for (const [name, site] of sites) if (name !== current) site.world?.leave();
     const site = sites.get(current);
     if (!site) {
       if (!room) enterRoom();
       if (current === "about") prepareBike();
+      if (current === "compression") prepareBook();
       inspector.select(fullRoom ? "home" : current);
       return;
     }
@@ -533,6 +582,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
       }
       body.classList.remove("outdoors");
       if (transition) invalidate();
+      if (current === "compression") book?.draw(time);
       if (assembly?.draw(time, reduce.matches || current !== "about", current !== "about")) invalidate();
       const still = reduce.matches || (current === "arcade" && inspector.software);
       const seconds = still ? 0 : time / 1000;
@@ -568,6 +618,10 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
   function select(name, recenter = false) {
     look.stop();
     press = null;
+    if (current === "compression" && name !== current && book) {
+      book.close();
+      paintWord(texture, word, step);
+    }
     if (current === "about" || current === "lights") canvas.style.cursor = "";
     if (current === "lights") {
       probePress = null;
@@ -626,6 +680,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
   resize.observe(canvas);
   resize.observe(desk);
   resize.observe(about);
+  resize.observe(notebook);
   request();
   return {
     select,
@@ -643,10 +698,12 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
       if (!value && current === "arcade") inspector.show("controls", false);
       invalidate();
     },
-    write(example, page) {
+    write(example, page, selected = null) {
       word = example;
       step = page;
-      if (texture) {
+      trace = selected;
+      if (current === "compression" && book) book.write(word, step, trace);
+      else if (texture) {
         paintWord(texture, word, step);
         invalidate();
       }

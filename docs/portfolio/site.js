@@ -1,6 +1,6 @@
 import { fieldNotes } from "./fieldnotes.js";
 import { openPrint, tripKey } from "./road/journal.js";
-import { encodeWord } from "./examples.js";
+import { encodeWord, traceByte } from "./examples.js";
 import { describe, outsideKey } from "./outside/notes.js";
 import { setupSound } from "./audio.js";
 import { createMixer } from "./mixer.js";
@@ -126,23 +126,25 @@ function navigate(recenter = false) {
   }
   section.scrollTop = 0;
   setFull(false);
-  canvas.tabIndex = ["home", "lights", "arcade", "driveway", "road"].includes(page) ? 0 : -1;
+  canvas.tabIndex = ["home", "lights", "arcade", "compression", "driveway", "road"].includes(page) ? 0 : -1;
   if (room && previous && scene) canvas.focus({ preventScroll: true });
   canvas.setAttribute(
     "aria-label",
     room
       ? "Sound Lighting in the garage. Drag or use arrows to look around, pinch or press plus or minus to zoom. Escape returns to the mixer."
-      : page === "lights"
-        ? "Sound Lighting. Tap a square or use the arrow keys to read its color. In monitor view, tap the graph or press 1 to 6 to solo a band."
-      : page === "road"
-        ? "On the road. Drag or use arrows to look around, double-tap empty space or press Home to reset. Select the motorcycle to take a seat. Select the place name for the overlook. At Pine Ridge, select the tent to look out from camp."
-        : page === "driveway"
-          ? "Driveway. Drag or use arrow keys to orbit. Pinch or use plus and minus to zoom. Home resets the view. Tab to explore a vehicle."
-          : page === "about"
-            ? "Suzuki GS1150ES in the workshop. Select the bike to fit or remove its bodywork."
-            : page === "arcade"
-              ? "3D arcade cabinet. Drag or use arrows to orbit. Shift and drag to pan. Plus and minus to zoom. Home to reset. Enter to play."
-              : "3D garage. Drag or use arrow keys to look around. Pinch or press plus or minus to zoom. Home resets the view. Tab to highlighted objects or open the menu for the project list.",
+      : page === "compression"
+        ? "Notebook. Tap a row or use up and down to follow one letter. Swipe or use left and right to turn the page. Press Enter to clear the highlight."
+        : page === "lights"
+          ? "Sound Lighting. Tap a square or use the arrow keys to read its color. In monitor view, tap the graph or press 1 to 6 to solo a band."
+          : page === "road"
+            ? "On the road. Drag or use arrows to look around, double-tap empty space or press Home to reset. Select the motorcycle to take a seat. Select the place name for the overlook. At Pine Ridge, select the tent to look out from camp."
+            : page === "driveway"
+              ? "Driveway. Drag or use arrow keys to orbit. Pinch or use plus and minus to zoom. Home resets the view. Tab to explore a vehicle."
+              : page === "about"
+                ? "Suzuki GS1150ES in the workshop. Select the bike to fit or remove its bodywork."
+                : page === "arcade"
+                  ? "3D arcade cabinet. Drag or use arrows to orbit. Shift and drag to pan. Plus and minus to zoom. Home to reset. Enter to play."
+                  : "3D garage. Drag or use arrow keys to look around. Pinch or press plus or minus to zoom. Home resets the view. Tab to highlighted objects or open the menu for the project list.",
   );
   if (drive) startGame(false);
   else if (scene) scene.select(page, recenter);
@@ -211,6 +213,7 @@ copy.onclick = async () => {
 const word = $("#word"),
   stages = [...document.querySelectorAll("#stages button")];
 let stage = 0,
+  row = -1,
   example;
 const walkthrough = [
   "Burrows–Wheeler sorts the rotations. Read down the last column. The $ marks the end.",
@@ -223,25 +226,60 @@ function writeWord() {
     .toUpperCase()
     .replace(/[^A-Z]/g, "")
     .slice(0, 9);
-  const { result, ranks, bits, restored } = (example = encodeWord(word.value));
+  if (example?.restored !== word.value) {
+    row = -1;
+    example = encodeWord(word.value);
+  }
+  const { result, ranks, bits, restored } = example;
+  const selection = traceByte(example, row);
   if (!word.value) stage = 0;
   stages.forEach((button, i) => {
     button.setAttribute("aria-pressed", String(i === stage));
     button.disabled = !word.value;
   });
-  $("#process").textContent = word.value ? walkthrough[stage] : "Type up to nine letters to begin.";
+  $("#process").textContent = selection
+    ? selection.explanation[stage]
+    : word.value
+      ? walkthrough[stage]
+      : "Type up to nine letters to begin.";
   const out = $(".transform output");
   out.textContent = [result, ranks.join(" "), bits.match(/.{1,8}/g).join(" "), restored][stage];
+  if (selection) {
+    const { index, origin, offset, rank, code } = selection;
+    // Display spaces every eight bits. A single code can span two bytes.
+    const bit = (i) => i + Math.floor(i / 8);
+    const start = [index, index ? ranks.slice(0, index).join(" ").length + 1 : 0, bit(offset), origin][stage];
+    const count = [1, String(rank).length, bit(offset + code.length - 1) - bit(offset) + 1, 1][stage];
+    const value = out.textContent;
+    if (start < value.length) {
+      const mark = document.createElement("mark");
+      mark.textContent = value.slice(start, start + count);
+      out.replaceChildren(value.slice(0, start), mark, value.slice(start + count));
+    }
+  }
   $(".transform").dataset.stage = stage;
-  scene?.write(example, stage);
+  scene?.write(example, stage, selection);
 }
 word.oninput = writeWord;
 word.onfocus = () => word.select();
 stages.forEach((button, index) => {
-  button.onclick = () => {
+  const choose = () => {
+    if (stage === index || button.disabled) return;
     stage = index;
     writeWord();
   };
+  // A fast swipe on the paper can suppress the next touch click. A
+  // release inside the same control is sufficient. An ensuing click
+  // is harmless because choosing the active page is a no-op.
+  button.onpointerup = (e) => {
+    if (
+      e.isPrimary &&
+      e.pointerType === "touch" &&
+      button.contains(document.elementFromPoint(e.clientX, e.clientY))
+    )
+      choose();
+  };
+  button.onclick = choose;
 });
 writeWord();
 
@@ -331,10 +369,14 @@ function mountScene() {
         mixer,
         fallback,
         word: example,
+        mark(index) {
+          row = index;
+          writeWord();
+        },
         play,
       });
       if (!scene) fallback();
-      else if (stage) scene.write(example, stage);
+      else if (stage || row >= 0) scene.write(example, stage, traceByte(example, row));
     })
     .catch((error) => {
       console.warn("Using the static workbench", error);

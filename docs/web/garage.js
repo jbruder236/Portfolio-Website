@@ -499,6 +499,15 @@ export function createGarage(canvas, context, repaint, options = {}) {
     );
   };
   return {
+    // An exhibit attached to an existing surface shares the room depth
+    // test. Updating its artwork need not rebake the room's lighting.
+    mountOverlay(layer) {
+      scene.add(layer);
+      return () => {
+        revision++;
+        repaint();
+      };
+    },
     refreshSurface() {
       pass = 0;
     },

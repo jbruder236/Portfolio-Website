@@ -20,6 +20,8 @@ FILES = (
     "portfolio/effects.js",
     "portfolio/scene.js",
     "portfolio/bodywork.js",
+    "portfolio/paper.js",
+    "portfolio/paper.mp3",
     "portfolio/fieldnotes.js",
     "portfolio/fir.js",
     "portfolio/look.js",

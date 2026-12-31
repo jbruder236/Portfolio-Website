@@ -308,7 +308,24 @@ def check_notes(browser, url):
     page.keyboard.press("Escape")
     expect(dialog).to_be_hidden()
     expect(page.locator("#word")).to_have_value("BANANA")
+    # The three A's must remain distinct. Trace the middle one through a
+    # rank and a code that straddles the boundary between bytes two and three.
+    page.set_viewport_size({"width": 390, "height": 844})
+    scene = page.locator("#garage")
+    page.wait_for_function("document.querySelector('#garage').clientWidth === 390")
+    page.wait_for_timeout(550)
+    page.touchscreen.tap(92, 214)
+    expect(page.locator("#process")).to_contain_text("Row 6")
+    selected = page.locator(".transform output mark")
+    for value in ("3", "11 0", "A"):
+        scene.press("ArrowRight")
+        expect(selected).to_have_text(value)
+    expect(page.locator("#process")).to_contain_text("letter 4")
+    assert selected.evaluate("el => el.previousSibling.textContent") == "BAN"
+    scene.press("ArrowLeft")
+    expect(selected).to_have_text("11 0")
     page.locator("#word").fill("ALGORITHM")
+    expect(selected).to_have_count(0)
     page.locator("#stages button").nth(2).click()
     for w, h in sizes:
         page.set_viewport_size({"width": w, "height": h})
@@ -340,6 +357,7 @@ def exercise(browser, url):
         r.endswith(("/bench-tall.webp", "/side.webp", "/card.webp", "/header.webp", "/visibility.webp"))
         for r in requests
     ), "The garage should not load the full-size cabinet artwork"
+    assert not any(r.endswith(("/paper.js", "/paper.mp3")) for r in requests)
 
     # Tap the screen mesh outside its HTML marker.
     box = light.bounding_box()
