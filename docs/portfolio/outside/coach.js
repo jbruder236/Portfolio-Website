@@ -1,16 +1,5 @@
-import {
-  box,
-  batch,
-  cylinder,
-  drawing,
-  extrude,
-  finish,
-  group,
-  half,
-  hose,
-  rod,
-  seed,
-} from "../arcade/parts.js";
+import { drawing, finish, group, seed } from "../arcade/parts.js";
+import { cabover } from "./cabover.js";
 import { shell } from "./coach-shell.js";
 import { vehicle, equipment } from "./notes.js";
 import { furnishings } from "./cabin.js";
@@ -34,77 +23,6 @@ function veneer(color) {
   });
   return finish(color, 0.78, 0.03, { map });
 }
-function cabover(root, m) {
-  const frame = group(root);
-  const { wood, ply, iron, black, rim } = m;
-  const band = [
-    [2.867, 2.117],
-    [3.019, 2.131],
-    [3.172, 2.163],
-    [3.254, 2.284],
-    [3.267, 2.428],
-    [3.209, 2.591],
-    [2.93, 3.069],
-    [2.816, 3.144],
-    [2.702, 3.177],
-  ];
-  // Laminations follow the original nose radius. The middle stays open
-  // so the sistered rails and the cross members are visible from above.
-  for (const s of [-1, 1]) {
-    const brace = extrude(
-      frame,
-      ply,
-      [...band, [2.304, 3.151], [2.384, 3.072], [2.761, 2.996], [3.129, 2.353], [2.843, 2.239]],
-      0.056,
-      0.004,
-    );
-    brace.rotation.y = -half;
-    brace.position.x = 1.169 * s;
-    for (let i = 0; i < 3; i++)
-      hose(
-        frame,
-        i === 2 ? ply : wood,
-        band.map(([z, y]) => [s * (1.083 + i * 0.022), y, z]),
-        0.022,
-        false,
-        38,
-        6,
-      );
-    const beam = box(frame, wood, s * 1.069, 2.548, 2.554, 0.073, 0.08, 1.451, 0.003);
-    beam.rotation.x = 0.585;
-    for (const y of [2.143, 3.129]) box(frame, wood, 1.091 * s, y, 2.226, 0.11, 0.076, 1.435, 0.006);
-    for (const z of [1.541, 1.79, 2.32]) box(frame, ply, 1.095 * s, 2.594, z, 0.066, 0.93, 0.058, 0.004);
-    for (let j = 0; j < 5; j++) {
-      const [z, y] = band[j + 1];
-      rod(frame, iron, [1.159 * s, y, z - 0.034], [1.217 * s, y, z - 0.034], 0.009, 6);
-    }
-  }
-  for (const [z, y] of [
-    [1.59, 2.16],
-    [2.137, 2.16],
-    [2.66, 2.16],
-    [3.066, 2.171],
-    [3.188, 2.404],
-    [3.04, 2.725],
-    [2.862, 3.052],
-    [2.694, 3.132],
-    [1.865, 3.131],
-  ]) {
-    box(frame, wood, 0, y, z, 2.257, 0.067, 0.072, 0.005);
-    for (const s of [-1, 1]) {
-      box(frame, rim, s * 1.002, y + 0.036, z, 0.121, 0.005, 0.052);
-      for (let i = 0; i < 2; i++)
-        cylinder(frame, iron, s * (0.977 + i * 0.054), y + 0.041, z, 0.007, 0.008, 8);
-    }
-  }
-  box(frame, ply, 0, 2.119, 2.324, 2.289, 0.017, 1.611);
-  box(frame, ply, 0, 2.646, 1.545, 2.301, 1.083, 0.037);
-  for (let j = 0; j < 8; j++) box(frame, wood, 0.265 * j - 0.933, 2.139, 2.359, 0.04, 0.046, 1.374);
-  for (let j = 1; j < 5; j++)
-    box(frame, wood, j * 0.433 - 1.087, 2.974, 2.896, 0.037, 0.431, 0.057).rotation.x = -0.531;
-  return batch(frame);
-}
-
 export function coachmen() {
   const root = group();
   const m = {
@@ -125,6 +43,7 @@ export function coachmen() {
   };
   const skin = shell(root, m);
   let frame,
+    damaged,
     interior,
     cables,
     lit = true;
@@ -225,7 +144,7 @@ export function coachmen() {
       center: [0, 2.632, 2.5],
       distance: 4.884,
       yaw: -0.732,
-      pitch: 0.351,
+      pitch: 0.267,
       height: 2.684,
       width: 3.81,
       orbit: 1.83,
@@ -263,6 +182,7 @@ export function coachmen() {
     const first = key === "frame";
     if (first && !frame) frame = cabover(root, m);
     if (frame) frame.visible = first;
+    if (damaged) damaged.visible = false;
     const open = vehicle(key) === "rv" && !first && key !== "rv";
     const detail = equipment.includes(key);
     skin.outside.visible = !detail;
@@ -283,9 +203,11 @@ export function coachmen() {
     select,
     test: (index) => cables?.test(index),
     update: (now, reduce) => cables?.update(now, reduce),
-    cover(value) {
-      skin.nose.visible = value;
-      frame.visible = !value;
+    cover(stage) {
+      if (stage === "before" && !damaged) damaged = cabover(root, m, true);
+      if (damaged) damaged.visible = stage === "before";
+      skin.nose.visible = stage === "skin";
+      frame.visible = stage === "frame";
     },
     light(on) {
       lit = on;

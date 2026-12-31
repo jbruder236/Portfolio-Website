@@ -68,6 +68,28 @@ body[data-page="driveway"] main #driveway:not(#home) {
   background: #ed6220;
   border-color: #ed6220;
 }
+#repair:not([hidden]) {
+  display: flex;
+  border-radius: 999px;
+  border: 1px solid #ffe9d052;
+  background: #171826cc;
+}
+#repair button {
+  background: transparent;
+  color: #fff3e1;
+  padding: 0 clamp(9px, 0.86vw, 14px);
+}
+#repair button:hover {
+  background: #ffffff24;
+}
+#repair button[aria-pressed="true"] {
+  background: #fff6ec;
+  color: #201610;
+}
+body:not(.outdoors) #repair:not([hidden]),
+body.yard-error #repair:not([hidden]) {
+  display: none;
+}
 .yard-actions a {
   min-height: 44px;
   font-weight: 620;

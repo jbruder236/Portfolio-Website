@@ -50,14 +50,15 @@ The pace is for visualization and the model is not to service tolerances.
 ## Coachmen Freedom
 
 [Open the RV](http://127.0.0.1:8080/#driveway/rv). The three markers lead to the
-cab-over, house and electrical bay. **Show skin** and **Show frame** let you
-compare the exterior with the woodwork from the same angle.
+cab-over, house and electrical bay. Choose **Before**, **Frame** or **Skin**
+to compare the separated veneers, rebuilt curve and exterior. Switching
+stages keeps your viewing angle and zoom.
 
 ![Exposed framing over the cab](images/driveway-frame.webp)
 
 | View | Fragment |
 | --- | --- |
-| Cab-over frame and outer skin | `#driveway/rv/frame` |
+| Cab-over damage, framing and outer skin | `#driveway/rv/frame` |
 | Side cutaway | `#driveway/rv/house` |
 | Interior from the cab | `#driveway/rv/aisle` |
 | Double sink and green tile | `#driveway/rv/galley` |

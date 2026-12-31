@@ -124,10 +124,16 @@ def phone(browser, url):
     pin("rv/frame").tap()
     stop(page, "frame")
     wood = page.locator("#garage").screenshot()
+    page.tap('#repair [data-layer="before"]')
+    expect(page.locator("#driveway p")).to_contain_text("Water got behind")
+    before = page.locator("#garage").screenshot()
+    assert image_change(page, wood, before) > 0.5
     page.tap("#cladding")
     expect(page.locator("#cladding")).to_have_attribute("aria-pressed", "true")
-    assert page.locator("#garage").screenshot() != wood
-    page.tap("#cladding")
+    assert image_change(page, page.locator("#garage").screenshot(), wood) > 0.5
+    page.tap('#repair [data-layer="frame"]')
+    expect(page.locator('#repair [aria-pressed="true"]')).to_have_count(1)
+    assert image_change(page, page.locator("#garage").screenshot(), wood) < 0.5
     page.tap("#next-stop")
     stop(page, "house")
     pin("rv/aisle").tap()

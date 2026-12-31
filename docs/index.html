@@ -302,7 +302,11 @@
         <p>Under the hood of my Volvo and inside a Coachmen restoration.</p>
         <div class="yard-actions">
           <button id="panel-test" hidden>Test panel</button>
-          <button id="cladding" aria-pressed="false" hidden><span>Show skin</span></button>
+          <div id="repair" role="group" aria-label="Cab-over repair stage" hidden>
+            <button data-layer="before" aria-pressed="false">Before</button>
+            <button data-layer="frame" aria-pressed="true">Frame</button>
+            <button data-layer="skin" aria-pressed="false" id="cladding">Skin</button>
+          </div>
           <button id="ignition" aria-pressed="false" hidden><i></i><span>Start engine</span></button>
           <button id="cabin-light" aria-pressed="true" hidden><i></i><span>Lights off</span></button>
           <a id="next-stop" href="#driveway/volvo"

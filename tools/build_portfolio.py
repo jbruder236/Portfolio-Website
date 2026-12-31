@@ -50,6 +50,7 @@ FILES = (
     "portfolio/outside/volvo.js",
     "portfolio/outside/redblock.js",
     "portfolio/outside/coach.js",
+    "portfolio/outside/cabover.js",
     "portfolio/outside/coach-shell.js",
     "portfolio/outside/pressings.js",
     "portfolio/outside/tracer.js",

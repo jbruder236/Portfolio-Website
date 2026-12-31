@@ -24,7 +24,7 @@ const stops = {
   ],
   frame: [
     "Above the cab",
-    "The old skin came off to expose water damage. New wood follows the curve of the nose and ties the overhang back into the sidewalls.",
+    "I cut new plywood to follow the curve of the nose. Compare the original damage, the new framing and the skin from the same angle.",
   ],
   house: [
     "Inside the RV",
@@ -58,6 +58,12 @@ const stops = {
     "The galley",
     "I wrapped the dark green tile around the corner of the sink. Try the light switch and watch the reflection change in the steel and glass.",
   ],
+};
+export const frameStory = {
+  before:
+    "Water got behind the skin. The plywood separated at the curved ends and the underside came apart in strips.",
+  frame: stops.frame[1],
+  skin: "The trim follows the rebuilt curve. Look under the window to see where the new lower rail disappears behind the skin.",
 };
 export const equipment = ["battery", "inverter", "breakers", "monitor"];
 const walk = {
@@ -101,12 +107,13 @@ export function describe(section) {
   const labels = {
     driveway: "Volvo 240",
     rv: "See the frame",
+    frame: "Inside",
     volvo: "Trace the spark",
     monitor: "Exterior",
     cooling: "Engine bay",
   };
   link.querySelector("span").textContent = labels[key] || stops[next][0];
-  section.querySelector("#cladding").hidden = key !== "frame";
+  section.querySelector("#repair").hidden = key !== "frame";
   section.querySelector("#panel-test").hidden = key !== "monitor";
   section.querySelector("#ignition").hidden = type !== "volvo";
   section.querySelector("#cabin-light").hidden = !["house", "aisle", "galley", "power"].includes(key);
