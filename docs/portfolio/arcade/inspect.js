@@ -123,6 +123,7 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play, 
     (e) => {
       if (
         !active() ||
+        document.querySelector("dialog[open]") ||
         !["controls", "pedals", "shifter"].includes(part) ||
         e.shiftKey ||
         e.metaKey ||

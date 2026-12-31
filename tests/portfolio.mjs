@@ -10,8 +10,34 @@ import {
   encodeWord,
   readBack,
 } from "../docs/portfolio/examples.js";
+import { steering, timing } from "../docs/portfolio/fieldnotes.js";
 import { fitOut } from "../docs/portfolio/drafting.js";
 import { buildWorkshop } from "../docs/web/workshop.js";
+
+test("the arcade calibration follows the Arduino integer step and clips to the configured range", () => {
+  const raw = [0, 189, 512, 523, 524, 525, 635, 1023];
+  assert.deepEqual(raw.map(steering), [-350, -349, -71, -61, 60, 60, 154, 350]);
+  for (let v = 1; v <= 1023; v++) {
+    assert.ok(steering(v) >= steering(v - 1));
+    assert.ok(Math.abs(steering(v)) >= 60);
+  }
+});
+
+test("the timing demonstration holds ordered packets and identifies misses past the buffer ceiling", () => {
+  for (let spread = 0; spread <= 100; spread++) {
+    const { delay, frames } = timing(spread);
+    assert.equal(delay, Math.min(83, Math.max(17, spread + 4)));
+    assert.equal(frames.length, 16);
+    assert.equal(
+      frames.some((f) => f.arrival > f.due),
+      spread > 83,
+    );
+    for (let i = 1; i < frames.length; i++) {
+      assert.ok(frames[i].arrival > frames[i - 1].arrival);
+      assert.ok(Math.abs(frames[i].due - frames[i - 1].due - 1000 / 60) < 1e-8);
+    }
+  }
+});
 
 test("the notebook reads the last column of sorted rotations, including the marker", () => {
   assert.deepEqual(transform("BANANA"), {

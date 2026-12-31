@@ -69,6 +69,7 @@
         #about a[href="#road"],
         .hint,
         .live-only,
+        .read-notes,
         .demo,
         #copy {
           display: none !important;
@@ -96,6 +97,9 @@
         <circle cx="12" cy="12" r="9.6" />
         <circle cx="12" cy="12" r="2" />
         <path d="M3 10h18M4 14q6-1 6 7m10-7q-6-1-6 7" />
+      </symbol>
+      <symbol id="book" viewBox="0 0 24 24">
+        <path d="M12 6q-4-3-10-1v13q6-2 10 1 4-3 10-1V5q-6-2-10 1Zm0 0v13" />
       </symbol>
       <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
       <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
@@ -157,6 +161,65 @@
           <svg><use href="#expand" /></svg><span>Full screen</span>
         </button>
       </div>
+    </dialog>
+    <dialog id="field-notes" aria-labelledby="notebook-title">
+      <div class="paper-head">
+        <span id="folio"></span><span id="notebook-title"></span>
+        <button id="close-notes" aria-label="Close build notes" autofocus><svg><use href="#close" /></svg></button>
+      </div>
+      <article data-notes="lights">
+        <h2>Keeping the beat over Wi‑Fi<span>.</span></h2>
+        <p>My laptop sends the Pi 60 updates a second. The LEDs need a steady rhythm, but Wi‑Fi can deliver several updates in a burst. Drag the slider to see when the buffer runs out.</p>
+        <figure>
+          <figcaption>Timing example <output id="delay" for="spread"></output></figcaption>
+          <svg id="timeline" aria-hidden="true" viewBox="0 0 424 98"></svg>
+          <div class="setting">
+            <label for="spread">Arrival spread</label>
+            <input type="range" id="spread" min="0" max="100" value="42" />
+            <output id="network" for="spread"></output>
+          </div>
+          <div class="reading" id="punctual" role="status"></div>
+        </figure>
+        <h3>A little time in reserve</h3>
+        <p>In one test, all 600 updates arrived. The longest gap was 83 milliseconds. Playing each one immediately would make the lights hesitate, then rush to catch up.</p>
+        <p>I gave the Pi a short buffer. It measures the spread of recent arrivals and adjusts its delay between 17 and 83 ms. In a 20-second check, the strip used 59.99 distinct updates per second.</p>
+        <a class="evidence" href="https://github.com/jbruder236/Sound-Lighting-Project/blob/feature/aurora-web-studio/docs/spectrum.md#L430-L438" target="_blank" rel="noopener"><svg><use href="#github" /></svg>Read the test log <svg><use href="#external" /></svg></a>
+      </article>
+      <article data-notes="arcade">
+        <h2>Giving the wheel a center<span>.</span></h2>
+        <p>The wheel and both pedals each turn a potentiometer. I kept all three and used an Arduino Leonardo to make the PC see an XInput controller.</p>
+        <figure>
+          <figcaption>Steering calibration <output id="stick" for="wheel-reading"></output></figcaption>
+          <svg id="transfer" aria-hidden="true" viewBox="0 0 424 114"></svg>
+          <div class="setting">
+            <label for="wheel-reading">A0 reading</label>
+            <input type="range" id="wheel-reading" min="0" max="1023" value="635" />
+            <output id="analog" for="wheel-reading"></output>
+          </div>
+          <div class="reading" id="wheel-note" role="status"></div>
+        </figure>
+        <h3>Try the middle of the turn</h3>
+        <p>The wheel was a little off center. My sketch shifts the reading, then jumps across the joystick’s dead zone so a small turn registers. Move slowly past the center to see the step.</p>
+        <p>The pedals use separate triggers. Their useful travel runs from 42 to 825 on the 10-bit scale, so I mapped that shorter span to the whole trigger range.</p>
+        <a class="evidence" href="https://github.com/jbruder236/arcade/blob/main/arcade.ino#L102-L153" target="_blank" rel="noopener"><svg><use href="#github" /></svg>Read the Arduino sketch <svg><use href="#external" /></svg></a>
+      </article>
+      <article data-notes="compression">
+        <h2>Why sort a word to shrink it<span>?</span></h2>
+        <p>Sorting the rotations keeps the letter count the same. It brings letters with similar neighbors together. In the next step, each time a letter repeats, its rank is zero.</p>
+        <figure>
+          <figcaption>Message bits <output id="payload" for="try-word"></output></figcaption>
+          <svg id="bit-count" aria-hidden="true" viewBox="0 0 424 98"></svg>
+          <div class="setting">
+            <label for="try-word">Test word</label>
+            <input type="text" maxlength="9" autocapitalize="characters" enterkeyhint="done" id="try-word" autocomplete="off" spellcheck="false" />
+          </div>
+          <div class="reading" id="restored" role="status"></div>
+        </figure>
+        <h3>What the bars leave out</h3>
+        <p>Compare AAAAAA with ABCDEF. Huffman coding can give a frequent rank a very short code. The orange bar includes the stop code, but a file also needs byte padding and the code table.</p>
+        <p>I drew every rotation in the notebook so you can see the sort. In Python I sort the starting positions instead, which saves me from storing a copy of the whole message for every row.</p>
+        <a class="evidence" href="https://github.com/jbruder236/M-SEC_Compression_Algorithm/blob/main/M-SEC_Algorithm.py#L226-L290" target="_blank" rel="noopener"><svg><use href="#github" /></svg>Read the Python implementation <svg><use href="#external" /></svg></a>
+      </article>
     </dialog>
     <main>
       <section id="home">
@@ -254,12 +317,13 @@
           </div>
         </div>
         <div class="actions">
+          <a href="#lights/notes" class="read-notes" aria-haspopup="dialog" aria-label="Build notes"><svg><use href="#book" /></svg><span><span class="long-label">Build notes</span><span class="brief-label">Notes</span></span></a>
           <a
+            aria-label="View source on GitHub" class="code-link"
             href="https://github.com/jbruder236/Sound-Lighting-Project/tree/feature/aurora-web-studio"
             target="_blank"
             rel="noopener"
-            ><svg><use href="#github" /></svg>View source <svg><use href="#external" /></svg
-          ></a>
+            ><svg><use href="#github" /></svg><span>Code</span></a>
           <a href="#arcade"
             >Next project <svg><use href="#arrow" /></svg
           ></a>
@@ -286,9 +350,9 @@
           <button id="play" class="primary live-only" aria-haspopup="dialog">
             <svg><use href="#drive" /></svg>Play Garage Seven
           </button>
-          <a href="https://github.com/jbruder236/arcade" target="_blank" rel="noopener"
-            >View source <svg><use href="#external" /></svg
-          ></a>
+          <a href="#arcade/notes" class="read-notes" aria-haspopup="dialog" aria-label="Build notes"><svg><use href="#book" /></svg><span><span class="long-label">Build notes</span><span class="brief-label">Notes</span></span></a>
+          <a aria-label="View source on GitHub" class="code-link" href="https://github.com/jbruder236/arcade" target="_blank" rel="noopener"
+            ><svg><use href="#github" /></svg><span>Code</span></a>
         </div>
         <a href="#compression" class="arcade-next"
           >Next project <svg><use href="#arrow" /></svg
@@ -327,9 +391,9 @@
           The compressor uses the Burrows–Wheeler transform, move-to-front coding and Huffman coding.
         </p>
         <div class="actions">
-          <a href="https://github.com/jbruder236/M-SEC_Compression_Algorithm" target="_blank" rel="noopener"
-            ><svg><use href="#github" /></svg>View source <svg><use href="#external" /></svg
-          ></a>
+          <a href="#compression/notes" class="read-notes" aria-haspopup="dialog" aria-label="Build notes"><svg><use href="#book" /></svg><span><span class="long-label">Build notes</span><span class="brief-label">Notes</span></span></a>
+          <a aria-label="View source on GitHub" class="code-link" href="https://github.com/jbruder236/M-SEC_Compression_Algorithm" target="_blank" rel="noopener"
+            ><svg><use href="#github" /></svg><span>Code</span></a>
           <a href="#lights"
             >Next project <svg><use href="#arrow" /></svg
           ></a>

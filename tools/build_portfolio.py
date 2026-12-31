@@ -18,6 +18,7 @@ FILES = (
     "portfolio/site.js",
     "portfolio/mixer.js",
     "portfolio/scene.js",
+    "portfolio/fieldnotes.js",
     "portfolio/fir.js",
     "portfolio/look.js",
     "portfolio/drafting.js",

@@ -37,6 +37,22 @@ Reduced motion removes camera transitions, momentum and animated lighting.
 Without WebGL 2, a rendered image replaces the scene and the list still works.
 Without JavaScript the page presents the sections in reading order.
 
+## Build notes
+
+Open the book on any project for a short interactive explanation and its
+source. The links `#lights/notes`, `#arcade/notes` and `#compression/notes`
+also work as starting points. Close the note to return to the same demo.
+
+- Vary the spread of packet arrivals to see a 60 Hz queue miss its deadlines.
+  The sequence is illustrative. The measurements in the text come from the
+  linked test log.
+- Move the 10-bit steering input past 523 to see the offset and dead zone
+  compensation in the cabinet sketch. The driving game uses a separate,
+  continuous steering model.
+- Compare repeated and distinct letters in the compression example. The bars
+  use the same encoder as the notebook. Editing the test word leaves the
+  original word on the desk.
+
 ## Compression notebook
 
 The [M-SEC project](https://github.com/jbruder236/M-SEC_Compression_Algorithm)

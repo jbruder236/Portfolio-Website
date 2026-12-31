@@ -191,6 +191,71 @@ def check_mixer(browser, url):
     page.close()
 
 
+def check_notes(browser, url):
+    errors = []
+    page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True, reduced_motion="reduce")
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(url + "#lights/notes")
+    dialog = page.locator("#field-notes")
+    expect(dialog).to_be_visible()
+    expect(page.locator("#close-notes")).to_be_focused()
+    page.locator("#spread").fill("100")
+    expect(page.locator("#delay")).to_have_text("83 ms buffer")
+    expect(page.locator("#punctual")).to_contain_text("2 of 16")
+    page.screenshot(path=RESULTS / "portfolio-notes.png")
+    page.locator("#close-notes").tap()
+    expect(dialog).to_be_hidden()
+    expect(page).to_have_url(url + "#lights")
+    expect(page.locator("body.ready")).to_be_visible(timeout=25000)
+    band = page.locator("#meters button").first
+    band.tap()
+    page.locator("#lights .read-notes").tap()
+    expect(dialog).to_be_visible()
+    page.go_back()
+    expect(dialog).to_be_hidden()
+    expect(band).to_have_attribute("aria-pressed", "true")
+    page.go_forward()
+    expect(dialog).to_be_visible()
+    expect(page.locator("#spread")).to_have_value("100")
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    expect(band).to_have_attribute("aria-pressed", "true")
+
+    page.locator('#lights a[href="#arcade"]').tap()
+    for w, h in ((320, 568), (390, 844), (844, 390), (1180, 680), (1440, 900)):
+        page.set_viewport_size({"width":w,"height":h})
+        expect(page.locator("#play")).to_be_visible()
+        assert page.locator("#arcade .actions").evaluate("""el => {
+            const y = [...el.children].map(a => {
+                const r = a.getBoundingClientRect();
+                return r.y + r.height / 2;
+            });
+            return Math.max(...y) - Math.min(...y) < 10 && el.scrollWidth <= el.clientWidth;
+        }"""), w
+    link = page.locator("#arcade .read-notes")
+    link.press("Enter")
+    wheel = page.locator("#wheel-reading")
+    wheel.fill("523")
+    expect(page.locator("#stick")).to_have_text("-61 / 350")
+    wheel.press("ArrowRight")
+    expect(page.locator("#stick")).to_have_text("+60 / 350")
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    expect(link).to_be_focused()
+    page.locator('#arcade a[href="#compression"]').click()
+    page.locator("#word").fill("BANANA")
+    page.locator("#compression .read-notes").click()
+    expect(page.locator("#payload")).to_have_text("48 → 22 bits")
+    page.locator("#try-word").fill("aaaaaa")
+    expect(page.locator("#payload")).to_have_text("48 → 13 bits")
+    expect(page.locator("#restored")).to_contain_text("AAAAAA")
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    expect(page.locator("#word")).to_have_value("BANANA")
+    assert not errors, errors
+    page.close()
+
+
 def exercise(browser, url):
     errors = []
     requests = []
@@ -494,6 +559,7 @@ def main():
                 with sync_playwright() as playwright:
                     browser = playwright.chromium.launch(args=["--enable-unsafe-swiftshader"])
                     check_mixer(browser, url)
+                    check_notes(browser, url)
                     exercise(browser, url)
                     touch(browser, url)
                     shading(browser, url)

@@ -1,3 +1,4 @@
+import { fieldNotes } from "./fieldnotes.js";
 import { openPrint, tripKey } from "./road/journal.js";
 import { encodeWord } from "./examples.js";
 import { describe, outsideKey } from "./outside/notes.js";
@@ -16,6 +17,7 @@ let page,
   game,
   launching = false;
 
+const notes = fieldNotes();
 const mixer = createMixer(sound, () => scene?.light());
 $("#menu").onclick = () => menu.showModal();
 $("#dismiss").onclick = closeMenu;
@@ -59,13 +61,23 @@ const oldSections = new Map([
 function navigate(recenter = false) {
   const destination = oldSections.get(location.hash);
   if (destination) history.replaceState(history.state, "", destination);
+  const note = notes.key();
+  // Opening a note from the page should leave the demonstrator alone.
+  // In particular, keep the selected track, camera and control positions.
+  const sameProject = note === page || (notes.open && location.hash === "#" + page);
+  if (page && sameProject && !launching && !body.classList.contains("light-room")) {
+    notes.show(note);
+    return;
+  }
+  if (notes.open) notes.show();
   const room = location.hash === "#lights/room";
   body.classList.toggle("light-room", room);
-  const name = room ? "lights" : tripKey() ? "road" : outsideKey() ? "driveway" : location.hash.slice(1);
+  const name =
+    note || (room ? "lights" : tripKey() ? "road" : outsideKey() ? "driveway" : location.hash.slice(1));
   const section = sections.find((el) => el.id === name) || sections[0];
   if (name === "driveway") describe(section);
   if (name === "road") openPrint(section);
-  if (launching && section.id !== "arcade") closeGame();
+  if (launching && (note || section.id !== "arcade")) closeGame();
   if (menu.open) closeMenu();
   const previous = page;
   page = section.id;
@@ -108,12 +120,19 @@ function navigate(recenter = false) {
             : "3D garage. Drag or use arrow keys to look around. Pinch or press plus or minus to zoom. Home resets the view. Tab to highlighted objects or open the menu for the project list.",
   );
   scene?.select(page, recenter);
+  if (note) notes.show(note);
 }
 
 let resetOnEntry = false;
 document.addEventListener("click", (event) => {
   const link = event.target.closest("a[href^='#']");
   if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey) return;
+  if (link.matches(".read-notes") && !event.altKey) {
+    event.preventDefault();
+    history.pushState({ fromProject: page }, "", link.hash);
+    navigate();
+    return;
+  }
   resetOnEntry = link.matches(".brand,nav a[href='#home']");
   if (menu.open) closeMenu();
   if (link.hash === location.hash || (!location.hash && link.hash === "#home")) {
@@ -128,7 +147,7 @@ document.addEventListener("click", (event) => {
   }
 });
 window.addEventListener("keydown", (e) => {
-  if (launching || menu.open || e.key !== "Escape") return;
+  if (launching || menu.open || notes.open || e.key !== "Escape") return;
   if (body.classList.contains("full")) $("#inspect-full").click();
   else if (body.classList.contains("light-room")) location.hash = "lights";
   else if (page === "road" && body.matches(".seated,.camping,.looking")) $("#road .return").click();
