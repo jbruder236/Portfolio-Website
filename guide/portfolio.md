@@ -22,7 +22,7 @@ keeps your view. Select **JB** to face the workbench again.
 | --- | --- | --- |
 | Portrait monitor | Tap a band to hear it in isolation and watch its color take over the bench. | `#lights` |
 | Upright in the aisle or little CRT | [Inspect the conversion and drive Garage Seven](arcade.md). | `#arcade` |
-| Notebook on the green cutting mat | Enter up to nine letters to see the sorted rotations and last column of a Burrows–Wheeler transform. | `#compression` |
+| Notebook on the green cutting mat | Enter up to nine letters. Sort the rotations, rank the bytes, pack them and decode the word. | `#compression` |
 | Open garage door | [Explore the Volvo and the RV rebuild](driveway.md). | `#driveway` |
 | Three framed prints | [Take the loaded trail bike to the mountains, sandstone arch or falls](road.md). | `#road` |
 | Bikes | Read about James. | `#about` |
@@ -34,6 +34,16 @@ the menu. Escape closes the menu, leaves a project or resets the garage.
 Reduced motion removes camera transitions, momentum and animated lighting.
 Without WebGL 2, a rendered image replaces the scene and the list still works.
 Without JavaScript the page presents the sections in reading order.
+
+## Compression notebook
+
+The [M-SEC project](https://github.com/jbruder236/M-SEC_Compression_Algorithm)
+is a Python file compressor. The notebook shows a small example using its
+byte ranks and stable Huffman merge order. The dollar sign stands for the
+reserved terminator, byte 17. **Pack** shows the payload including the final
+stop code, before byte padding or storage of the decoding tree. For these
+short words the file overhead can outweigh the savings. **Unpack** decodes
+the bits, reverses move-to-front and reconstructs the sorted rows.
 
 ## Sound Lighting
 

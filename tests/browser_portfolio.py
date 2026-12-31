@@ -178,6 +178,7 @@ def exercise(browser, url):
     expect(page.locator(".transform output")).to_have_text("PSSM$ISSII")
     page.wait_for_timeout(950)
     page.screenshot(path=RESULTS / "portfolio-compression.png")
+    check_pages(page)
     page.go_back()
     expect(page.locator("#arcade")).to_be_visible()
     page.keyboard.press("Escape")
@@ -360,6 +361,20 @@ def shading(browser, url):
     page.close()
 
 
+def check_pages(page):
+    page.locator("#word").fill("BANANA")
+    output = page.locator(".transform output")
+    for step, value in enumerate(["ANNB$AA", "65 78 0 67 20 3 0", "01001100 10010111 000111", "BANANA"]):
+        page.locator("#stages button").nth(step).click()
+        expect(output).to_have_text(value)
+    page.locator("#word").fill("c0mp.re55")
+    expect(output).to_have_text("CMPRE")
+    page.locator("#word").fill("")
+    expect(page.locator("#stages button:disabled")).to_have_count(4)
+    page.locator("#word").fill("banana")
+    expect(output).to_have_text("ANNB$AA")
+
+
 def check_fallback(browser, url):
     page = browser.new_page(reduced_motion="reduce")
     page.add_init_script("""const original = HTMLCanvasElement.prototype.getContext;
@@ -380,6 +395,7 @@ def check_fallback(browser, url):
     page.locator('#arcade a[href="#compression"]').click()
     page.locator("#word").fill("banana")
     expect(page.locator(".transform output")).to_have_text("ANNB$AA")
+    check_pages(page)
     page.locator(".brand").click()
     for width, height in [(320, 568), (390, 844), (768, 1024), (844, 390), (1366, 768)]:
         page.set_viewport_size({"width": width, "height": height})

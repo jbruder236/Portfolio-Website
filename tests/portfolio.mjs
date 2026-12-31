@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { transform, signal, flow, bandInk, edges } from "../docs/portfolio/examples.js";
+import { transform, signal, flow, bandInk, edges, encodeWord, readBack } from "../docs/portfolio/examples.js";
 import { fitOut } from "../docs/portfolio/drafting.js";
 import { buildWorkshop } from "../docs/web/workshop.js";
 
@@ -11,6 +11,25 @@ test("the notebook reads the last column of sorted rotations, including the mark
   });
   assert.equal(transform("").result, "$");
   assert.equal(transform("AAA").result, "AAA$");
+});
+
+test("the notebook packs and decodes the actual ranks, including repeats and the stop marker", () => {
+  const x = encodeWord("BANANA");
+  assert.deepEqual(x.ranks, [65, 78, 0, 67, 20, 3, 0]);
+  assert.equal(x.bits, "0100110010010111000111");
+  const words = ["A", "MISSISSIP", "ABABABABA", "ABCDEFGHI", "ZZZZZZZZZ", "RACECAR", "SUSPENSE"];
+  for (let i = 0; i < 512; i++)
+    words.push(i.toString(2).padStart(9, "0").replaceAll("1", "B").replaceAll("0", "A"));
+  for (const word of words) {
+    const { bits, codes, restored } = encodeWord(word);
+    assert.equal(restored, word);
+    assert.equal(readBack(bits + "0000", codes), word, "end marker discards byte padding");
+    assert.ok(
+      Array.from(codes.values()).every((a) =>
+        Array.from(codes.values()).every((b) => a === b || !b.startsWith(a)),
+      ),
+    );
+  }
 });
 
 test("the lighting preview produces six bounded levels and 100 RGB groups", () => {

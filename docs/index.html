@@ -231,8 +231,8 @@
         <h2>Arcade <br />Conversion<span>.</span></h2>
         <div class="stack">C++ · Arduino · XInput</div>
         <p id="part-story" aria-live="polite">
-          I put a PC and an HD screen inside a Sega Rally cabinet. An Arduino turns the original wheel,
-          shifter and pedals into an XInput controller.
+          I wanted to keep the feel of the original Sega Rally wheel, shifter and pedals. I fitted a PC and
+          an HD screen, then wired the controls to an Arduino that speaks XInput.
         </p>
         <p class="arcade-static">Enable WebGL 2 to turn the cabinet and drive.</p>
         <div class="live-only assembly" role="group" aria-label="Inspect the arcade cabinet">
@@ -260,21 +260,31 @@
         <h2>M-SEC Compression<span>.</span></h2>
         <div class="stack">Python · Algorithms · UConn</div>
         <p>
-          My lossless compressor uses a Burrows–Wheeler transform, move-to-front coding and Huffman coding.
+          I wrote a lossless compressor for text and binary files. Try a word, then follow it out and back.
         </p>
-        <p>Try a word. The notebook sorts its rotations and reads the last column. The $ marks the end.</p>
-        <div class="demo transform">
+        <div class="demo transform" data-stage="0">
           <label for="word">Word</label>
           <input
             id="word"
             value="BANANA"
             maxlength="9"
+            enterkeyhint="done"
+            autocapitalize="characters"
             spellcheck="false"
             autocomplete="off"
             aria-label="Word to transform, up to nine letters"
           />
           <svg><use href="#arrow" /></svg><output for="word">ANNB$AA</output>
         </div>
+        <div class="demo" id="stages" role="group" aria-label="Steps in the compressor">
+          <button aria-pressed="true" title="Burrows–Wheeler transform">Sort</button>
+          <button aria-pressed="false" title="Move-to-front coding">Rank</button>
+          <button aria-pressed="false" title="Huffman coding">Pack</button>
+          <button aria-pressed="false" title="Decode the bitstream">Unpack</button>
+        </div>
+        <p id="process" aria-live="polite">
+          The compressor uses the Burrows–Wheeler transform, move-to-front coding and Huffman coding.
+        </p>
         <div class="actions">
           <a href="https://github.com/jbruder236/M-SEC_Compression_Algorithm" target="_blank" rel="noopener"
             ><svg><use href="#github" /></svg>View source <svg><use href="#external" /></svg
@@ -328,14 +338,14 @@
           ><svg><use href="#back" /></svg>Garage</a
         >
         <h2>About me<span>.</span></h2>
-        <p>I’m James, a software engineer who likes to work on both sides of the screen.</p>
+        <p>I’m James. My favorite part of a build is following a signal from a wire on the bench to the code that reads it.</p>
         <p>
-          At Naiad Dynamics, I worked on embedded control systems in C, built a touchscreen interface with C++
-          and Qt, and maintained Debian images for ARM hardware.
+          At Naiad Dynamics I wrote C for embedded control systems and built a touchscreen interface in C++
+          and Qt. I also maintained the Debian images for both ARM systems.
         </p>
         <p>
-          I studied computer science and engineering at UConn, where I taught a weekly systems programming lab
-          before graduating in 2023. At home, I split my bench time between electronics and old motorcycles.
+          I taught a weekly systems programming lab at UConn, where I graduated in computer science and engineering in 2023.
+          Off the clock, I work on old motorcycles and a Coachmen RV.
         </p>
         <div class="actions">
           <a class="primary" href="#contact"
@@ -351,7 +361,7 @@
           ><svg><use href="#back" /></svg>Garage</a
         >
         <h2>Get in touch<span>.</span></h2>
-        <p>Have a project in mind or a question about something in the garage? Send me a note.</p>
+        <p>Have a project in mind? Tell me what you’re building or ask about anything you found in the garage.</p>
         <div class="list">
           <a href="mailto:jbruder236@gmail.com"
             >jbruder236@gmail.com <svg><use href="#external" /></svg

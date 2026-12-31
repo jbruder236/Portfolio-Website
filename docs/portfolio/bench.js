@@ -2,41 +2,123 @@ import { paint, PI } from "../web/model.js";
 
 // Use one continuous spread for the rotation table and set the pen
 // alongside it, leaving the last column visible when the camera moves in.
-export function notebook({ panel, rod }) {
+export function notebook({ panel, rod, box, ring, oval }) {
   panel(0, 0.014, 0, 0.258, 0.18, paint.note, [-PI / 2, 0, 0]);
-  rod([-0.108, 0.004, 0.118], [0.038, 0.004, 0.132], 0.006, 0x121322);
-  rod([0.038, 0.004, 0.132], [0.058, 0.004, 0.134], 0.007, 0xc0c5c9);
+  // Sawn edges, binding thread and a folded index tab sit above the sleeve.
+  box(0.14, 0.009, -0.043, 0.028, 0.0007, 0.03, 0xcd5125, paint.paper);
+  box(-0.132, 0.009, 0.013, 0.038, 0.0007, 0.03, 0x658ca0, paint.paper);
+  for (const side of [-1, 1]) {
+    for (const y of [0.004, 0.006, 0.01]) {
+      box(0.1411 * side, y, 0, 0.0004, 0.00035, 0.198, 0x926549, paint.paper);
+      box(0, y, 0.1006 * side, 0.281, 0.00035, 0.0004, 0x926549, paint.paper);
+    }
+  }
+  for (let i = -4; i <= 4; i++) {
+    const z = i * 0.018;
+    ring(0, 0.011, z, 0.006, 0.0009, 0x816039, paint.metal, [], PI, 12);
+    for (const x of [-0.005, 0.005]) oval(x, 0.014, z, 0.0025, 0.0004, 0.0025, 0x725c42);
+  }
+  const ink = 0x153e51,
+    chrome = 0xd6d5c8;
+  const tip = (x, h = 0) => [x, h, 0.131 + x * 0.137];
+  rod(tip(-0.114), tip(0.014), 0.0058, ink, paint.lacquer, 20);
+  for (const x of [-0.113, -0.085, -0.081, 0.014, 0.042])
+    rod(tip(x), tip(x + 0.002), 0.0062, chrome, paint.metal, 16);
+  rod(tip(-0.119), tip(-0.114), 0.0043, chrome, paint.metal);
+  rod(tip(-0.109, 0.006), tip(-0.107, 0.009), 0.0017, chrome, paint.metal);
+  rod(tip(-0.107, 0.009), tip(-0.074, 0.008), 0.0015, chrome, paint.metal);
+  rod(tip(0.014), tip(0.043), 0.0059, 0x282732, paint.rubber);
+  for (let i = 0; i < 6; i++) {
+    const x = 0.02 + 0.003 * i;
+    rod(tip(x), tip(x + 0.001), 0.006, 0x51505a, paint.rubber);
+  }
+  for (let j = 0; j < 7; j++) {
+    const x = 0.043 + j * 0.0018;
+    rod(tip(x), tip(x + 0.00186), 0.0058 - j * 0.00078, chrome, paint.metal, 16);
+  }
+  rod(tip(0.055), tip(0.058), 0.00063, 0x23212c, paint.metal);
 }
 
-export function paintWord(map, rows, result) {
+export function paintWord(map, { rows, result, ranks, codes, bits, restored }, step = 0) {
   const ctx = map.image.getContext("2d");
   ctx.save();
   ctx.translate(1024, 1024);
   ctx.scale(1, 512 / 360);
-  ctx.fillStyle = "#ece5cd";
+  const page = ctx.createLinearGradient(0, 0, 512, 0);
+  for (const [pos, tone] of [
+    [0, "#efe9cd"],
+    [0.44, "#f6efda"],
+    [0.5, "#c4aa7f"],
+    [0.56, "#f9f0d7"],
+    [1, "#f0e5c6"],
+  ])
+    page.addColorStop(pos, tone);
+  ctx.fillStyle = page;
   ctx.fillRect(0, 0, 512, 360);
-  ctx.fillStyle = "#b4c4c7";
-  for (let i = 0; i < 12; i++) ctx.fillRect(0, i * 28 + 51, 512, 1.5);
-  ctx.fillStyle = "#b79b86";
-  ctx.fillRect(254, 0, 4, 360);
-  ctx.fillStyle = "#a32d20";
-  ctx.font = "bold 22px monospace";
-  ctx.fillText("01 / ROTATIONS", 18, 39);
-  ctx.fillText("02 / LAST COLUMN", 275, 39);
-  ctx.fillStyle = "#1c294a";
-  ctx.font = "bold 24px monospace";
-  rows.forEach((row, i) => {
-    ctx.fillStyle = "#1c294a";
-    ctx.fillText(row.slice(0, -1), 32, i * 28 + 73);
-    ctx.fillStyle = "#ad2214";
-    ctx.fillText(row.at(-1), 32 + ctx.measureText(row.slice(0, -1)).width, i * 28 + 73);
-  });
-  ctx.fillStyle = "#173266";
-  ctx.font = "bold 30px monospace";
-  ctx.fillText(result, 284, 185);
-  ctx.strokeStyle = "#992622";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(275, 149, 214, 54);
+  ctx.fillStyle = "#abbfcc";
+  for (let i = 0; i < 11; i++) ctx.fillRect(0, i * 28 + 51, 512, 1.4);
+  const dark = "#142d5a",
+    pen = "#a13322";
+  function line(value, x, y, size = 23, color = dark) {
+    ctx.fillStyle = color;
+    ctx.font = "bold " + size + "px monospace";
+    ctx.fillText(value, x, y);
+  }
+  function heading(left, right) {
+    line(left, 16, 38, 21, pen);
+    line(right, 280, 38, 21, pen);
+  }
+  function mark(value, y = 178, size = 27) {
+    ctx.strokeStyle = pen;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(277, y - 35, 218, 48);
+    line(value, 290, y, size, dark);
+  }
+  if (step === 0) {
+    heading("01 / ROTATIONS", "LAST COLUMN");
+    rows.forEach((row, i) => {
+      line(row.slice(0, -1), 33, 73 + i * 28);
+      line(row.at(-1), 33 + ctx.measureText(row.slice(0, -1)).width, 73 + i * 28, 23, pen);
+    });
+    mark(result);
+    line("$ = END", 290, 238, 19, pen);
+  } else if (step === 1) {
+    heading("02 / MOVE FRONT", "LIST POSITION");
+    let n = 0;
+    ranks.forEach((rank, i) => {
+      line(result[i] + "  →  " + String(rank).padStart(2, " "), 35, 73 + i * 28, 23, rank === 0 ? pen : dark);
+      n += rank === 0;
+    });
+    line("REPEAT", 290, 92, 20, pen);
+    line("↓", 315, 123);
+    mark("RANK 0", 168);
+    line(n + " ZERO" + (n === 1 ? "" : "S"), 290, 238, 22, pen);
+  } else if (step === 2) {
+    heading("03 / HUFFMAN", "PAYLOAD");
+    let n = 0;
+    for (const [value, code] of codes) {
+      line(
+        (value === 17 ? "END" : String(value).padStart(3, " ")) + " → " + code,
+        16,
+        70 + n++ * 26,
+        22,
+        value === 17 ? pen : dark,
+      );
+    }
+    bits.match(/.{1,8}/g).forEach((byte, i) => line(byte, 290, 85 + i * 29, 26));
+    mark(bits.length + " BITS", 285, 26);
+  } else {
+    heading("04 / DECODE", "RESTORED");
+    line("UNPACK", 23, 89, 21, pen);
+    line(bits.length + " BITS", 23, 126);
+    line("↓", 50, 160);
+    line("UNDO RANKS", 23, 198, 21, pen);
+    line(result, 23, 235);
+    line("↓", 50, 269);
+    line("UNDO SORT", 23, 307, 21, pen);
+    mark(restored);
+    line("EXACT MATCH", 290, 241, 21, pen);
+  }
   ctx.restore();
   map.needsUpdate = true;
 }

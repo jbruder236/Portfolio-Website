@@ -6,6 +6,69 @@ export function transform(word) {
   return { rows, result: rows.map((row) => row.at(-1)).join("") };
 }
 
+// The Python project reserves byte 17 as a terminator. The demo accepts
+// A–Z exclusively, so the marker never collides with a character in a word.
+const endByte = 17;
+function moveFront(items, inverse) {
+  const dict = Array.from({ length: 256 }, (_, i) => i);
+  return items.map((value) => {
+    const rank = inverse ? value : dict.indexOf(value);
+    const byte = dict.splice(rank, 1)[0];
+    dict.unshift(byte);
+    return inverse ? byte : rank;
+  });
+}
+function prefixCodes(values) {
+  const counts = new Map();
+  for (const value of values) counts.set(value, (counts.get(value) || 0) + 1);
+  const trees = Array.from(counts, ([value, count]) => ({ value, count }));
+  while (trees.length > 1) {
+    trees.sort((a, b) => a.count - b.count);
+    const [zero, one] = trees.splice(0, 2);
+    trees.push({ zero, one, count: zero.count + one.count });
+  }
+  const codes = new Map();
+  function walk(tree, prefix) {
+    if (tree.zero) {
+      walk(tree.zero, prefix + "0");
+      walk(tree.one, prefix + "1");
+    } else codes.set(tree.value, prefix || "0");
+  }
+  walk(trees[0], "");
+  return codes;
+}
+
+// Read the payload back through the actual code table. Inverting the last
+// column by reconstructing its rows is easy to see on paper for nine letters.
+export function readBack(bits, codes) {
+  const dictionary = new Map(Array.from(codes, ([rank, code]) => [code, rank]));
+  const ranks = [];
+  let prefix = "";
+  for (const bit of bits) {
+    prefix += bit;
+    if (!dictionary.has(prefix)) continue;
+    const rank = dictionary.get(prefix);
+    if (rank === endByte) break;
+    ranks.push(rank);
+    prefix = "";
+  }
+  const last = moveFront(ranks, true).map((v) => (v === endByte ? "$" : String.fromCharCode(v)));
+  let rows = last.map(() => "");
+  for (let i = 0; i < last.length; i++) rows = rows.map((s, k) => last[k] + s).sort();
+  return rows.find((row) => row.endsWith("$"))?.slice(0, -1) ?? "";
+}
+
+export function encodeWord(word) {
+  const { rows, result } = transform(word);
+  const bytes = Array.from(result, (c) => (c === "$" ? endByte : c.charCodeAt(0)));
+  const ranks = moveFront(bytes, false);
+  const message = [...ranks, endByte];
+  const codes = prefixCodes(message);
+  const bits = message.map((r) => codes.get(r)).join("");
+  const restored = readBack(bits, codes);
+  return { rows, result, ranks, codes, bits, restored };
+}
+
 const gradients = {
   warm: [
     [255, 75, 17],

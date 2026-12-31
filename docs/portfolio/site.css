@@ -276,6 +276,114 @@ output,
 .transform output {
   color: var(--accent);
 }
+#stages {
+  gap: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-block: 12px 1em;
+  border-bottom: 1px solid #ffffff2b;
+}
+#stages button {
+  min-height: 44px;
+  font-weight: 650;
+  border-bottom: 2px solid transparent;
+}
+#stages button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+#stages button:disabled {
+  color: #a5a3ac;
+  cursor: auto;
+}
+#process {
+  min-height: 4.62em;
+}
+#compression .actions {
+  margin-top: 8px;
+}
+#compression .transform {
+  flex-wrap: nowrap;
+  min-height: 64px;
+  margin-top: 10px;
+}
+#compression .transform output {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(13px, 1.18vw, 18px);
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+#compression .transform svg {
+  flex: none;
+}
+@media (max-width: 910px) {
+  #compression .transform label {
+    display: none;
+  }
+  #compression .transform {
+    gap: 8px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  body[data-page="compression"].detail:not(.full) main #compression:not(#home) {
+    max-height: 59dvh;
+  }
+  #stages {
+    margin-block: 4px 10px;
+  }
+}
+@media (max-height: 720px) {
+  #stages {
+    min-height: 38px;
+    margin-block: 4px 8px;
+  }
+  #stages button {
+    min-height: 38px;
+    font-size: 14px;
+  }
+  #process {
+    min-height: 4.1em;
+  }
+  #compression .transform {
+    min-height: 52px;
+    margin-top: 4px;
+  }
+  #compression .transform[data-stage="2"] output {
+    font-size: 12px;
+  }
+  #compression .actions {
+    margin-top: 2px;
+  }
+}
+@media (orientation: landscape) and (max-height: 390px) {
+  #compression .return {
+    display: none;
+  }
+  #compression #process {
+    min-height: 3em;
+    font-size: 13px;
+  }
+}
+@media (max-height: 340px) and (orientation: landscape) {
+  body[data-page="compression"].detail main #compression:not(#home) {
+    max-height: calc(100dvh - 54px);
+    width: 51vw;
+    margin-bottom: 0;
+  }
+  #compression #process {
+    font-size: 12px;
+  }
+}
+@media (max-height: 605px) and (orientation: portrait) {
+  #compression #process {
+    min-height: 3em;
+  }
+  body[data-page="compression"].detail:not(.full) main #compression:not(#home) {
+    max-height: 61dvh;
+    padding-bottom: max(1svh, env(safe-area-inset-bottom));
+  }
+}
 /* The garage is the page. Keep the touch surface unbroken underneath the type. */
 body[data-page] {
   height: 100dvh;

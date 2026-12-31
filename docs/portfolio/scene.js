@@ -83,7 +83,9 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
   const raycaster = new Raycaster(),
     projection = new Vector3();
   const device = garageDevice(canvas, gl);
-  let texture, room;
+  let texture,
+    room,
+    step = 0;
   const inspector = inspectCabinet({
     canvas,
     active: () => current === "arcade",
@@ -242,7 +244,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
     texture = details();
     prints(texture);
     paintArcade(texture, 0);
-    paintWord(texture, word.rows, word.result);
+    paintWord(texture, word, step);
     room = createGarage(canvas, gl, request, {
       device,
       bindCamera,
@@ -409,10 +411,11 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
       if (!value && current === "arcade") inspector.show("controls", false);
       invalidate();
     },
-    write(rows, result) {
-      word = { rows, result };
+    write(example, page) {
+      word = example;
+      step = page;
       if (texture) {
-        paintWord(texture, rows, result);
+        paintWord(texture, word, step);
         invalidate();
       }
     },

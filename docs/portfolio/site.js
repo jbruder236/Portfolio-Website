@@ -1,5 +1,5 @@
 import { openPrint, tripKey } from "./road/journal.js";
-import { transform } from "./examples.js";
+import { encodeWord } from "./examples.js";
 import { describe, outsideKey } from "./outside/notes.js";
 import { setupSound } from "./audio.js";
 import { createMixer } from "./mixer.js";
@@ -151,17 +151,42 @@ copy.onclick = async () => {
   setTimeout(() => (copy.textContent = "Copy email address"), 2200);
 };
 
-const word = $("#word");
+const word = $("#word"),
+  stages = [...document.querySelectorAll("#stages button")];
+let stage = 0,
+  example;
+const walkthrough = [
+  "The Burrows–Wheeler transform sorts rotations of the word. Read down the last column. The $ marks the end.",
+  "Record each byte’s position, then move it to the front. When it repeats, its new rank is zero.",
+  "Huffman coding gives frequent ranks shorter codes. These bits include the stop marker. The code table takes extra space.",
+  "Read the bits with the code table, undo the moves and rebuild the rows. The one ending in $ gives back your word.",
+];
 function writeWord() {
   word.value = word.value
     .toUpperCase()
     .replace(/[^A-Z]/g, "")
     .slice(0, 9);
-  const { rows, result } = transform(word.value);
-  $(".transform output").textContent = result;
-  scene?.write(rows, result);
+  const { result, ranks, bits, restored } = (example = encodeWord(word.value));
+  if (!word.value) stage = 0;
+  stages.forEach((button, i) => {
+    button.setAttribute("aria-pressed", String(i === stage));
+    button.disabled = !word.value;
+  });
+  $("#process").textContent = word.value ? walkthrough[stage] : "Type up to nine letters to begin.";
+  const out = $(".transform output");
+  out.textContent = [result, ranks.join(" "), bits.match(/.{1,8}/g).join(" "), restored][stage];
+  $(".transform").dataset.stage = stage;
+  scene?.write(example, stage);
 }
 word.oninput = writeWord;
+word.onfocus = () => word.select();
+stages.forEach((button, index) => {
+  button.onclick = () => {
+    stage = index;
+    writeWord();
+  };
+});
+writeWord();
 
 const launchButton = $("#play");
 function closeGame() {
@@ -216,10 +241,11 @@ import("./scene.js")
       sound,
       mixer,
       fallback,
-      word: transform(word.value),
+      word: example,
       play,
     });
     if (!scene) fallback();
+    else if (stage) scene.write(example, stage);
   })
   .catch((error) => {
     console.warn("Using the static workbench", error);
