@@ -126,6 +126,8 @@ function prepare(spec) {
   const holder = group(),
     isBike = !!model.rider;
   holder.add(model.root);
+  for (const { hub, radius } of model.wheels)
+    shadow(holder, hub.position.x, 0.039, hub.position.z, isBike ? 0.24 : 0.425, radius * 1.59, 0.96, 0.69);
   const soft = shadow(holder, 0, 0.047, 0, isBike ? 1.6 : 3.91, isBike ? 3.84 : 7, 0.81, 0.38);
   const dense = shadow(holder, 0, 0.05, 0, isBike ? 0.68 : 2.72, isBike ? 2.97 : 5.9, 0.87, 0.54);
   soft.renderOrder = 3;
@@ -152,6 +154,7 @@ function place(model, p, road) {
     rider.visible = true;
     stop.value = p.brake ? 1 : 0;
   } else {
+    if (model.pilot) model.pilot.visible = true;
     stop.emissiveIntensity = p.brake ? 0.66 + 1.4 * p.brake : 0.23;
     model.glow(Number(p.brake));
   }
@@ -212,7 +215,7 @@ function dustCloud(scene, road) {
         colors.setXYZ(i, 0, 0, 0);
         return;
       }
-      const shine = (1 - age / 0.73) * 0.148;
+      const shine = (1 - age / 0.73) * (soil ? 0.051 : 0.044);
       pos.setXYZ(i, x + r * age * 2, y + 0.07 + age * (1.1 + r), z + age * r);
       colors.setXYZ(i, shine, shine * (soil ? 0.6 : 0.95), shine * (soil ? 0.29 : 1));
     });
@@ -310,6 +313,7 @@ export function drivingView(canvas, cabinet) {
       rider.visible = false;
       selected.stop.value = 0;
     } else {
+      if (selected.pilot) selected.pilot.visible = false;
       selected.stop.emissiveIntensity = 0.23;
       selected.glow(0);
     }

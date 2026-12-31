@@ -83,7 +83,7 @@ export const fleet = [
     make: "Kawasaki",
     name: "KLR650",
     detail: "Dual sport",
-    color: 0x4a8b35,
+    color: 0x1244af,
     kind: "bike",
     thrust: 7.7,
     top: 167,

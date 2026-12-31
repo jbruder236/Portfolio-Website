@@ -177,9 +177,43 @@ function luggage(root, m) {
     badge.rotation.z = s * 0.19;
   }
   box(rig, m.metal, 0, 0.282, 0.139, 0.305, 0.075, 0.382, 0.03);
-  // The dry bag lies across the rear rack. Two compression straps follow
-  // its rounded ends, with a cover and reflective piping pulled over them.
-  const roll = group(rig, 0, 1.1, -0.704);
+  // A hard case on the rack behind a crosswise roll. The continuous
+  // reflective strip, buckles and cargo net follow the owner's touring rig.
+  const trunk = group(rig, 0, 1.145, -0.919);
+  box(trunk, m.black, 0, -0.119, 0, 0.491, 0.069, 0.336, 0.026);
+  box(trunk, m.nylon, 0, 0.004, 0, 0.644, 0.277, 0.425, 0.076, 4);
+  box(trunk, m.grey, 0, 0.021, 0, 0.665, 0.029, 0.446, 0.014, 2);
+  box(trunk, m.web, 0, 0.088, 0, 0.668, 0.117, 0.453, 0.057, 4);
+  box(trunk, m.black, 0, 0.001, -0.225, 0.128, 0.109, 0.027, 0.012);
+  box(trunk, m.alloy, 0, 0.028, -0.241, 0.086, 0.033, 0.018, 0.007);
+  disc(trunk, m.metal, 0, -0.017, -0.246, 0.014, 0.014, 12);
+  for (const s of [-1, 1]) {
+    box(trunk, m.rust, 0.193 * s, 0.028, -0.221, 0.172, 0.023, 0.008, 0.003);
+    for (let i = -2; i <= 2; i++) {
+      const x = 0.076 * i;
+      hose(
+        trunk,
+        m.black,
+        [
+          [x - 0.055 * s, 0.056, -0.218],
+          [x - 0.033 * s, 0.146, -0.182],
+          [x + 0.01 * s, 0.154, 0],
+          [x + 0.05 * s, 0.146, 0.174],
+          [x + 0.073 * s, 0.053, 0.22],
+        ],
+        0.004,
+        false,
+        14,
+        5,
+      );
+    }
+    for (const z of [-0.171, -0.086, 0, 0.086, 0.171]) {
+      rod(trunk, m.black, [0, 0.155, z], [s * 0.218, 0.154, z], 0.0026, 6);
+    }
+    rod(trunk, m.alloy, [0.197 * s, -0.14, 0.084], [0.158 * s, -0.231, 0.209], 0.012);
+  }
+  const roll = group(rig, 0, 1.065, -0.498);
+  roll.scale.set(0.84, 0.88, 0.9);
   box(roll, m.nylon, 0, 0, 0, 0.779, 0.319, 0.434, 0.117, 5);
   box(roll, m.black, 0, 0.03, 0.012, 0.802, 0.267, 0.435, 0.105, 5);
   for (const s of [-1, 1]) {
@@ -306,6 +340,8 @@ function cockpit(root, m) {
       );
     box(p, m.paint, s * 0.169, 1.002, 0.635, 0.041, 0.169, 0.075, 0.017).rotation.x = -0.23;
   }
+  // Key, clamp plates and curved leads below the binnacle.
+  cylinderKey(p, m);
   const cluster = group(p, 0, 1.17, 0.464);
   cluster.rotation.x = 0.493;
   box(cluster, m.black, 0, 0, 0, 0.318, 0.161, 0.067, 0.027, 4);
@@ -314,6 +350,45 @@ function cockpit(root, m) {
   windshield(p, m);
   batch(p);
   return mirrors;
+}
+
+function cylinderKey(p, m) {
+  const key = group(p, 0, 1.113, 0.405);
+  key.rotation.x = 0.72;
+  disc(key, m.black, 0, 0, 0, 0.022, 0.037, 18);
+  disc(key, m.metal, 0, 0, -0.021, 0.015, 0.008, 18);
+  box(key, m.black, 0, 0.005, -0.037, 0.034, 0.006, 0.029, 0.002).rotation.z = 0.35;
+  hose(
+    key,
+    m.metal,
+    [
+      [0.008, 0, -0.044],
+      [0.011, 0.008, -0.059],
+      [-0.004, 0.018, -0.06],
+      [-0.014, 0.006, -0.047],
+      [0.002, 0, -0.04],
+    ],
+    0.0014,
+    true,
+    16,
+    5,
+  );
+  for (const s of [-1, 1]) {
+    box(p, m.alloy, s * 0.058, 1.073, 0.421, 0.031, 0.044, 0.053, 0.005);
+    for (const z of [0.402, 0.439]) disc(p, m.metal, 0.058 * s, 1.097, z, 0.006, 0.008, 6).rotation.x = 0;
+  }
+  hose(
+    p,
+    m.grey,
+    [
+      [0.208, 1.156, 0.354],
+      [0.141, 1.142, 0.333],
+      [0.064, 1.094, 0.374],
+      [-0.046, 1.104, 0.359],
+      [-0.112, 1.038, 0.256],
+    ],
+    0.004,
+  );
 }
 
 function dial(index) {

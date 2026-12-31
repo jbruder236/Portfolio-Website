@@ -238,6 +238,21 @@ function wireWheel(m, front, r, dirt) {
       );
     }
   }
+  for (let i = 0; i < 12; i++) {
+    const a = (turn * i) / 12,
+      rad = front ? 0.103 : 0.084;
+    const y = r + Math.cos(a) * rad,
+      z = Math.sin(a) * rad;
+    rod([0.071, y, z], [0.075, y, z], 0.006, black, rubber, 6);
+    if (!front && i % 2 === 0) rod([0.077, y, z], [0.113, y, z], 0.007, chrome, metal, 6);
+  }
+  if (!front) {
+    ring(0.109, r, 0, 0.091, 0.008, 0x9e8b66, metal, axis);
+    for (let i = 0; i < 9; i++) {
+      const a = (turn * i) / 9;
+      rod([0.102, r, 0], [0.105, r + Math.cos(a) * 0.085, Math.sin(a) * 0.085], 0.011, iron, metal, 7);
+    }
+  }
   rod([-0.092, r, 0], [0.092, r, 0], 0.053, alloy);
   rod([0.063, r, 0], [0.07, r, 0], front ? 0.125 : 0.104, iron, metal, 26);
   ring(0.073, r, 0, front ? 0.116 : 0.097, 0.009, chrome, metal, axis);
@@ -258,11 +273,261 @@ function wireWheel(m, front, r, dirt) {
     }
   }
 }
+// The open side of the drive, the brake line and the engine cradle
+// remain visible even on the unladen bike in the showroom.
+function trailDetails(m, spec) {
+  const { box, rod, ring, pipe, oval } = m;
+  const dual = spec.id === "klr";
+  const blue = spec.color;
+  const axis = [0, half, 0];
+  box(0.072, 0.412, 0.629, 0.057, 0.107, 0.047, 0x47444a, metal, [0.25, 0, 0], 0.012);
+  pipe(
+    [
+      [0.086, 0.42, 0.63],
+      [0.115, 0.65, 0.584],
+      [0.124, 0.91, 0.49],
+      [0.104, 1.147, 0.491],
+      [0.204, 1.15, 0.398],
+    ],
+    0.006,
+    black,
+    rubber,
+  );
+  for (const side of [-1, 1]) {
+    const x = side * 0.102;
+    rod([x, 0.359, 0.733], [x, 0.393, 0.72], 0.034, iron);
+    box(side * 0.134, 0.594, 0.66, 0.014, 0.079, 0.028, 0xde7e21, reflector, [-0.35, 0, 0]);
+    box(side * 0.224, 1.142, 0.376, 0.048, 0.057, 0.067, black, rubber, [], 0.007);
+    box(side * 0.224, 1.155, 0.343, 0.029, 0.026, 0.011, side === 1 ? 0xd53119 : iron);
+    pipe(
+      [
+        [side * 0.218, 1.139, 0.37],
+        [side * 0.139, 1.172, 0.373],
+        [0.053 * side, 1.138, 0.369],
+        [side * 0.032, 1.073, 0.416],
+      ],
+      0.0055,
+      black,
+      rubber,
+    );
+    // A pivot, heel plate and serrated peg.
+    rod([0.135 * side, 0.478, -0.09], [0.15 * side, 0.478, -0.09], 0.023, chrome, metal, 8);
+    box(0.189 * side, 0.41, -0.081, 0.089, 0.019, 0.065, 0x29292d, metal);
+    for (let i = 0; i < 4; i++) box((0.162 + 0.016 * i) * side, 0.424, -0.081, 0.009, 0.012, 0.063, iron);
+    if (!spec.packed) {
+      for (let i = 0; i < 7; i++) {
+        const a = (turn * i) / 7;
+        const y = 0.492 + Math.cos(a) * 0.064,
+          z = 0.099 + Math.sin(a) * 0.064;
+        rod([0.173 * side, y, z], [0.182 * side, y, z], 0.0065, chrome, metal, 6);
+      }
+    }
+  }
+  // Ribbed radiator core behind the cowls and the coolant return.
+  box(0, 0.737, 0.39, 0.252, 0.233, 0.055, 0x25262a, metal, [-0.16, 0, 0]);
+  for (let i = 0; i < 10; i++) box(0, 0.64 + i * 0.021, 0.43 - i * 0.0035, 0.237, 0.006, 0.017, iron, metal);
+  pipe(
+    [
+      [-0.115, 0.823, 0.392],
+      [-0.159, 0.794, 0.358],
+      [-0.161, 0.733, 0.258],
+      [-0.102, 0.67, 0.246],
+    ],
+    0.018,
+    black,
+    rubber,
+  );
+  if (!dual) {
+    for (const s of [-1, 1]) {
+      shellPanel(
+        m,
+        s,
+        [
+          [0.319, 0.672],
+          [0.377, 0.824],
+          [0.217, 0.884],
+          [0.024, 0.839],
+          [0.206, 0.792],
+        ],
+        0.18,
+        black,
+      );
+      shellPanel(
+        m,
+        s,
+        [
+          [0.305, 0.776],
+          [0.353, 0.827],
+          [0.097, 0.838],
+        ],
+        0.192,
+        white,
+      );
+      shellPanel(
+        m,
+        s,
+        [
+          [-0.702, 0.874],
+          [-0.616, 0.823],
+          [-0.444, 0.756],
+          [-0.587, 0.841],
+        ],
+        0.161,
+        blue,
+      );
+      pipe(
+        [
+          [0.114 * s, 0.84, -0.643],
+          [0.171 * s, 0.835, -0.591],
+          [0.164 * s, 0.649, -0.346],
+          [0.119 * s, 0.551, -0.243],
+        ],
+        0.011,
+        0xe7651f,
+      );
+    }
+    box(0, 0.26, 0.134, 0.242, 0.063, 0.309, black, rubber, [], 0.025);
+    return;
+  }
+  // Twin headlamp bowls tucked inside the blue cowl.
+  box(0, 1.037, 0.649, 0.367, 0.188, 0.112, blue, lacquer, [-0.227, 0, 0], 0.042);
+  box(0, 1.028, 0.697, 0.312, 0.144, 0.039, 0x171d2a, rubber, [-0.22, 0, 0], 0.016);
+  box(0, 0.948, 0.653, 0.198, 0.067, 0.104, black, rubber, [-0.31, 0, 0], 0.028);
+  for (const s of [-1, 1]) {
+    box(0.078 * s, 1.041, 0.711, 0.144, 0.106, 0.032, 0xb3bdce, metal, [-0.23, s * 0.178, s * 0.06], 0.016);
+    oval(0.079 * s, 1.039, 0.722, 0.06, 0.045, 0.016, 0xe5e3cd, reflector, [-0.23, s * 0.135, 0]);
+    for (let i = 0; i < 6; i++)
+      box(0.078 * s + (i - 2.5) * 0.016, 1.04, 0.737, 0.002, 0.067, 0.002, 0xd2d3d0, metal, [-0.23, 0, 0]);
+    pipe(
+      [
+        [s * 0.139, 0.958, 0.68],
+        [s * 0.159, 1.02, 0.681],
+        [s * 0.189, 1.09, 0.62],
+        [s * 0.207, 1.091, 0.541],
+      ],
+      0.02,
+      blue,
+      lacquer,
+    );
+    rod([0.164 * s, 0.957, 0.57], [0.253 * s, 0.936, 0.618], 0.011, black);
+    shellPanel(
+      m,
+      s,
+      [
+        [0.005, 0.845],
+        [0.078, 0.931],
+        [0.296, 1.044],
+        [0.499, 1.066],
+        [0.573, 0.956],
+        [0.362, 0.839],
+        [0.285, 0.65],
+      ],
+      0.191,
+      blue,
+    );
+    shellPanel(
+      m,
+      s,
+      [
+        [0.024, 0.848],
+        [0.184, 0.995],
+        [0.317, 1.024],
+        [0.281, 0.972],
+        [0.115, 0.878],
+        [0.268, 0.739],
+      ],
+      0.207,
+      0x101d3d,
+    );
+    shellPanel(
+      m,
+      s,
+      [
+        [0.276, 0.741],
+        [0.216, 0.791],
+        [0.092, 0.906],
+        [0.134, 0.882],
+      ],
+      0.216,
+      0xb6c8dc,
+    );
+    shellPanel(
+      m,
+      s,
+      [
+        [0.251, 1.012],
+        [0.337, 1.059],
+        [0.535, 1.003],
+        [0.509, 0.968],
+      ],
+      0.209,
+      0x132c62,
+    );
+    shellPanel(
+      m,
+      s,
+      [
+        [0.337, 1.039],
+        [0.517, 1.007],
+        [0.473, 0.993],
+      ],
+      0.218,
+      0x557fc3,
+    );
+    shellPanel(
+      m,
+      s,
+      [
+        [-0.617, 0.8],
+        [-0.296, 0.858],
+        [-0.126, 0.75],
+        [-0.057, 0.775],
+        [-0.081, 0.713],
+        [-0.503, 0.737],
+      ],
+      0.164,
+      0x1a1f28,
+    );
+    shellPanel(
+      m,
+      s,
+      [
+        [-0.531, 0.832],
+        [-0.301, 0.833],
+        [-0.113, 0.717],
+        [-0.313, 0.806],
+      ],
+      0.174,
+      0x99b7e3,
+    );
+    for (const [y, z] of [
+      [0.808, 0.086],
+      [0.93, 0.368],
+      [1.024, 0.468],
+    ])
+      rod([0.208 * s, y, z], [0.218 * s, y, z], 0.007, alloy, metal, 6);
+    if (!spec.packed)
+      pipe(
+        [
+          [s * 0.147, 0.541, -0.031],
+          [s * 0.212, 0.424, 0.014],
+          [s * 0.216, 0.327, 0.252],
+          [s * 0.158, 0.611, 0.423],
+          [s * 0.097, 0.702, 0.344],
+        ],
+        0.014,
+        iron,
+      );
+  }
+  if (!spec.packed) box(0, 0.28, 0.131, 0.298, 0.076, 0.38, alloy, metal, [], 0.023);
+}
+
 function trailBike(m, spec, rolling) {
   const { rod, box, ring, pipe, shell, oval } = m,
     dirt = spec.id === "ktm",
     col = spec.color;
   const axle = 0.74;
+  trailDetails(m, spec);
   for (const front of [false, true]) {
     const r = front ? 0.353 : 0.329;
     wireWheel(rolling(front, front ? axle : -axle, r), front, r, dirt);
@@ -301,7 +566,7 @@ function trailBike(m, spec, rolling) {
     rod([0, 0.492, 0.099], [s * 0.167, 0.492, 0.099], 0.106, iron);
     rod([s * 0.166, 0.492, 0.099], [s * 0.173, 0.492, 0.099], 0.091, alloy);
     ring(s * 0.174, 0.492, 0.099, 0.076, 0.008, iron, metal, [0, half, 0]);
-    for (let i = 0; i < 8; i++) box(s * 0.045, 0.586 + 0.015 * i, 0.188, 0.167, 0.008, 0.177, alloy);
+    for (let i = 0; i < 8; i++) box(s * 0.071, 0.586 + 0.015 * i, 0.188, 0.142, 0.008, 0.177, alloy);
     rod([x, 0.435, -0.084], [s * 0.223, 0.435, -0.084], 0.019, iron);
     rod([s * 0.152, 0.399, -0.081], [s * 0.238, 0.399, -0.081], 0.012, chrome);
     pipe(
@@ -389,7 +654,18 @@ function trailBike(m, spec, rolling) {
   );
   rod([-0.157, 0.699, -0.419], [-0.173, 0.856, -0.94], 0.068, alloy);
   rod([-0.173, 0.856, -0.94], [-0.173, 0.861, -0.956], 0.041, black);
-  for (const y of [0.24, 0.429]) rod([0.095, y, -0.744], [0.122, 0.434 + y * 0.14, -0.015], 0.007, iron);
+  for (const [y, end] of [
+    [0.235, 0.41],
+    [0.423, 0.51],
+  ]) {
+    rod([0.112, y, -0.744], [0.128, end, -0.051], 0.009, iron, metal, 8);
+    for (let i = 1; i < 29; i++) {
+      const t = i / 29;
+      const b = y + (end - y) * t,
+        z = -0.744 + 0.693 * t;
+      rod([0.117 + 0.016 * t, b, z], [0.123 + 0.016 * t, b, z], 0.0052, 0xab9974, metal, 5);
+    }
+  }
   shell(
     [
       [-1.088, 0.967, 0.022, 0.006],
@@ -440,20 +716,26 @@ function trailBike(m, spec, rolling) {
     ],
     dirt ? white : col,
   );
-  box(
-    0,
-    1.032,
-    0.674,
-    dirt ? 0.138 : 0.295,
-    dirt ? 0.133 : 0.115,
-    0.044,
-    0xf1efde,
-    reflector,
-    [-0.26, 0, 0],
-    0.019,
-  );
+  if (dirt) box(0, 1.032, 0.674, 0.138, 0.133, 0.044, 0xf1efde, reflector, [-0.26, 0, 0], 0.019);
   if (!dirt) {
-    if (!spec.packed) box(0, 1.231, 0.568, 0.299, 0.314, 0.024, 0x323e4f, glass, [-0.528, 0, 0], 0.01);
+    if (!spec.packed) {
+      const rim = [];
+      const point = (u, v) => [
+        (u - 0.5) * (0.397 - 0.101 * v),
+        1.109 + 0.295 * v - 0.037 * (u * 2 - 1) ** 2,
+        0.66 - 0.17 * v - 0.066 * (u * 2 - 1) ** 2,
+      ];
+      m.surface(18, 9, point, 0x384963, glass);
+      for (let i = 0; i <= 12; i++) rim.push(point(i / 12, 1));
+      pipe(rim, 0.004, 0x697480, metal);
+      for (const s of [0, 1]) {
+        rod(point(s, 0), point(s, 1), 0.006, black);
+        for (const v of [0.12, 0.29]) {
+          const [x, y, z] = point(s ? 0.927 : 0.073, v);
+          rod([x, y, z], [x, y, z + 0.009], 0.006, alloy, metal, 8);
+        }
+      }
+    }
     box(0, 0.967, -0.795, 0.297, 0.023, 0.39, black, metal, [], 0.009);
     for (let i = -3; i <= 3; i++) box(0.04 * i, 0.987, -0.805, 0.017, 0.018, 0.331, iron);
   }
@@ -602,6 +884,25 @@ export function bike(spec) {
         gs ? "#eee" : "#b80e1b",
       );
       brand.rotation.y = s * half;
+    }
+  }
+  if (spec.trail && !spec.packed) {
+    const klr = spec.id === "klr";
+    for (const s of [-1, 1]) {
+      const mark = badge(
+        body,
+        s * (klr ? 0.222 : 0.172),
+        klr ? 0.853 : 0.801,
+        klr ? 0.235 : -0.424,
+        0.143,
+        0.05,
+        klr ? "KLR" : "250",
+        "#fbf7f0",
+        klr ? "#1642ac" : "#141825",
+      );
+      mark.rotation.order = "YXZ";
+      mark.rotation.y = s * half;
+      mark.rotation.z = s * (klr ? 0.109 : 0.067);
     }
   }
   const rider = mesh(body, mat, riderModel(spec));

@@ -240,6 +240,18 @@ export function createModel(draft = false) {
       return [b.x * shape(Math.cos(a)), b.y + shape(Math.sin(a)) * (Math.sin(a) > 0 ? r.x : r.y), b.z];
     }
     surface(segments, (sections.length - 1) * 3, (u, v) => point(u * TAU, v), c, f);
+    // Seal both cut profiles using exactly the same rim as the side mesh.
+    // A separate fan gives the cut edge a flat normal, even on draft meshes.
+    const count = draft && segments > 6 ? Math.max(6, Math.ceil(segments * 0.46)) : segments;
+    for (const t of [0, 1]) {
+      const centre = path.getPoint(t);
+      const cap = new T.CircleGeometry(1, count);
+      const positions = cap.attributes.position;
+      positions.setXYZ(0, 0, centre.y, centre.z);
+      for (let i = 0; i <= count; i++) positions.setXYZ(i + 1, ...point(((t ? 1 : -1) * TAU * i) / count, t));
+      cap.computeVertexNormals();
+      stamp(cap, origin, one, c, f);
+    }
     return point;
   }
 

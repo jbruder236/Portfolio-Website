@@ -3,6 +3,7 @@ import {
   group,
   box,
   disc,
+  oval,
   ring,
   rod,
   hose,
@@ -103,6 +104,213 @@ function wheel(m, r, type) {
   }
   disc(w, m.trim, 0, 0, 0.144, 0.023, 0.01, 24);
   return batch(w);
+}
+
+// Keep painted panels, rubber seals, the lamp housings and chrome on the
+// same compound curve. Split long edges before forming the nose so a grille
+// spanning the car follows the bumper instead of cutting through it.
+function coachwork(parent, d, paint) {
+  const { w, l, axle, zcar, truck, belt } = d;
+  const { smoothstep } = T.MathUtils;
+  function form(p) {
+    const side = Math.abs(p.x) / w;
+    const end = smoothstep(Math.abs(p.z), l - 0.51, l + 0.04);
+    const arch = Math.exp(-(((Math.abs(p.z) - axle) / 0.48) ** 2));
+    const flank = smoothstep(side, 0.63, 0.98);
+    const rake = zcar ? 0.108 : truck ? 0.085 : 0.049;
+    const crown = (zcar ? 0.041 : truck ? 0.032 : 0.019) * (1 - smoothstep(p.y, 0.21, belt));
+    p.x *= 1 + flank * ((zcar ? 0.026 : 0.016) * arch - crown - 0.042 * end);
+    if (!d.open || p.z < 0) {
+      p.z -= Math.sign(p.z) * end * rake * side ** 2.32;
+      if (zcar && p.z > 0) p.y -= end * (0.018 + side * 0.012);
+    }
+    return p;
+  }
+  for (const o of parent.children) {
+    if (!o.isMesh) continue;
+    const geo = o.geometry;
+    const { position, normal, uv } = geo.attributes;
+    const pos = Array.from({ length: position.count }, (_, i) =>
+      new T.Vector3().fromBufferAttribute(position, i),
+    );
+    const norm = Array.from({ length: position.count }, (_, i) =>
+      new T.Vector3().fromBufferAttribute(normal, i),
+    );
+    const tex = Array.from({ length: position.count }, (_, i) => new T.Vector2().fromBufferAttribute(uv, i));
+    const indices = [],
+      midpoints = new Map();
+    function triangle(a, b, c) {
+      const ab = pos[a].distanceToSquared(pos[b]),
+        bc = pos[b].distanceToSquared(pos[c]),
+        ca = pos[c].distanceToSquared(pos[a]);
+      if (Math.max(ab, bc, ca) < 0.16) {
+        indices.push(a, b, c);
+        return;
+      }
+      if (bc > ab && bc >= ca) [a, b, c] = [b, c, a];
+      else if (ca > ab && ca > bc) [a, b, c] = [c, a, b];
+      const key = Math.min(a, b) * 1e6 + Math.max(a, b);
+      let mid = midpoints.get(key);
+      if (mid === undefined) {
+        mid = pos.length;
+        pos.push(pos[a].clone().lerp(pos[b], 0.5));
+        tex.push(tex[a].clone().lerp(tex[b], 0.5));
+        norm.push(norm[a].clone().lerp(norm[b], 0.5).normalize());
+        midpoints.set(key, mid);
+      }
+      triangle(a, mid, c);
+      triangle(mid, b, c);
+    }
+    const data = geo.getIndex().array;
+    for (let i = 0; i < data.length; i += 3) triangle(data[i], data[i + 1], data[i + 2]);
+    // Share normals on coplanar faces of an extrusion. The bevels keep
+    // their separate normal groups and sharp edges stay sharp.
+    if (o.material === paint) {
+      const seams = new Map(),
+        remap = new Map();
+      for (let i = 0; i < indices.length; i++) {
+        const j = indices[i],
+          p = pos[j],
+          n = norm[j];
+        if (remap.has(j)) {
+          indices[i] = remap.get(j);
+          continue;
+        }
+        const key = [p.x, p.y, p.z, n.x, n.y, n.z].map((v) => Math.round(v * 10000)).join(",");
+        if (!seams.has(key)) seams.set(key, j);
+        indices[i] = seams.get(key);
+        remap.set(j, indices[i]);
+      }
+    }
+    for (const p of pos) form(p);
+    geo.setAttribute(
+      "position",
+      new T.Float32BufferAttribute(
+        pos.flatMap((p) => p.toArray()),
+        3,
+      ),
+    );
+    geo.setAttribute(
+      "normal",
+      new T.Float32BufferAttribute(
+        norm.flatMap((n) => n.toArray()),
+        3,
+      ),
+    );
+    geo.setAttribute(
+      "uv",
+      new T.Float32BufferAttribute(
+        tex.flatMap((t) => t.toArray()),
+        2,
+      ),
+    );
+    geo.setIndex(indices);
+    if (o.material === paint) {
+      o.material.vertexColors = true;
+      const colors = [];
+      for (const p of pos) {
+        const lower = smoothstep(p.y, 0.15, belt);
+        const crease = Math.exp(-(((p.y - (belt - 0.075)) / 0.087) ** 2));
+        const shade = 0.6 + lower * 0.37 + crease * 0.15;
+        colors.push(shade, shade, shade);
+      }
+      geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+      geo.computeVertexNormals();
+    }
+    geo.computeBoundingSphere();
+  }
+}
+
+function passengers(parent, m, d) {
+  const { belt, top, truck, zcar } = d;
+  const seats = finish(zcar ? 0x352933 : truck ? 0x3b424e : 0x403937, 0.78, 0.04);
+  const back = zcar ? -0.364 : truck ? -0.079 : -0.112;
+  const deck = group(parent);
+  box(
+    deck,
+    m.rubber,
+    0,
+    belt - 0.025,
+    (d.windscreen + d.tail) / 2,
+    1.436,
+    0.099,
+    d.windscreen - d.tail,
+    0.024,
+  );
+  box(deck, m.trim, 0, belt + 0.035, d.windscreen - 0.233, 1.443, 0.118, 0.436, 0.054, 2);
+  for (const s of [-1, 1]) {
+    const seat = group(deck, s * 0.355, belt + 0.062, back);
+    seat.rotation.x = -0.18;
+    box(seat, seats, 0, 0, 0, 0.505, 0.307, 0.142, 0.065);
+    box(seat, m.trim, 0, 0.008, -0.053, 0.369, 0.212, 0.061, 0.025);
+    for (const i of [-1, 1]) {
+      box(seat, seats, i * 0.203, 0.006, 0.039, 0.081, 0.267, 0.146, 0.039);
+      rod(seat, m.chrome, [i * 0.067, 0.118, 0], [i * 0.067, 0.226, 0], 0.008, 8);
+    }
+    if (!truck && !zcar) {
+      for (const i of [-1, 1]) box(seat, seats, 0, 0.247 + i * 0.042, 0, 0.264, 0.058, 0.099, 0.022);
+      for (let i = -2; i <= 2; i++) box(seat, seats, i * 0.051, 0.247, 0, 0.017, 0.067, 0.08, 0.006);
+    } else box(seat, seats, 0, 0.231, 0, 0.263, 0.12, 0.124, 0.046);
+    box(deck, m.rubber, 0.329 * s, top - 0.039, d.roofFront + 0.024, 0.477, 0.037, 0.179, 0.012);
+  }
+  if (!truck && !zcar) {
+    box(deck, seats, 0, belt + 0.035, -1.04, 1.26, 0.172, 0.216, 0.065);
+    for (const i of [-1, 1]) box(deck, seats, 0.372 * i, belt + 0.13, -1.04, 0.248, 0.09, 0.119, 0.043);
+  }
+  const steering = group(deck, 0.359, belt + 0.128, d.windscreen - 0.492);
+  steering.rotation.x = 0.27;
+  ring(steering, m.black, 0, 0, 0, 0.167, 0.016, 36, 7);
+  box(steering, m.black, 0, 0, 0, 0.325, 0.052, 0.042, 0.007);
+  box(steering, m.trim, 0, -0.014, 0, 0.129, 0.102, 0.072, 0.019);
+  rod(deck, m.rubber, [0, top - 0.09, d.roofFront - 0.061], [0, top - 0.023, d.roofFront], 0.012);
+  box(deck, m.trim, 0, top - 0.102, d.roofFront - 0.056, 0.213, 0.065, 0.031, 0.013);
+  if (!truck) {
+    box(deck, m.black, 0, belt + 0.038, d.tail + 0.12, 1.28, 0.037, 0.225, 0.017);
+    box(deck, m.stop, 0, belt + 0.061, d.tail + 0.093, 0.201, 0.021, 0.048, 0.007);
+  }
+}
+
+function glassTint(material) {
+  const glass = material.clone();
+  glass.color.setHex(0x293d52);
+  glass.metalness = 0.28;
+  glass.roughness = 0.124;
+  glass.envMapIntensity = 1.44;
+  glass.transparent = true;
+  glass.opacity = 0.57;
+  glass.depthWrite = false;
+  glass.side = T.DoubleSide;
+  return glass;
+}
+
+function occupant(root, d) {
+  const pilot = group(root);
+  const x = 0.355,
+    z = d.zcar ? -0.142 : d.truck ? 0.162 : 0.112,
+    y = d.belt + 0.087;
+  const suit = finish(0x202534, 0.85, 0.02),
+    white = finish(0xd8d8d1, 0.32, 0.1),
+    glass = finish(0x111a30, 0.13, 0.44);
+  oval(pilot, suit, x, y, z, 0.43, 0.369, 0.222, 16);
+  const h = Math.min(d.top - 0.144, y + 0.169);
+  oval(pilot, white, x, h, z + 0.021, 0.243, 0.265, 0.269, 20);
+  oval(pilot, glass, x, h + 0.005, z + 0.092, 0.233, 0.107, 0.163, 16);
+  for (const s of [-1, 1]) {
+    rod(pilot, suit, [x + 0.141 * s, y + 0.024, z], [x + 0.186 * s, y - 0.033, z + 0.165], 0.059, 10);
+    rod(
+      pilot,
+      suit,
+      [x + 0.186 * s, y - 0.033, z + 0.165],
+      [x + 0.152 * s, d.belt + 0.129, d.windscreen - 0.486],
+      0.045,
+      10,
+    );
+    oval(pilot, suit, x + 0.157 * s, d.belt + 0.136, d.windscreen - 0.486, 0.074, 0.082, 0.091, 10);
+    rod(pilot, white, [x + 0.078 * s, y + 0.081, z + 0.057], [x + 0.113 * s, y - 0.116, z + 0.099], 0.016, 5);
+  }
+  batch(pilot);
+  pilot.visible = false;
+  return pilot;
 }
 
 // A grid for continuously crowned glass and painted surfaces.
@@ -274,7 +482,8 @@ function cabin(parent, m, d) {
   const width = (t) => w - 0.059 - (truck ? 0.081 : 0.116) * t;
   // The traces follow the crowned rear glass. A mipmapped roughness
   // texture keeps subpixel elements from flickering in the chase camera.
-  const rear = m.glass.clone();
+  const screen = glassTint(m.glass);
+  const rear = glassTint(m.glass);
   rear.roughness = 0.39;
   rear.roughnessMap = drawing(256, 512, (ctx, w, h) => {
     ctx.fillStyle = "#3e3e3e";
@@ -309,7 +518,7 @@ function cabin(parent, m, d) {
         zBottom + (zTop - zBottom) * v + dir * ((1 - x * x) * 0.05 + Math.sin(v * Math.PI) * 0.018),
       ];
     };
-    patch(parent, dir === 1 ? m.glass : rear, glass, 26, 12);
+    patch(parent, dir === 1 ? screen : rear, glass, 26, 12);
     for (const h of [0.005, 0.985])
       hose(
         parent,
@@ -318,8 +527,15 @@ function cabin(parent, m, d) {
         0.018,
       );
     for (const x of [0, 1]) {
-      rod(parent, m.black, glass(x, 0), glass(x, 1), 0.055);
-      rod(parent, m.body, glass(x, 0), glass(x, 1), 0.06);
+      const post = dir < 0 && !zcar ? 0.046 : 0.033;
+      rod(parent, m.body, glass(x, 0), glass(x, 1), post);
+      const edge = x ? 0.979 : 0.021;
+      rod(parent, m.black, glass(edge, 0), glass(edge, 1), 0.016);
+      hose(parent, zcar ? m.black : m.chrome, [glass(edge, 0), glass(edge, 0.5), glass(edge, 1)], 0.006);
+    }
+    if (dir === -1 && zcar) {
+      rod(parent, m.black, glass(0.57, 0.025), glass(0.361, 0.055), 0.011);
+      hose(parent, m.black, [glass(0.15, 0.108), glass(0.319, 0.084), glass(0.566, 0.06)], 0.009);
     }
     if (dir === 1)
       for (const x of [0.064, 0.494]) {
@@ -333,17 +549,26 @@ function cabin(parent, m, d) {
       start + (top - start) * v,
       tail + (roofBack - tail) * v + u * ((windscreen - tail) * (1 - v) + v * roofLength),
     ];
-    patch(parent, m.glass, side);
+    patch(parent, screen, side);
     rod(parent, m.black, side(0, 0), side(1, 0), 0.039);
-    rod(parent, m.body, side(0, 1), side(1, 1), 0.039);
+    rod(parent, m.body, side(0, 1), side(1, 1), 0.032);
+    for (const j of [0.074, 0.956])
+      hose(
+        parent,
+        m.black,
+        Array.from({ length: 13 }, (_, i) => side(i / 12, j)),
+        0.009,
+      );
+    for (const i of [0.066, 0.971])
+      hose(parent, m.black, [side(i, 0.04), side(i, 0.5), side(i, 0.958)], 0.012);
     const post = zcar ? -0.558 : truck ? -0.162 : -0.175;
     const lower = [s * (width(0) + 0.024), start, post];
     const upper = [s * (width(1) + 0.027), top, post - (zcar ? 0.1 : 0)];
     rod(parent, m.black, lower, upper, truck ? 0.063 : 0.047);
-    rod(parent, m.body, side(0.045, 0), side(0.043, 1), zcar ? 0.06 : 0.058);
+    rod(parent, zcar ? m.black : m.body, side(0.031, 0), side(0.032, 1), zcar ? 0.031 : 0.054);
     if (truck) rod(parent, m.body, side(0, 0), side(0, 1), 0.076);
     rod(parent, m.chrome, side(0, 0.032), side(1, 0.032), 0.008);
-    rod(parent, m.black, side(0.872, 0.04), [s * (w + 0.061), start + 0.104, windscreen - 0.243], 0.034);
+    rod(parent, m.black, side(0.923, 0.055), [s * (w + 0.061), start + 0.104, windscreen - 0.243], 0.034);
     const mirror = box(
       parent,
       zcar ? m.body : m.trim,
@@ -375,12 +600,39 @@ function nissan(parent, m, d) {
   box(parent, m.body, 0, 0.385, l - 0.017, w * 2 + 0.01, 0.235, 0.289, 0.058);
   box(parent, m.black, 0, 0.565, l + 0.023, w * 2 - 0.036, 0.145, 0.089, 0.028);
   box(parent, m.black, 0, 0.308, l + 0.128, 1.043, 0.089, 0.02, 0.008);
+  for (let i = -4; i <= 4; i++) box(parent, m.trim, 0.108 * i, 0.308, l + 0.139, 0.011, 0.083, 0.011);
+  for (const s of [-1, 1]) {
+    box(parent, m.black, s * 0.53, 0.59, l + 0.061, 0.38, 0.103, 0.024, 0.009);
+    for (let i = -4; i <= 4; i++)
+      box(parent, m.clear, s * 0.536 + i * 0.033, 0.595, l + 0.08, 0.004, 0.06, 0.003);
+    box(parent, m.black, s * 0.703, 0.43, l + 0.128, 0.22, 0.073, 0.009, 0.004);
+    box(parent, m.clear, s * 0.742, 0.308, l + 0.128, 0.116, 0.046, 0.009, 0.003);
+    box(parent, m.trim, s * 0.817, 0.259, 0, 0.059, 0.067, 1.63, 0.019);
+    for (let n = 0; n < 3; n++)
+      box(parent, m.black, s * 0.844, 0.674, -0.663 - 0.037 * n, 0.011, 0.103, 0.01, 0.003).rotation.x = 0.19;
+  }
+  // Flush edge on the glass hatch and a low, body-colour lip.
+  box(parent, m.black, 0, 0.842, -l + 0.028, 1.591, 0.033, 0.138, 0.013);
+  box(parent, m.body, 0, 0.873, -l + 0.014, 1.62, 0.052, 0.146, 0.022).rotation.x = 0.115;
+  for (const s of [-1, 1]) box(parent, m.body, s * 0.781, 0.855, -l + 0.085, 0.082, 0.068, 0.229, 0.022);
   box(parent, m.black, 0, 0.246, l + 0.043, w * 2 - 0.06, 0.044, 0.184, 0.014);
   for (const s of [-1, 1]) {
-    const head = group(parent, s * 0.555, 0.738, l - 0.256);
-    head.rotation.x = 0.164;
-    box(head, m.black, 0, 0, 0, 0.371, 0.014, 0.35, 0.004);
-    box(head, m.body, 0, 0.009, 0, 0.352, 0.015, 0.332, 0.005);
+    // Follow the double curvature of the hood. The upper lens sits in
+    // the recess ahead of each lid rather than floating above the paint.
+    const lid = (x, z, h) => {
+      const v = (z - d.windscreen) / (l - d.windscreen + 0.01);
+      return [s * x, d.belt + 0.029 - 0.037 * (x / w) ** 2 - 0.154 * v ** 1.44 + h, z];
+    };
+    patch(parent, m.black, (u, v) => lid(0.349 + 0.379 * u, l - 0.425 + 0.351 * v, 0.004), 8, 5);
+    patch(parent, m.body, (u, v) => lid(0.358 + 0.36 * u, l - 0.415 + 0.332 * v, 0.009 + 0.012 * v), 8, 5);
+    patch(parent, m.black, (u, v) => lid(0.358 + 0.36 * u, l - 0.083, 0.022 * v), 7, 2);
+    for (const z of [0.484, 0.52, 0.556])
+      hose(
+        parent,
+        m.black,
+        [lid(0.412, l - z, 0.003), lid(0.542, l - z, 0.003), lid(0.67, l - z, 0.003)],
+        0.004,
+      );
     box(parent, m.lamp, s * 0.536, 0.593, l + 0.068, 0.337, 0.072, 0.018, 0.007);
     box(parent, m.indicator, s * 0.709, 0.426, l + 0.129, 0.193, 0.054, 0.02, 0.008);
     box(parent, m.black, s * 0.772, 0.309, l + 0.107, 0.154, 0.069, 0.037, 0.012);
@@ -409,6 +661,15 @@ function volvo(parent, m, d) {
   for (const s of [-1, 1]) {
     box(parent, m.trim, 0, 0.367, s * (l + 0.013), w * 2 + 0.08, 0.202, 0.249, 0.042);
     box(parent, m.chrome, 0, 0.464, s * (l + 0.068), w * 2 + 0.031, 0.024, 0.107, 0.011);
+  }
+  box(parent, m.trim, 0, 0.234, l + 0.028, 1.607, 0.089, 0.166, 0.023);
+  box(parent, m.rubber, 0, 0.237, l + 0.112, 0.726, 0.057, 0.013, 0.005);
+  for (let i = -6; i <= 6; i++) box(parent, m.trim, i * 0.052, 0.237, l + 0.118, 0.017, 0.058, 0.009);
+  for (const s of [-1, 1]) {
+    box(parent, m.black, s * 0.81, 0.675, l + 0.08, 0.104, 0.017, 0.012);
+    rod(parent, m.rubber, [s * 0.364, 0.517, l + 0.097], [s * 0.664, 0.536, l + 0.1], 0.009, 7);
+    box(parent, m.black, s * 0.595, 0.238, l + 0.101, 0.199, 0.076, 0.022, 0.012);
+    box(parent, m.clear, s * 0.595, 0.238, l + 0.116, 0.168, 0.056, 0.012, 0.006);
   }
   box(parent, m.chrome, 0, 0.666, l + 0.028, 0.621, 0.367, 0.087, 0.029);
   box(parent, m.black, 0, 0.664, l + 0.078, 0.573, 0.321, 0.018, 0.007);
@@ -463,6 +724,19 @@ function ranger(parent, m, d) {
     box(parent, m.trim, s * (w - 0.02), belt + 0.024, (-l - 0.399) / 2, 0.084, 0.046, l - 0.38, 0.014);
     box(parent, m.black, s * 0.697, 0.764, -l - 0.035, 0.011, 0.421, 0.013);
   }
+  box(parent, m.black, 0, 0.338, l + 0.165, 0.665, 0.113, 0.022, 0.009);
+  box(parent, m.trim, 0, 0.321, l + 0.192, 0.48, 0.043, 0.021, 0.006);
+  for (const s of [-1, 1]) {
+    for (let i = -4; i <= 4; i++)
+      box(parent, m.clear, s * 0.608 + i * 0.03, 0.773, l + 0.086, 0.005, 0.158, 0.003);
+    box(parent, m.black, s * 0.619, 0.326, l + 0.15, 0.256, 0.096, 0.044, 0.019);
+    box(parent, m.clear, s * 0.619, 0.326, l + 0.176, 0.204, 0.064, 0.016, 0.014);
+    const edge = s * 0.912;
+    rod(parent, m.chrome, [edge, 0.249, -0.641], [edge, 0.249, 0.876], 0.044, 14);
+    box(parent, m.rubber, edge, 0.287, 0.083, 0.118, 0.029, 0.897, 0.009);
+    for (const z of [-0.63, 0.867]) rod(parent, m.chrome, [s * 0.77, 0.301, z], [edge, 0.249, z], 0.043);
+    for (const x of [0.032, 0.201]) box(parent, m.black, x * s, 1.424, -0.382, 0.018, 0.396, 0.021, 0.004);
+  }
   // Recessed, ribbed pickup bed.
   const bed = l - 0.395,
     cz = -0.414 - bed / 2;
@@ -488,27 +762,29 @@ export function car(spec, { open = false } = {}) {
     open: open && !truck && !zcar,
     truck,
     zcar,
-    w: truck ? 0.89 : 0.86,
+    w: truck ? 0.89 : zcar ? 0.866 : 0.86,
     l: truck ? 2.383 : zcar ? 2.163 : 2.319,
     r: truck ? 0.35 : 0.311,
-    axle: truck ? 1.47 : zcar ? 1.271 : 1.338,
+    axle: truck ? 1.47 : zcar ? 1.205 : 1.338,
     top: truck ? 1.625 : zcar ? 1.261 : 1.423,
     belt: truck ? 0.98 : zcar ? 0.826 : 0.91,
     windscreen: truck ? 1.068 : zcar ? 1.056 : 0.932,
     roofFront: truck ? 0.569 : zcar ? 0.272 : 0.428,
     roofBack: truck ? -0.314 : zcar ? -0.732 : -1.086,
-    tail: truck ? -0.414 : zcar ? -1.876 : -1.592,
+    tail: truck ? -0.414 : zcar ? -1.968 : -1.592,
   };
   const m = paint(spec),
     root = group(),
     body = group(root),
     wheels = [];
   lower(body, m, d);
+  passengers(body, m, d);
   cabin(body, m, d);
   if (truck) ranger(body, m, d);
   else if (zcar) nissan(body, m, d);
   else volvo(body, m, d);
   batch(body);
+  coachwork(body, d, m.body);
   const original = wheel(m, d.r, spec.kind);
   for (const s of [-1, 1])
     for (const end of [-1, 1]) {
@@ -526,5 +802,6 @@ export function car(spec, { open = false } = {}) {
     z: -d.l - 0.136,
     width: zcar ? 0.88 : 0.56,
   };
-  return { root, body, wheels, stop: m.stop, lamps };
+  const pilot = open ? null : occupant(body, d);
+  return { root, body, wheels, stop: m.stop, lamps, pilot };
 }
