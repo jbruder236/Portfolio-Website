@@ -155,6 +155,7 @@ FILES = (
     "web/tourer.js",
     "web/helmet.js",
     "web/details.js",
+    "web/desk.js",
     "web/lighting.js",
     "web/visible.js",
     "web/model.js",

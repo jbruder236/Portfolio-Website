@@ -1,4 +1,5 @@
 import * as T from "./vendor/three.module.min.js";
+import { deskPrint } from "./desk.js";
 import { tourerMark } from "./tourer.js";
 import { randomSequence } from "./model.js";
 
@@ -233,7 +234,7 @@ export function details() {
     for (let x = 0; x < 5; x++) rect(12 + x * 13, -34, 5, 51, "#38547e");
     g.restore();
   });
-  tile(11, "#242529", () => text("WORKS", 256, 379, 155, "#c1c5c7"));
+  tile(11, "#242529", () => deskPrint(g));
   const map = new T.CanvasTexture(c);
   map.flipY = false;
   map.anisotropy = 4;

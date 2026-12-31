@@ -1,3 +1,5 @@
+import { indexCard } from "../web/desk.js";
+import { encodeWord } from "./examples.js";
 import { benchKit } from "./supplies.js";
 import { controller, printBoards } from "./controller.js";
 import { diecast } from "../web/street.js";
@@ -11,6 +13,37 @@ export function prints(atlas) {
   canvas.height = 2560;
   const g = canvas.getContext("2d");
   g.drawImage(atlas.image, 0, 0);
+  // Three distinct pinned studies share the notebook's real example.
+  const sample = encodeWord("BANANA");
+  for (const [i, title] of ["01  ROTATE", "02  RANK", "03  PACK"].entries()) {
+    const ink = ["#b74e34", "#2c5666", "#a37625"][i];
+    g.save();
+    g.translate(1543 + 123 * i, 1344);
+    g.fillStyle = "#f6e6be";
+    g.fillRect(-3, -3, 119, 91);
+    g.fillStyle = ink;
+    g.fillRect(0, 0, 113, 22);
+    g.font = "bold 12px monospace";
+    g.fillStyle = "#fff3d5";
+    g.fillText(title, 6, 16);
+    g.fillStyle = "#233648";
+    if (i === 0) {
+      g.fillText("BANANA$", 10, 43);
+      g.fillText("→ " + sample.result, 10, 65);
+    } else if (i === 1) {
+      for (const [k, n] of sample.ranks.entries()) {
+        g.fillText(sample.result[k], 9 + k * 14, 41);
+        g.fillStyle = n ? "#42707b" : ink;
+        g.fillRect(9 + k * 14, 74 - n * 0.32, 9, 1 + n * 0.32);
+        g.fillStyle = "#233648";
+      }
+    } else
+      for (const [k, b] of [...sample.bits].entries()) {
+        g.fillStyle = b === "1" ? ink : "#c9b692";
+        g.fillRect(10 + (k % 8) * 12, 31 + Math.floor(k / 8) * 15, 9, 12);
+      }
+    g.restore();
+  }
   atlas.image = canvas;
   const rng = randomSequence(9284);
   const paper = "#faedcd";
@@ -329,8 +362,7 @@ export function fitOut(m) {
       panel(x, 1.647, -0.31, 0.255, 0.327, tile, [0, 0, Math.sin(i + 2) * 0.085]);
       rod([x, 1.793, -0.316], [x, 1.793, -0.291], 0.011, 0x922522, metal);
     }
-    for (let i = 0; i < 3; i++)
-      panel(-0.234 + 0.212 * i, 1.362, -0.31, 0.19, 0.144, paint.note, [0, 0, (i - 1) * 0.076]);
+    for (let i = 0; i < 3; i++) indexCard(m, i, -0.234 + 0.212 * i, 1.362, -0.31, (i - 1) * 0.076);
   });
   group([0.734, 1.35, 4.129], [0, PI, 0], () => {
     box(0, -0.053, -0.036, 0.409, 0.297, 0.021, 0x3b2720, metal, [], 0.009);

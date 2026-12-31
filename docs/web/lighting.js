@@ -452,8 +452,10 @@ const fragment = `
           spill+=vec3(.764,.695,.622)*(.121+.34*max(.0,dot(n,normalize(rim))))/(.25+dot(rim,rim));
           soft+=spill*smoothstep(-.08,.59,x)*(1.-smoothstep(-1.73,-1.09,z));
         }
-        vec3 lamp=vec3(1.714,1.486,3.27)-p;
-        float cone=smoothstep(-.28,.34,dot(normalize(lamp),vec3(-.23,.89,.38)));
+        // The reflector and the light share the draft lamp's tilted axis.
+        // Its shade prevents the bulb from bleaching the pinboard behind it.
+        vec3 lamp=vec3(1.767,1.45,3.27)-p;
+        float cone=smoothstep(.2,.67,dot(normalize(lamp),vec3(-.141,.876,.462)));
         soft+=vec3(1.,.63,.305)*(.13+.49*cone)*(.47+.68*max(0.,dot(n,normalize(lamp))))/(.085+dot(lamp,lamp));
         vec3 porch=vec3(.747,2.16,3.966)-p;
         soft+=vec3(1.,.59,.24)*.32/(.12+dot(porch,porch));
@@ -577,13 +579,23 @@ const fragment = `
       }
       // The flex lamp lands on the board. The enclosure stands 3 mm
       // off the bench and casts a narrow penumbra around its footprint.
-      if(furnished && y>.904 && y<1.002 && x>1.326 && z>.06 && z<1.1){
+      if(furnished && y>.88 && y<1.087 && x>1.326 && z>-.08 && z<1.36){
         vec2 d=p.xz-vec2(1.608+wallOffset,.534);
-        float worktop=blob(d,vec2(.33,.36));
+        // Feather the task light, including along the bottle and cables.
+        float mask=smoothstep(.88,.918,y)*(1.-smoothstep(.975,1.087,y));
+        mask*=smoothstep(-.08,.08,z)*(1.-smoothstep(1.02,1.36,z))*smoothstep(1.326,1.49,x);
+        float worktop=blob(d,vec2(.33,.36))*mask;
         float factor=1.-.46*worktop;
         if(kind==MAT_TIMBER && n.y>.7) {
           float gap=length(max(abs(d-vec2(-.001,.003))-vec2(.078,.128),vec2(.0)));
           factor*=1.-.56*exp(-sq(gap/.009))-.168*exp(-sq(gap/.036));
+          vec2 keys=p.xz-vec2(1.705,.96);
+          keys=mat2(.99568,.09287,-.09287,.99568)*keys;
+          float distance=length(max(abs(keys)-vec2(.052,.157),vec2(.0)));
+          factor*=1.-.47*exp(-sq(distance/.008))-.21*exp(-sq(distance/.021));
+          factor*=1.-.68*blob(p.xz-vec2(1.869,.761),vec2(.047));
+        } else if(kind==MAT_CLOTH){
+          factor*=1.-.86*blob(p.xz-vec2(1.715,1.236),vec2(.056,.034));
         }
         direct=(direct+vec3(.047,.086,.123)*base*worktop)*factor/(1.-.27*worktop);
         desk*=factor;

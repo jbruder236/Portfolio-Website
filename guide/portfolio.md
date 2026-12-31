@@ -24,7 +24,7 @@ at the top of the screen.
 | --- | --- | --- |
 | Portrait monitor or Pi | Tap a band to hear it in isolation and watch its color take over the bench. | `#lights` |
 | Upright in the aisle or little CRT | [Inspect the conversion and drive Garage Seven](arcade.md). | `#arcade` |
-| Notebook on the green cutting mat | Enter up to nine letters. Sort the rotations, rank the bytes, pack them and decode the word. | `#compression` |
+| Keyboard or notebook on the cutting mat | Enter up to nine letters. Sort the rotations, rank the bytes, pack them and decode the word. | `#compression` |
 | Open garage door or the tools next to the CRT | [Start the Volvo, raise the Z’s lights or explore the RV rebuild](driveway.md). | `#driveway` |
 | Three framed prints | [Take the loaded trail bike to the mountains, sandstone arch or falls](road.md). | `#road` |
 | Bare Suzuki | Read about James, assemble the GS and ride it in Garage Seven. | `#about` |
@@ -66,6 +66,8 @@ also work as starting points. Close the note to return to the same demo.
 - Compare repeated and distinct letters in the compression example. The bars
   use the same encoder as the notebook. Editing the test word leaves the
   original word on the desk.
+
+The compact keyboard uses the [Keychron K6 aluminum frame](https://www.keychron.com/products/keychron-k6-wireless-mechanical-keyboard?variant=41844930412633) for its 317 × 107 mm footprint. The 68 individual keys, mouse, tumbler and socket rail share the garage mesh. Their small legends and plots use the existing drawer label texture.
 
 ## Compression notebook
 

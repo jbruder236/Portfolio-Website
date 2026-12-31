@@ -16,6 +16,7 @@ import { lightPrograms } from "../docs/portfolio/effects.js";
 import { fitOut } from "../docs/portfolio/drafting.js";
 import { pickControl } from "../docs/portfolio/controller.js";
 import { Vector3, Ray } from "../docs/web/vendor/three.module.min.js";
+import { paint } from "../docs/web/model.js";
 import { buildWorkshop } from "../docs/web/workshop.js";
 
 test("the arcade calibration follows the Arduino integer step and clips to the configured range", () => {
@@ -268,6 +269,18 @@ test("the portfolio furniture is built into both resolutions without changing th
     studio.dispose();
     assert.ok(geometry.attributes.position.array.every(Number.isFinite));
     assert.ok(geometry.index.array.every((i) => i < geometry.attributes.position.count));
+    // Key faces are separate printed patches on the full mesh. The draft
+    // has one plate. Both must sit above the bench and inside its tap zone.
+    const { position, paint: ink, uv } = geometry.attributes;
+    let keyCorners = 0;
+    for (let i = 0; i < position.count; i++) {
+      if (ink.getW(i) !== paint.tools || uv.getY(i) < 0.42 || uv.getY(i) > 0.75) continue;
+      assert.ok(position.getY(i) > 0.936 && position.getY(i) < 0.961);
+      assert.ok(position.getX(i) > 1.634 && position.getX(i) < 1.776);
+      assert.ok(position.getZ(i) > 0.797 && position.getZ(i) < 1.122);
+      keyCorners++;
+    }
+    assert.equal(keyCorners, 4 * (draft ? 1 : 68));
     // Play the same gestures from oblique viewpoints against the two
     // actual panel transforms. Both full and draft geometry must agree.
     const screens = geometry.userData.screens;

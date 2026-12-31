@@ -59,6 +59,7 @@ const postcards = new Box3(new Vector3(2.02, 1.483, 2.739), new Vector3(2.08, 1.
 const tools = new Box3(new Vector3(1.563, 0.928, -1.604), new Vector3(1.906, 1.168, -0.876));
 const controller = new Box3(new Vector3(1.68, 0.918, 0.403), new Vector3(1.856, 0.973, 0.667));
 // Retain the little CRT as a second way to find the cabinet on the far side.
+const keyboard = new Box3(new Vector3(1.634, 0.918, 0.797), new Vector3(1.776, 0.961, 1.122));
 const headphones = new Box3(new Vector3(0.647, 0.827, 1.116), new Vector3(0.964, 1.068, 1.317));
 const diecast = new Box3(new Vector3(1.907, 0.882, 2.045), new Vector3(2.116, 1.062, 2.426));
 const crt = new Box3(new Vector3(1.51, 0.94, -0.65), new Vector3(1.82, 1.22, -0.3));
@@ -428,6 +429,7 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
     }
     if (raycaster.ray.intersectsBox(tools)) return document.querySelector("#rv-wiring");
     if (raycaster.ray.intersectsBox(controller)) return document.querySelector('[data-project="lights"]');
+    if (raycaster.ray.intersectsBox(keyboard)) return document.querySelector('[data-project="compression"]');
     if (raycaster.ray.intersectsBox(headphones)) return document.querySelector("#sound");
     if (raycaster.ray.intersectsBox(diecast)) return document.querySelector("#model-240");
     if (raycaster.ray.intersectsBox(crt) || raycaster.intersectObject(upright.mesh).length)

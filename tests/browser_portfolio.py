@@ -537,6 +537,11 @@ def touch(browser, url):
     page.touchscreen.tap(200, 657)
     expect(sound).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#home")).to_be_visible()
+    # The physical keyboard opens the notebook across the room.
+    page.touchscreen.tap(273, 500)
+    expect(page.locator("#compression")).to_be_visible()
+    page.locator("#compression .return").tap()
+    expect(page.locator("#home")).to_be_visible()
     # Tap the physical Pi, well below the portrait monitor marker.
     page.touchscreen.tap(198, 487)
     expect(page.locator("#lights")).to_be_visible()
