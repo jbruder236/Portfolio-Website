@@ -21,8 +21,8 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
   const land = country(scene, air, renderer, software);
   const woods = nature(scene, software, air);
   let rock, ridge, flow, lantern;
-  const { root: bike, mirrors, roadmap } = packedBike(scene);
-  const rear = rearView(renderer, scene, bike, mirrors);
+  const { root: bike, frame: chassis, mirrors, roadmap, mount } = packedBike(scene);
+  const rear = rearView(renderer, scene, chassis, mirrors);
   const stage = film(renderer, software);
   scene.background = new T.Color(0x2b3a51);
   scene.environment = lightRig([0.46, 0.539, 0.697], [0.161, 0.107, 0.07]);
@@ -116,8 +116,11 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     } else {
       lens.clearViewOffset();
       lens.aspect = a;
-      lens.fov = clamp(radToDeg(2 * Math.atan(0.938 / a)), 62, 107);
-      const anchor = bike.localToWorld(vec(0, 1.631, -0.357));
+      // Keep both mirror rims inside a tall phone. The usual seated FOV
+      // clips them on 19.5:9 screens, particularly with the browser UI hidden.
+      const upright = Math.max(107, radToDeg(2 * Math.atan(0.703 / a)));
+      lens.fov = clamp(radToDeg(2 * Math.atan(0.938 / a)), 62, Math.min(115, upright));
+      const anchor = chassis.localToWorld(vec(0, 1.631, -0.357));
       const heading = bike.rotation.y - yaw;
       lens.position.copy(anchor);
       lens.lookAt(
@@ -132,7 +135,7 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     lens.updateProjectionMatrix();
     lens.updateMatrixWorld();
     if (!sitting) {
-      const at = bike.localToWorld(vec(0.026, 1.061, 0.113)).project(lens);
+      const at = chassis.localToWorld(vec(0.026, 1.061, 0.113)).project(lens);
       const x = w * (1 + at.x) * 0.5,
         y = h * (1 - at.y) * 0.5;
       seat.style.setProperty("--shift", clamp(0, 83 - x, w - x - 83) + "px");
@@ -156,6 +159,9 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
   const move = gesture({ canvas, pinBox: $("#road-pins"), active, adjust, pick, reset });
   function setSeat(on) {
     sitting = on;
+    mount(on);
+    dirty = true;
+    light(air.night.value);
     if (on) {
       hinted = true;
       seat.classList.remove("aim");
@@ -186,7 +192,7 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     sun.color.set(0xffd787).lerp(new T.Color(0x8ba4ff), t);
     rim.intensity = lerp(1.57, 0.343, t);
     scene.environmentIntensity = lerp(0.43, 0.12, t);
-    glow.position.copy(bike.localToWorld(vec(0.094, 1.165, 0.878)));
+    glow.position.copy(chassis.localToWorld(vec(0.094, 1.165, 0.878)));
     glow.intensity = t * 4.25;
   }
   night.onclick = () => {

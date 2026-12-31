@@ -41,6 +41,27 @@ def ride(browser, url):
     stop(page, "pass")
     native = page.evaluate("!window.AudioContext&&!window.webkitAudioContext")
 
+    # Measure the actual tread and side stand vertices against the same flat
+    # apron used by the scene. The two tyres have different cross-sections.
+    poses = page.evaluate("""async () => {
+        const T = await import("./web/vendor/three.module.min.js");
+        const {packedBike} = await import("./portfolio/road/bike.js");
+        const {frame, mount} = packedBike(new T.Scene());
+        const bottom = name => new T.Box3().setFromObject(frame.getObjectByName(name), true).min.y;
+        return [false, true, false].map(on => {
+            mount(on);
+            return {
+                angle: frame.rotation.z, foot: bottom("Side stand"),
+                rear: bottom("Rear wheel"), front: bottom("Front wheel")
+            };
+        });
+    }""")
+    parked, seated, returned = poses
+    assert parked == returned and parked["angle"] < -0.12 and seated["angle"] == 0
+    assert abs(parked["foot"]) < 0.0001 and seated["foot"] > 0.22
+    for pose in poses:
+        assert abs(pose["front"]) < 0.0001 and abs(pose["rear"]) < 0.0001
+
     def expect_clip(path):
         return nullcontext() if native else page.expect_response("**/" + path)
 
