@@ -1,3 +1,4 @@
+import { diecast } from "../web/street.js";
 import { PI, TAU, paint, randomSequence } from "../web/model.js";
 import { notebook } from "./bench.js";
 
@@ -112,7 +113,47 @@ export function prints(atlas) {
   atlas.needsUpdate = true;
 }
 
+function stonecrop(m) {
+  m.group([2.034, 0.899, 1.919], [], () => {
+    const clay = 0xb35632;
+    m.surface(
+      18,
+      3,
+      (u, v) => {
+        const r = 0.043 + 0.017 * v,
+          t = u * Math.PI * 2;
+        return [r * Math.sin(t), v * 0.093, r * Math.cos(t)];
+      },
+      clay,
+      paint.plain,
+    );
+    m.rod([0, 0.079, 0], [0, 0.095, 0], 0.063, 0xc3673e, paint.plain, 24);
+    m.rod([0, 0.094, 0], [0, 0.096, 0], 0.056, 0x3b2927, paint.plain, 19);
+    for (let i = 0; i < 19; i++) {
+      const lift = i / 19,
+        a = i * 2.4;
+      m.surface(
+        4,
+        6,
+        (u, v) => {
+          const f = u * 2 - 1;
+          const reach = 0.009 + (0.094 - 0.059 * lift) * v;
+          const width = f * Math.sin(Math.PI * v) * (0.027 - lift * 0.008);
+          return [
+            reach * Math.sin(a) + width * Math.cos(a),
+            0.091 + v * (0.043 + lift * 0.098) - 0.016 * v * v + 0.01 * f * f * Math.sin(Math.PI * v),
+            reach * Math.cos(a) - width * Math.sin(a),
+          ];
+        },
+        [0x6b9c68, 0x376e57, 0x498170, 0x77a46a][i % 4],
+        paint.foliage,
+      );
+    }
+  });
+}
 export function fitOut(m) {
+  diecast(m);
+  stonecrop(m);
   const { box, rod, ring, pipe, group, oval, panel, surface } = m;
   const { timber, metal, light, plain, leather, paper } = paint;
   const oak = 0x98603f,

@@ -152,6 +152,17 @@ function car(m, coupe) {
   }
 }
 
+// A one-sixteenth scale model on the rear sill doubles as a shortcut
+// to the real car. It uses the same closed body as the doorway view.
+export function diecast(m) {
+  m.group([2.021, 0.899, 2.233], [0, -0.222, 0], () => {
+    m.box(0, 0.007, 0, 0.153, 0.015, 0.356, 0x2c2929, paint.timber, [], 0.003);
+    m.box(0, 0.016, 0, 0.143, 0.005, 0.347, 0x4d413c, paint.timber);
+    m.box(-0.077, 0.008, 0, 0.002, 0.009, 0.083, 0xcead73, metal);
+    m.group([0, 0.0185, 0], [], () => car(m, false), 1 / 16);
+  });
+}
+
 function house(m, x, z, brick) {
   const { box, rod, group } = m;
   group([x, 0, z], [0, brick ? -0.047 : 0.065, 0], () => {
@@ -353,6 +364,25 @@ export function neighborhood(m) {
       }
     }
     panel(0, 8.15, -38.75, 84, 31.62, paint.sky);
+    // The two right-hand windows look across a fence at the side porch.
+    // Exterior details in the far garden only need one face from this angle.
+    group([15.184, 0, 9.49], [0, -PI / 2, 0], () => house(m, 0, 0, true), 0.876);
+    group([14.776, 0, 19.86], [0, -PI / 2, 0], () => house(m, 0, 0, false), 0.861);
+    for (let j = 0; j < 3; j++) {
+      const x = 10.36 + j * 1.94,
+        z = 9.912 + j * 4.387;
+      panel(x, 4.41 + j * 0.7, z, 7.99, 9.292 + j * 1.45, paint.tree, [0, -PI / 2, 0]);
+    }
+    for (let j = 0; j < 21; j++)
+      oval(14.61, 0.451, 5.83 + j * 0.794, 0.72, 0.38 + 0.677 * rng(), 0.73, 0x293d3c, paint.foliage);
+    for (let i = 0; i < 42; i++) {
+      const z = 6.87 + i * 0.342;
+      box(6.815, 0.678, z, 0.077, 1.471 + 0.057 * rng(), 0.331, 0x68524a, paint.timber);
+      if (i % 9 === 0) box(6.735, 0.732, z, 0.167, 1.59, 0.144, 0x513f3a, paint.timber);
+    }
+    for (const y of [0.24, 1.137]) box(6.773, y, 13.884, 0.099, 0.16, 14.378, 0x574238, paint.timber);
+    box(10.63, -0.224, 15.719, 22, 0.289, 18, 0x283f36, paint.foliage);
+    panel(39.48, 8.222, 15.26, 60, 30, paint.sky, [0, -PI / 2, 0]);
   });
 }
 

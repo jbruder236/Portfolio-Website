@@ -246,7 +246,8 @@ const fragment = `
     vec2 uv=abs(n.y)>.65?p.xz:abs(n.x)>.65?p.zy:p.xy;
     float pixel=noise(gl_FragCoord.xy*1.61)-.5;
     float grain=noise(uv*520.)-.5;
-    bool outside=z< -3.481;
+    bool throughWindow=x>2.294 && z>=-3.388;
+    bool outside=z< -3.481 || throughWindow;
     bool polished=kind==MAT_METAL || kind==MAT_LACQUER || kind==MAT_GLASS;
     float spec=kind==MAT_METAL?.93:kind==MAT_LACQUER?.607:kind==MAT_GLASS?.86:kind==MAT_LEATHER?.2:.047;
     if(kind==MAT_TIMBER || kind==MAT_PLY) {
@@ -310,7 +311,8 @@ const fragment = `
       if(kind==MAT_TREE) {
         directLeaf=base+vec3(.04,.06,.102)*sat((-p.z-10.)*.08);
       } else {
-        float clouds=noise(p.xy*vec2(.3,.693))*.68+noise(p.xy*vec2(.46,2.66))*.32;
+        vec2 skyPoint=throughWindow ? p.zy : p.xy;
+        float clouds=noise(skyPoint*vec2(.3,.693))*.68+noise(skyPoint*vec2(.46,2.66))*.32;
         float sky=smoothstep(1.,17.,p.y+1.8*clouds);
         directLeaf=mix(vec3(1.,.641,.475),vec3(.187,.22,.376),sky)+.115*(clouds-.5);
         float line=2.84+sin(x*.68)*.619+.44*sin(x*1.13)+.49*noise(p.xy*4.12);
@@ -318,6 +320,7 @@ const fragment = `
         float wood=1.79+.315*cos(x*.487)+.418*noise(p.xy*4.73);
         directLeaf=mix(vec3(.165,.169,.264),directLeaf,smoothstep(wood,wood+.08,p.y));
       }
+      if(throughWindow)directLeaf=mix(directLeaf*.684,vec3(.05,.084,.154),.183);
       gl_FragColor=vec4(directLeaf+.019*pixel,1.);
       overhead=benchLamp=windowLamp=vec4(0.);
       return;
@@ -354,7 +357,18 @@ const fragment = `
         float lamp=blob(p.xy-vec2(-4.116,1.513),vec2(.922,1.473));
         direct=direct*.79+vec3(.297,.144,.063)*lamp;
       }
-      direct+=vec3(.029,.035,.067)*min(1.,(-z-3.)*.067);
+      direct+=vec3(.029,.035,.067)*sat((-z-3.)*.067);
+      if(throughWindow){
+        vec3 hit=cameraPosition+(p-cameraPosition)*((2.083-cameraPosition.x)/max(.01,p.x-cameraPosition.x));
+        vec3 mirror=reflect(-eye,vec3(-1.,0.,0.));
+        float smudge=.06*noise(hit.yz*41.)+.13*noise(hit.yz*2.);
+        float falloff=sat(1.123-.032*(p.x-2.));
+        float highlight=pow(max(.0,dot(normalize(heaterSource-hit),mirror)),41.);
+        direct=mix(direct*falloff,vec3(.081,.104,.167),.21+smudge)*vec3(.711,.769,.896);
+        if(kind==MAT_PORCH)direct+=vec3(.25,.109,.039);
+        direct+=vec3(.472,.198,.095)*highlight+vec3(.103,.13,.194)*sq(1.-eye.x*eye.x);
+        direct+=vec3(.21,.188,.189)*exp(-sq(81.*(mirror.y-.35)));
+      }
       if(kind==MAT_ROAD) {
         vec2 v=world.xz;
         float rough=.618+.21*noise(v*72.)+.19*noise(v*13.)+.18*grain;
@@ -452,6 +466,7 @@ const fragment = `
       desk=dropLight(bench.xyz-p,n,r,tint,spec,edge,polished)*smoothstep(-1.32,.39,x);
       sill=mix(dropLight(wall.xyz-p,n,r,tint,spec,edge,polished),
                dropLight(turn.xyz-p,n,r,tint,spec,edge,polished),corner)*smoothstep(-1.32,.39,-x);
+      if(kind==MAT_WINDSHIELD)direct=autoGlass(tile,r,edge)*.746;
       if(kind==MAT_REFLECTOR) direct=direct*.42+lensGlass(p,r,base)*.49;
       if(kind==MAT_TAILLENS){
         float rib=sin(x*991.)*cos(y*644.);

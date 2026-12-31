@@ -208,6 +208,22 @@ def phone(browser, url):
     page.tap("#yard-pins a[href='#home']")
     expect(door).to_be_visible(timeout=20000)
     expect(door).to_have_attribute("style", inside)
+
+    # Turn to the car on the sill. A drag that starts on the miniature
+    # must keep exploring. A deliberate tap goes straight to the engine.
+    page.locator("#garage").press("Home")
+    finger("Start", (301, 397))
+    finger("Move", (204, 397))
+    finger("Move", (105, 397))
+    finger("End")
+    finger("Start", (195, 484))
+    finger("Move", (247, 484))
+    finger("Move", (195, 484))
+    finger("End")
+    assert not page.locator("body.outdoors").count()
+    page.screenshot(path=RESULTS / "driveway-miniature.png")
+    page.touchscreen.tap(195, 484)
+    stop(page, "volvo")
     assert all(r.startswith(url) for r in requests), requests
     assert not errors, errors
     page.close()

@@ -33,6 +33,28 @@ export const route = [
 ];
 const light = 0xffc174;
 
+function reveal(m, x, y, z, h, w) {
+  const { box, rod } = m;
+  // The sash and returns bridge the thickness of the studs. Nothing spans
+  // the glass area. The view through it is part of the exterior mesh.
+  for (const s of [-1, 1]) {
+    box(x + 0.103, y, z + s * (w / 2 + 0.027), 0.278, h + 0.136, 0.059, stud, timber);
+    box(x + 0.101, y + s * (h / 2 + 0.028), z, 0.286, 0.061, w + 0.034, beam, timber);
+    box(x + 0.026, y, z + (s * w) / 2, 0.085, h + 0.122, 0.048, 0xbeb9ac, timber);
+    box(x + 0.025, y + (s * h) / 2, z, 0.086, 0.053, w + 0.088, 0xbeb9ae, timber);
+    box(x + 0.042, y, z + s * (w / 2 - 0.026), 0.018, h - 0.026, 0.012, iron, metal);
+    box(x + 0.043, y + s * (h / 2 - 0.028), z, 0.017, 0.012, w - 0.044, iron, metal);
+    box(x - 0.003, y, z + s * (w / 2 + 0.061), 0.047, h + 0.168, 0.081, stud, timber);
+  }
+  box(x + 0.021, y, z, 0.096, 0.043, w + 0.026, 0xb1afa6, timber);
+  box(x - 0.009, y - 0.019, z, 0.022, 0.014, w + 0.006, iron, metal);
+  box(x - 0.015, y + 0.029, z, 0.037, 0.021, 0.084, iron, metal, [], 0.006);
+  rod([x - 0.016, y + 0.041, z - 0.017], [x - 0.016, y + 0.047, z - 0.017], 0.016, rawSilver, metal, 12);
+  box(x - 0.016, y + 0.051, z + 0.007, 0.019, 0.01, 0.052, rawSilver, metal);
+  box(x - 0.021, y - h / 2 - 0.043, z, 0.243, 0.053, w + 0.221, stud, timber, [], 0.008);
+  box(x + 0.018, y - h / 2 - 0.105, z, 0.076, 0.084, w + 0.116, beam, timber);
+}
+
 function framing(m) {
   const { box, rod, pipe, oval } = m;
   const rng = randomSequence(872);
@@ -40,16 +62,42 @@ function framing(m) {
   box(0, 2.611, 0.48, 4.3 + 2 * wallOffset, 0.079, 7.84, 0x875c49, paint.ply);
   for (const side of [-1, 1]) {
     m.group([side * wallOffset, 0, 0], [], () => {
-      box(side * 2.085, 1.28, 0.5, 0.062, 2.57, 7.88, 0x985236, paint.ply);
+      if (side < 0) box(side * 2.085, 1.28, 0.5, 0.062, 2.57, 7.88, 0x985236, paint.ply);
+      else {
+        const sheet = (from, to, bottom = 0, top = 2.565) =>
+          box(
+            2.085,
+            (bottom + top) * 0.5,
+            (from + to) * 0.5,
+            0.062,
+            top - bottom,
+            to - from,
+            0x985236,
+            paint.ply,
+          );
+        sheet(-3.44, -2.205);
+        sheet(-2.205, -1.459, 0, 0.908);
+        sheet(-2.205, -1.459, 2.08);
+        sheet(-1.459, 1.75);
+        sheet(1.75, 2.5, 0, 0.915);
+        sheet(1.75, 2.5, 1.93);
+        sheet(2.5, 4.44);
+      }
       box(side * 2.014, 0.047, 0.5, 0.115, 0.092, 7.88, beam, timber);
       box(side * 2.015, 2.388, 0.5, 0.117, 0.16, 7.88, stud, timber);
       for (let i = 0; i < 16; i++) {
         const z = -3.25 + i * 0.478;
-        if ((side === 1 && z > -2.15 && z < -1.13) || (side === -1 && z > 0.507 && z < 1.483)) continue;
+        if (
+          (side === 1 && ((z > -2.24 && z < -1.403) || (z > 1.694 && z < 2.561))) ||
+          (side === -1 && z > 0.507 && z < 1.483)
+        )
+          continue;
         box(side * 2.01, 1.2, z, 0.101, 2.25, 0.045, i % 4 === 2 ? beam : stud, timber);
         for (const y of [0.26, 1.22, 2.219])
           rod([side * 1.951, y, z], [side * 1.967, y, z], 0.0051, iron, metal, 5);
-        if (rng() < 0.65)
+        const spansGlass =
+          side === 1 && ((z < -1.459 && z + 0.478 > -2.205) || (z < 2.5 && z + 0.478 > 1.75));
+        if (rng() < 0.65 && !spansGlass)
           box(side * 2.023, 0.543 + rng() * 0.73, z + 0.239, 0.062, 0.043, 0.44, beam, timber);
       }
     });
@@ -136,15 +184,18 @@ function framing(m) {
   // Planked sill and pulled blinds on the bike side, shorter bench window.
   function windowUnit(side, z, w) {
     const x = side * (1.981 + wallOffset);
-    box(x, 1.494, z, 0.047, 1.273, w + 0.102, beam, timber);
-    box(x - side * 0.027, 1.494, z, 0.025, 1.155, w, 0x425570, glass);
-    for (const j of [-1, 1]) {
-      box(x - side * 0.039, 1.494, z + j * w * 0.5, 0.066, 1.192, 0.055, white, metal);
-      box(x - side * 0.051, 1.494 + j * 0.586, z, 0.039, 0.047, w + 0.05, white, metal);
-      box(x, 1.492, z + j * (w * 0.5 + 0.087), 0.148, 1.357, 0.065, stud, timber);
+    if (side === 1) reveal(m, x - 0.07, 1.494, z, 1.172, w);
+    else {
+      box(x, 1.494, z, 0.047, 1.273, w + 0.102, beam, timber);
+      box(x - side * 0.027, 1.494, z, 0.025, 1.155, w, 0x425570, glass);
+      for (const j of [-1, 1]) {
+        box(x - side * 0.039, 1.494, z + j * w * 0.5, 0.066, 1.192, 0.055, white, metal);
+        box(x - side * 0.051, 1.494 + j * 0.586, z, 0.039, 0.047, w + 0.05, white, metal);
+        box(x, 1.492, z + j * (w * 0.5 + 0.087), 0.148, 1.357, 0.065, stud, timber);
+      }
+      box(x - side * 0.055, 1.484, z, 0.072, 0.051, w, white, metal);
+      box(x - side * 0.072, 0.875, z, 0.18, 0.064, w + 0.223, stud, timber);
     }
-    box(x - side * 0.055, 1.484, z, 0.072, 0.051, w, white, metal);
-    box(x - side * 0.072, 0.875, z, 0.18, 0.064, w + 0.223, stud, timber);
     box(x - side * 0.078, 2.102, z, 0.084, 0.079, w + 0.119, 0xc4b3a0, metal);
     for (let i = 0; i < (side < 0 ? 26 : 9); i++)
       box(
@@ -271,11 +322,24 @@ function rearWall(m) {
   });
   m.group([wallOffset, 0, 0], [], () => {
     // Extra return wall is visible past the edge of the electronics bench.
-    box(1.977, 1.427, 2.128, 0.097, 1.167, 0.848, stud, timber);
-    box(1.921, 1.422, 2.125, 0.029, 1.072, 0.769, 0x8e9595);
-    box(1.896, 1.422, 2.125, 0.021, 0.988, 0.708, 0x23304b, glass);
-    for (const y of [0.915, 1.423, 1.93]) box(1.887, y, 2.125, 0.039, 0.038, 0.763, white);
-    for (const z of [1.75, 2.5]) box(1.887, 1.426, z, 0.049, 1.068, 0.037, white);
+    reveal(m, 1.887, 1.4225, 2.125, 1.015, 0.75);
+    box(1.908, 2.004, 2.125, 0.108, 0.094, 0.936, stud, timber);
+    for (let i = 0; i < 6; i++)
+      box(1.853, 1.918 - 0.028 * i, 2.125, 0.054, 0.016, 0.733, 0xbab4a2, metal, [0, 0, 0.319]);
+    for (const z of [1.899, 2.351]) rod([1.832, 1.999, z], [1.832, 1.773, z], 0.0031, white, cloth, 5);
+    pipe(
+      [
+        [1.881, 1.989, 2.468],
+        [1.836, 1.906, 2.467],
+        [1.84, 1.492, 2.473],
+        [1.84, 1.454, 2.456],
+      ],
+      0.0028,
+      white,
+      cloth,
+      9,
+    );
+    oval(1.84, 1.451, 2.456, 0.007, 0.022, 0.007, stud, timber);
     pipe(
       [
         [1.913, 1.902, 1.559],
@@ -705,16 +769,17 @@ function bench(m, drawNotes) {
     box(0.554, 0.93, 0.351, 0.32, 0.023, 0.219, iron, metal, [0, -0.124, 0], 0.009);
     rod([0.761, 0.919, 0.288], [0.761, 1.138, 0.288], 0.039, rawSilver, metal, 14);
     rod([0.761, 1.136, 0.288], [0.761, 1.165, 0.288], 0.028, iron, metal, 14);
-    if (drawNotes !== null) group([1.098, 0.924, 0.262], [0, -0.276, 0], () => {
-      box(0, 0, 0, 0.268, 0.01, 0.193, 0x724a2c, leather, [], 0.004);
-      for (const s of [-1, 1]) {
-        box(s * 0.066, 0.007, 0, 0.127, 0.009, 0.183, 0xccba91, paint.paper, [0, 0, -0.025 * s], 0.002);
-        if (!drawNotes) panel(s * 0.066, 0.013, 0, 0.127, 0.18, paint.note, [-PI / 2, 0, -0.025 * s]);
-      }
-      if (drawNotes) return drawNotes(m);
-      rod([-0.063, 0.021, -0.008], [0.083, 0.021, 0.006], 0.006, black);
-      rod([0.059, 0.022, 0.004], [0.077, 0.022, 0.006], 0.007, rawSilver);
-    });
+    if (drawNotes !== null)
+      group([1.098, 0.924, 0.262], [0, -0.276, 0], () => {
+        box(0, 0, 0, 0.268, 0.01, 0.193, 0x724a2c, leather, [], 0.004);
+        for (const s of [-1, 1]) {
+          box(s * 0.066, 0.007, 0, 0.127, 0.009, 0.183, 0xccba91, paint.paper, [0, 0, -0.025 * s], 0.002);
+          if (!drawNotes) panel(s * 0.066, 0.013, 0, 0.127, 0.18, paint.note, [-PI / 2, 0, -0.025 * s]);
+        }
+        if (drawNotes) return drawNotes(m);
+        rod([-0.063, 0.021, -0.008], [0.083, 0.021, 0.006], 0.006, black);
+        rod([0.059, 0.022, 0.004], [0.077, 0.022, 0.006], 0.007, rawSilver);
+      });
     oval(1.014, 0.942, 0.493, 0.034, 0.023, 0.055, black, rubber, [0, -0.218, 0]);
     oval(1.016, 0.964, 0.477, 0.004, 0.004, 0.01, steel, metal);
     pipe(

@@ -6,7 +6,15 @@ import { fitOut } from "../docs/portfolio/drafting.js";
 import { lot, park, threshold } from "../docs/web/street.js";
 import { createModel, paint } from "../docs/web/model.js";
 import { fillStrip, views, setOrbit } from "../docs/web/garage.js";
-import { Triangle, Vector3, Group } from "../docs/web/vendor/three.module.min.js";
+import {
+  Triangle,
+  Vector3,
+  Group,
+  Raycaster,
+  Mesh,
+  MeshBasicMaterial,
+  DoubleSide,
+} from "../docs/web/vendor/three.module.min.js";
 
 const close = (a, b, tolerance = 1e-5) => assert.ok(Math.abs(a - b) <= tolerance, a + " differs from " + b);
 
@@ -79,6 +87,22 @@ test("the room visible from the driveway ends at the door and reuses both parked
   assert.equal(tires.size, 2);
   assert.ok(room.index.count < 3 * 80000);
   room.dispose();
+});
+
+test("both window openings give an unobstructed view through studs and sheathing", () => {
+  for (const draft of [false, true]) {
+    const room = buildWorkshop(draft, null, fitOut);
+    const skin = new MeshBasicMaterial({ side: DoubleSide });
+    const mesh = new Mesh(room, skin);
+    for (const height of [1.143, 1.627])
+      for (const z of [-2.068, -1.839, -1.587, 1.853, 2.119, 2.385]) {
+        const ray = new Raycaster(new Vector3(2.003, height, z), new Vector3(1, 0, 0), 0, 22);
+        const hit = ray.intersectObject(mesh)[0];
+        assert.ok(hit && hit.point.x > 3, JSON.stringify([height, z, hit?.point]));
+      }
+    skin.dispose();
+    room.dispose();
+  }
 });
 
 test("heater stays level across its joist and both ladder feet sit on the slab", () => {

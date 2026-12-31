@@ -20,6 +20,9 @@ and aim for the open garage, or tap **JB** to face the bench. On the way around,
 the RV hides the Volvo's marker as it passes in front of it. Look past the
 garage jamb and the two motorcycles shift in perspective as you move.
 
+A second route hides in the workshop. Look for a scale model beside the plant
+on the windowsill. Tap the little Volvo to open the hood of the one outside.
+
 ## Volvo 240
 
 ![The open engine bay and the three inspection points](images/driveway-volvo.webp)
