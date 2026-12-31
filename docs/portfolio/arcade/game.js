@@ -172,8 +172,14 @@ export function createGame(dialog, exit, cabinet) {
   }
   function stateTo(next) {
     cancel();
+    const changed = state !== next;
     state = next;
     ui.state(next);
+    // A start, resume or back button disappears when it is activated.
+    // Keep the next Tab inside the dialog without stealing focus when a
+    // keyboard user is still working down the vehicle list.
+    if (changed && (next === "drive" || next === "select" || next === "load"))
+      dialog.focus({ preventScroll: true });
     if (state !== "drive") motor.quiet();
     if (["pause", "help", "finish", "tracks", "tilt"].includes(next))
       ui.overlay(next, session, bests[index], ghost, recording?.begin);

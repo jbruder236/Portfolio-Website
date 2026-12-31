@@ -172,6 +172,9 @@ def desktop(browser, url):
     click(page, "start")
     state(page, "drive")
     # Keyboard users can reach the real HUD controls while driving.
+    expect(page.locator("#game")).to_be_focused()
+    expect(page.locator(".clock output")).to_have_attribute("aria-live", "off")
+    expect(page.locator(".sectors")).to_have_role("group")
     page.locator('[data-action="sound"]').focus()
     page.keyboard.press("Enter")
     expect(page.locator('[data-action="sound"]')).to_have_attribute(
@@ -210,7 +213,7 @@ def desktop(browser, url):
     page.keyboard.down("w")
     page.wait_for_timeout(850)
     shot(page, "race")
-    page.locator('[data-action="sound"]').focus()
+    expect(page.locator('[data-action="sound"]')).to_be_focused()
     page.keyboard.press("Tab")
     expect(page.locator('[data-action="cabinet"]')).to_be_focused()
     page.keyboard.press("Tab")

@@ -99,10 +99,10 @@ export function buildDisplay(dialog, units) {
      <div class="timing">
        <div class="rank"><small>Position</small><strong></strong><span></span></div>
        <div class="lap"><small>Lap</small><strong></strong><span></span></div>
-       <div class="clock"><small>Lap time</small><output></output></div>
-       <div class="sectors" aria-label="Sector times"><i></i><i></i><i></i><output></output><span class="gap" aria-label="Gap to personal best in seconds" hidden></span></div>
+       <div class="clock"><small>Lap time</small><output aria-live="off"></output></div>
+       <div class="sectors" role="group" aria-label="Sector times"><i></i><i></i><i></i><output></output><span class="gap" role="group" aria-label="Gap to personal best in seconds" hidden></span></div>
      </div>
-     <div class="timed"><span>Best lap</span> <output></output></div>
+     <div class="timed"><span>Best lap</span> <output aria-live="off"></output></div>
      <div class="course-map"><canvas width="456" height="400" aria-label="Track map"></canvas></div>
      <div class="speedometer">
        <svg class="rev" viewBox="0 0 200 200" aria-hidden="true">
@@ -114,10 +114,10 @@ export function buildDisplay(dialog, units) {
        <span class="drive-mode"></span>
      </div>
      <div class="swipe-guide" aria-hidden="true">${["left", "right"].map(() => "<div><b>⌃</b>+<i></i>−<b>⌄</b></div>").join("")}</div>
-     <div class="count"></div>
+     <div class="count" role="status"></div>
      <div class="warning"></div>
      ${button("recover", "Recover vehicle", "Recover <kbd>R</kbd>", "reset-car")}
-     <div class="flash"></div>
+     <div class="flash" role="status"></div>
      <div class="legend">
        ${keys("↑", "Gas")}${keys("↓", "Brake")}${keys("← →", "Steer")}${keys("Q E", "Shift")}${keys("C", "View")}${keys("V", "Cabinet")}${keys("P", "Pause")}
      </div>
@@ -444,7 +444,8 @@ export function buildDisplay(dialog, units) {
     mode.textContent = session.auto && !p.override ? "Auto" : "Manual";
     dial.style.strokeDasharray = 100 * Math.min(1, p.revs) + " 100";
     dial.style.stroke = p.revs > 0.9 ? "#ff3823" : "#ff8a42";
-    count.textContent = countdown > 0 ? Math.min(3, Math.ceil(countdown)) : session.time < 0.73 ? "GO" : "";
+    const light = countdown > 0 ? String(Math.min(3, Math.ceil(countdown))) : session.time < 0.73 ? "GO" : "";
+    if (count.textContent !== light) count.textContent = light;
     const wrong = Math.cos(p.heading) < 0;
     const trouble = wrong || (Math.abs(p.speed) < 5 && p.gravel);
     reset.hidden = !trouble || !!session.recovery;
@@ -487,7 +488,8 @@ export function buildDisplay(dialog, units) {
     state(value) {
       dialog.dataset.state = value;
       $(".game-top").inert = !["drive", "select", "replay"].includes(value);
-      for (const cls of ["select", "race-hud"]) $("." + cls).inert = !["drive", "select"].includes(value);
+      $(".select").inert = value !== "select";
+      $(".race-hud").inert = value !== "drive";
     },
   };
 }
