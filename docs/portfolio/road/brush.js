@@ -1,7 +1,7 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { batch, drawing, finish, group, mesh, seed, turn, vec } from "../arcade/parts.js";
 import { instances } from "./nature.js";
-import { slope } from "./terrain.js";
+import { slope, trail } from "./terrain.js";
 
 const { cos, sin } = Math;
 // Small sprays at the tip of a branch, drawn into one reusable card.
@@ -178,14 +178,17 @@ export function dryland(parent) {
     [6.373, 1.14, 0.868],
     [2.193, 6.19, 1.511],
     [-1.989, 5.798, 1.285, true],
-    [-6.119, 2.39, 1.65],
+    [-6.119, 4.45, 1.49],
+    [-9.625, -2.248, 1.238],
+    [-11.868, 4.377, 1.681, true],
+    [-17.577, 0.457, 1.623],
   ]) {
     grove.juniper(x, slope(x, z), z, s, dead);
   }
   for (let i = 0; i < 181; i++) {
     const x = rand() * 15 - 7.5,
       z = rand() * 14 - 7;
-    if (Math.hypot(x, z) > 8.06 || Math.abs(z - 0.263) < 2.334) continue;
+    if (Math.hypot(x, z) > 8.06 || Math.abs(z - trail(x)) < 2.334) continue;
     const r = 0.19 + rand() ** 2 * 0.737;
     grove.bush(x, slope(x, z) - r * 0.119, z, r);
   }
@@ -196,7 +199,7 @@ export function dryland(parent) {
   for (let n = 0; n < 178; n++) {
     const x = rand() * 12 - 6,
       z = rand() * 11 - 5.51;
-    if (Math.abs(z - 0.116) < 1.804) continue;
+    if (Math.abs(z - trail(x)) < 1.804) continue;
     const y = slope(x, z) - 0.057,
       r = (0.21 + rand() * 0.347) * (z > 1.65 && Math.abs(x) < 1.65 ? 0.478 : 1);
     for (let j = 0; j < 25; j++) {

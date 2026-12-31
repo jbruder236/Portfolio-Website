@@ -254,6 +254,18 @@ def sizes(browser, url):
     page.goto(url + "#road")
     stop(page, "pass")
     expect(page.locator("#yard-pins a:visible")).to_have_count(0)
+    # Look over the luggage and use the physical trail sign.
+    page.click("#seat")
+    stop(page, "pass")
+    page.mouse.move(1240, 400)
+    page.mouse.down()
+    page.mouse.move(101, 400, steps=8)
+    page.mouse.up()
+    stop(page, "pass")
+    page.mouse.move(870, 260)
+    expect(canvas).to_have_css("cursor", "pointer")
+    page.mouse.click(870, 260)
+    stop(page, "rock")
     assert not errors, errors
     page.close()
 

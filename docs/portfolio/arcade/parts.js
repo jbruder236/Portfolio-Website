@@ -133,11 +133,12 @@ export function batch(root, id) {
     const pos = new T.BufferAttribute(new Float32Array(vertices * 3), 3);
     const nor = new T.BufferAttribute(new Float32Array(vertices * 3), 3);
     const uv = new T.BufferAttribute(new Float32Array(vertices * 2), 2);
+    const colors = material.vertexColors ? new T.BufferAttribute(new Float32Array(vertices * 3), 3) : null;
     const index = vertices < 65536 ? new Uint16Array(indices) : new Uint32Array(indices);
     let base = 0,
       offset = 0;
     for (const [geometry, matrix] of items) {
-      const { position, normal, uv: st } = geometry.attributes;
+      const { position, normal, uv: st, color } = geometry.attributes;
       const normalMatrix = new T.Matrix3().getNormalMatrix(matrix);
       for (let i = 0; i < position.count; ++i) {
         v.fromBufferAttribute(position, i).applyMatrix4(matrix);
@@ -145,6 +146,10 @@ export function batch(root, id) {
         v.fromBufferAttribute(normal, i).applyNormalMatrix(normalMatrix);
         nor.setXYZ(base + i, v.x, v.y, v.z);
         if (st) uv.setXY(base + i, st.getX(i), st.getY(i));
+        if (colors) {
+          if (color) colors.setXYZ(base + i, color.getX(i), color.getY(i), color.getZ(i));
+          else colors.setXYZ(base + i, 1, 1, 1);
+        }
       }
       const n = geometry.index?.count ?? position.count;
       for (let i = 0; i < n; ++i) index[offset++] = base + (geometry.index?.getX(i) ?? i);
@@ -154,6 +159,7 @@ export function batch(root, id) {
     result.setAttribute("position", pos);
     result.setAttribute("normal", nor);
     result.setAttribute("uv", uv);
+    if (colors) result.setAttribute("color", colors);
     result.setIndex(new T.BufferAttribute(index, 1));
     mesh(root, material, result).userData.part = id;
   }

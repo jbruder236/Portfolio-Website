@@ -152,7 +152,10 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     const hit = caster
       .intersectObject(bike, true)
       .find((hit) => hit.object.visible && !hit.object.material.transparent);
-    if (!hit) return;
+    if (!hit) {
+      if (caster.intersectObject(woods.sign, true).length) return () => $("#next-print").click();
+      return;
+    }
     if (sitting && hit.object.material.map?.userData.mapPocket) return () => $("#next-print").click();
     if (!sitting) return () => seat.click();
   }

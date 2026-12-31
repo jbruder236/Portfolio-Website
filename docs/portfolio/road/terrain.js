@@ -65,11 +65,18 @@ export function height(x, z) {
   const edge = max(0, 1 - r / 38);
   const below =
     -8 + (noise(x * 0.27, z * 0.27) - 0.48) * 3 + max(0, 12 - r) * 1.215 + edge * 7.3 * (1 - max(0, cos(a)));
-  return lerp(
+  const surface = lerp(
     -1.82,
     max(below, min(shoreY, max(flank * 0.62, mid)), summit, far),
     ease(clamp((r - 7) / 8, 0, 1)),
   );
+  // Cut the approach through the distant terrain. The denser local mesh
+  // carries the shoulders and tyre grooves until the last bend.
+  if (x < -8 && x > -26) {
+    const blend = ease(clamp(3.4 - abs(z - trail(x)), 0, 1)) * ease(clamp((x + 26) / 2, 0, 1));
+    return lerp(surface, min(-1.94, surface), blend);
+  }
+  return surface;
 }
 const rockVertex = `
   varying vec3 pos;
@@ -86,6 +93,9 @@ const rockFragment =
   varying vec3 pos;
   varying vec3 N;
   void main(){
+    // The virtual camera is underwater. Only objects above the
+    // waterline can appear in the reflected image.
+    if (cameraPosition.y < -1.746 && pos.y < -1.746) discard;
     vec3 view=pos-cameraPosition;
     vec3 d=normalize(view);
     float dist=length(view);
@@ -258,21 +268,117 @@ function groundTexture() {
     6,
   );
 }
+// A worn spur rounds the shoulder behind the bike and disappears into the
+// higher ground to the west. Share its centreline with the meadow and trees.
+export function trail(x) {
+  return (
+    0.23 +
+    0.209 * sin(0.55 * x) +
+    0.835 * ease(clamp((-x - 4) / 5, 0, 1)) -
+    6.222 * ease(clamp((-x - 9) / 14, 0, 1))
+  );
+}
 export function slope(x, z) {
   const r = Math.hypot(x, z);
   const t = clamp((r - 1.255) / 2, 0, 1);
   const b =
     noise(x * 0.44 + 81, z * 0.41) * 0.217 + noise(x * 1.38, z * 1.389) * 0.064 + noise(x * 7, z * 7) * 0.028;
-  const verge = clamp((-z - 1.06) * 1.27, 0, 1);
-  const shoulder = (b - 0.149) * ease(t) + 0.089 * verge - 0.052 * pow(max(0, r - 3.42), 2);
+  const verge = clamp((-z - 1.35) * 1.27, 0, 1);
+  const shoulder = Math.max(-3.4, (b - 0.149) * ease(t) + 0.089 * verge - 0.052 * pow(max(0, r - 3.42), 2));
   const shelf =
     ease(clamp((9 - r) / 2.2, 0, 1)) * ease(clamp((x - 1.439) / 1.68, 0, 1)) * ease(clamp(z + 0.25, 0, 1));
-  return lerp(shoulder, (b - 0.149) * 0.196 - 0.026, shelf);
+  const base = lerp(shoulder, (b - 0.149) * 0.076 - 0.031, shelf);
+  const west = ease(clamp((-x - 1.25) / 4.75, 0, 1));
+  const dz = z - trail(x);
+  const bank = ease(clamp((abs(dz) - 1.33) * 0.36, 0, 1));
+  const ridge = dz < 0 ? 1.19 + 0.63 * noise(x * 0.86, z * 0.37) : 0.28 + 0.72 * noise(x * 1.68, z * 0.67);
+  const blend = ease(clamp((x + 28) / 3, 0, 1)) * ease(clamp((10 - abs(z)) / 2.1, 0, 1));
+  const road = (b - 0.149) * (0.275 + 5.16 * bank) + max(0, -x - 4) * 0.052 + bank * ridge;
+  const edge = 1 - ease(clamp((abs(dz) - 4.375 - 0.347 * max(0, -x - 5)) / 3.05, 0, 1));
+  return lerp(base, road, west * edge * blend);
+}
+
+// Sand in the voids and a chevron imprint left by the tread. The two ruts
+// share one mipmapped mask, with independent phase and local erosion.
+function tracks(mat) {
+  const rand = seed(393);
+  const print = drawing(512, 128, (g, w, h) => {
+    const shade = g.createLinearGradient(0, 0, 0, h);
+    for (const [p, c] of [
+      [0, "#000"],
+      [0.14, "#1a1a1a"],
+      [0.3, "#707070"],
+      [0.7, "#6d6d6d"],
+      [0.91, "#1f1f1f"],
+      [1, "#000"],
+    ])
+      shade.addColorStop(p, c);
+    g.fillStyle = shade;
+    g.fillRect(0, 0, w, h);
+    for (let i = -1; i <= 16; i++) {
+      for (const s of [-1, 1]) {
+        g.save();
+        g.translate(i * 32 + (s < 0 ? 8 : 0), 64);
+        g.scale(1, s);
+        g.fillStyle = "#eaeaea";
+        g.beginPath();
+        g.moveTo(0, 5);
+        g.lineTo(18, 3);
+        g.lineTo(29, 28);
+        g.lineTo(19, 38);
+        g.lineTo(12, 33);
+        g.fill();
+        g.fillStyle = "#a0a0a0";
+        g.fillRect(12, 37, 19, 10);
+        g.restore();
+      }
+    }
+    for (let i = 0; i < 4800; i++) {
+      g.fillStyle = rand() < 0.7 ? "#00000052" : "#1818184b";
+      g.fillRect(rand() * w, rand() * h, rand() * 7 + 1, rand() * 3 + 1);
+    }
+  });
+  print.wrapS = T.RepeatWrapping;
+  print.colorSpace = T.NoColorSpace;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.treadMask = { value: print };
+    shader.vertexShader =
+      "attribute vec2 route; varying vec2 roadUV;\n" +
+      shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nroadUV=route;");
+    shader.fragmentShader =
+      "varying vec2 roadUV; uniform sampler2D treadMask;\n" +
+      shader.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `
+      #include <map_fragment>
+      float center=roadUV.y;
+      float offset=(abs(center)-.765)/.423;
+      float track=texture2D(treadMask,vec2(.667*roadUV.x+.371*sign(center),.5+offset)).r;
+      float patchiness=.6+.22*sin(3.44*roadUV.x+center)+.206*cos(roadUV.x*1.8-center*1.5);
+      float wear=1.-smoothstep(2.3,5.2,roadUV.x);
+      float rut=track*wear*patchiness*(1.-smoothstep(.37,.49,abs(offset)));
+      diffuseColor.rgb*=1.-.657*rut;
+    `,
+        )
+        .replace(
+          "#include <roughnessmap_fragment>",
+          `
+      #include <roughnessmap_fragment>
+      roughnessFactor=clamp(roughnessFactor-.432*rut,.39,.99);
+    `,
+        );
+  };
+  mat.addEventListener("dispose", () => print.dispose());
 }
 function apron(root) {
   const map = groundTexture();
   const mat = finish(0xffffff, 0.906, 0.034, { map, bumpMap: map, bumpScale: 0.38, vertexColors: true });
-  const geo = new T.PlaneGeometry(20, 20, 111, 111);
+  tracks(mat);
+  const route = [],
+    geo = new T.PlaneGeometry(38, 20, 210, 111);
+  map.repeat.x *= 1.9;
+  geo.translate(-9, 0, 0);
   geo.rotateX(-Math.PI / 2);
   const a = geo.attributes.position;
   const c = new T.Color(),
@@ -285,15 +391,19 @@ function apron(root) {
       z = a.getZ(i),
       h = slope(x, z);
     a.setY(i, h);
-    const verge = clamp((-z - 1.01) * 1.6 + (noise(x * 0.909, z * 1.47) - 0.51) * 1.48, 0, 1);
+    const dz = z - trail(x);
+    const verge = clamp((abs(dz) - 1.07) * 1.6 + (noise(x * 0.909, z * 1.47) - 0.51) * 1.48, 0, 1);
+    const turnout = ease(clamp((x - 2.3) * 0.37, 0, 1)) * ease(clamp((z - 0.505) * 0.6, 0, 1));
+    route.push(x, dz + 0.064 * sin(x * 1.67 + dz));
     c.copy(soil)
       .lerp(stone, 0.5 + noise(x * 1.3, z * 1.337) * 0.47)
-      .lerp(turf, verge);
-    const track = exp(-pow((abs(z - 0.332) - 0.78) * 4, 2));
+      .lerp(turf, verge * (0.98 - 0.77 * turnout));
+    const track = exp(-pow((abs(dz) - 0.78) * 4, 2)) * clamp((5 - x) / 2, 0, 1);
     c.multiplyScalar(0.5 + 0.71 * noise(x * 0.95, z * 1.94) + 0.33 * noise(x * 4, z * 3) - 0.17 * track);
     data.push(c.r, c.g, c.b);
   }
   geo.setAttribute("color", new T.Float32BufferAttribute(data, 3));
+  geo.setAttribute("route", new T.Float32BufferAttribute(route, 2));
   geo.computeVertexNormals();
   const ground = mesh(root, mat, geo);
   ground.castShadow = false;
@@ -314,7 +424,7 @@ export function country(scene, uniforms, renderer, software) {
         forest = id === "pines";
       uniforms.desert.value = +desert;
       uniforms.forest.value = +forest;
-      path.material.color.setHex(desert ? 0xff9165 : forest ? 0xa5bf7f : 0xffffff);
+      path.material.color.setHex(desert ? 0xff9b73 : forest ? 0xb4c489 : 0xffffff);
       wall.rotation.y = desert ? 2.08 : 0;
       wall.scale.y = desert ? 0.384 : 1;
       reflections.show(!desert);
