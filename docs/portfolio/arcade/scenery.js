@@ -1,38 +1,40 @@
 // Procedural terrain, clouds and tree line, shared
 // by the driving cameras. The sun direction matches the track shadows.
 import * as T from "../../web/vendor/three.module.min.js";
+import { fir } from "../fir.js";
+import { visibleRuns } from "../../web/visible.js";
 import { drawing, seed, turn, group, mesh, half, vec } from "./parts.js";
 
 const { smoothstep, lerp, clamp } = T.MathUtils;
 const palettes = {
   ridge: {
-    sun: vec(0.82, 0.405, 0.42),
+    sun: vec(0.623, 0.411, 0.755),
     haze: [252, 226, 182],
-    high: [87, 167, 227],
+    high: [85, 154, 211],
     deep: [30, 67, 138],
     cloud: [255, 250, 239],
-    lawn: 0xc0a363,
-    stone: 0x998068,
+    lawn: 0xd5b269,
+    stone: 0x99704b,
     seed: 4201,
   },
   hills: {
-    sun: vec(0.38, 0.137, -0.92),
+    sun: vec(0.38, 0.263, -0.92),
     haze: [252, 179, 151],
     high: [144, 160, 211],
     deep: [48, 62, 128],
     cloud: [255, 209, 188],
-    lawn: 0x82984f,
+    lawn: 0x879d52,
     stone: 0x574452,
     seed: 7552,
   },
   cape: {
-    sun: vec(-0.312, 0.322, -0.929),
-    haze: [233, 193, 178],
-    high: [119, 153, 203],
+    sun: vec(-0.427, 0.374, -0.831),
+    haze: [214, 224, 233],
+    high: [94, 158, 199],
     deep: [37, 74, 121],
-    cloud: [243, 206, 200],
-    lawn: 0x879453,
-    stone: 0x575560,
+    cloud: [252, 243, 224],
+    lawn: 0x638952,
+    stone: 0x46566a,
     seed: 737291,
   },
 };
@@ -177,12 +179,12 @@ function atmosphere(parent, software, palette, circuit) {
         vec3 sky=mix(horizon,highTone,smoothstep(.0,.415,h));
         sky=mix(sky,deepTone,smoothstep(.253,.921,h));
         // Long, broken cirrus at different depths.
-        vec2 q=dir.xz/(.024+h)*vec2(.023,.049);
+        vec2 q=dir.xz/(.024+h)*vec2(.012,.023);
         float a=texture2D(grain,q).r*.54+texture2D(grain,q*2.06).g*.26
           +texture2D(grain,q*5.18).b*.14+texture2D(grain,q*9.1).r*.06;
-        float cover=smoothstep(.508,.65,a)*smoothstep(.025,.19,h)*(1.-smoothstep(.35,.85,h));
-        vec3 cloud=mix(cloudTone,.67*cloudTone+.08,smoothstep(.46,.728,a));
-        sky=mix(sky,cloud,.65*cover);
+        float cover=smoothstep(.468,.698,a)*smoothstep(.025,.19,h)*(1.-smoothstep(.35,.85,h));
+        vec3 cloud=mix(cloudTone,.67*cloudTone+.08,smoothstep(.58,.92,a));
+        sky=mix(sky,cloud,.64*cover);
         sky+=vec3(.31,.135,.044)*exp(-d*3.2)+vec3(.27,.36,.18)*exp(-d*11.);
         sky=mix(sky,vec3(1.,1.,.864),1.-smoothstep(.042,.046,d));
         gl_FragColor=vec4(sky,1.);
@@ -213,10 +215,10 @@ function atmosphere(parent, software, palette, circuit) {
         vec2 n=texture2D(grain,world.xz*vec2(.002,.023)).rg-.5;
         vec3 reflected=reflect(dir,normalize(vec3(n.x*.12,1.,n.y*.22)));
         float sunPath=pow(max(0.,dot(sun,reflected)),188.);
-        vec3 blue=mix(vec3(.17,.31,.435),vec3(.597,.645,.758),smoothstep(.52,1.,reflected.z*-.5+.5));
+        vec3 blue=mix(vec3(.116,.337,.398),vec3(.489,.636,.725),smoothstep(.18,1.,reflected.y));
         blue+=vec3(.61,.408,.16)*sunPath;
-        blue+=.075*n.x;
-        gl_FragColor=vec4(mix(blue,vec3(.906,.731,.684),smoothstep(90.,930.,far)),1.);
+        blue+=.116*n.x+.041*n.y;
+        gl_FragColor=vec4(mix(blue,vec3(.594,.718,.799),smoothstep(38.,608.,far)),1.);
       }`,
     }),
     new T.PlaneGeometry(3200, 3200),
@@ -228,46 +230,106 @@ function atmosphere(parent, software, palette, circuit) {
   return sky;
 }
 
-function ridges(parent, rnd, software, { bounds, id }) {
+// Layered ridges with continuous circumferential noise. Each row climbs
+// the slope towards the skyline. Adjacent rows form real gullies that turn
+// into the light as the player crosses the valley.
+function ridges(parent, rnd, software, { bounds, id }, sun) {
   const horizon = Math.hypot(bounds.x.span, bounds.z.span) / 2;
-  const tone = id === "ridge" ? [0x966f4d, 0x827077, 0x73819c] : [0x545379, 0x777498, 0x9986a1];
+  const golden = id === "ridge",
+    coast = id === "cape";
+  const tone = golden
+    ? [0x8e6f4d, 0x6b5d63, 0x626f87]
+    : coast
+      ? [0x254252, 0x364160, 0x647898]
+      : [0x1d3736, 0x3b4158, 0x6d6393];
+  const sky = new T.Color(golden ? 0xf5cd9b : coast ? 0xcde2ee : 0xf0bda9);
+  const snow = new T.Color(coast ? 0xf7f7f4 : 0xffe1d1);
   const field = noise(128, rnd);
   for (let k = 0; k < 3; k++) {
-    const g = new T.PlaneGeometry(1, 1, software ? 186 : 368, software ? 3 : 9);
-    const { position: p, uv } = g.attributes,
-      colors = [];
-    const base = new T.Color(tone[k]);
+    const depth = software ? 6 : 12,
+      count = software ? 331 : 624;
+    const g = new T.PlaneGeometry(1, 1, depth, count);
+    const { position: p, uv } = g.attributes;
+    const tint = new T.BufferAttribute(new Float32Array(p.count * 3), 3);
+    const base = new T.Color(tone[k]),
+      c = new T.Color();
     for (let i = 0; i < p.count; i++) {
-      const u = uv.getX(i),
-        v = uv.getY(i),
-        a = u * turn;
-      const sin = Math.sin(a),
-        cos = Math.cos(a);
-      const fold = (f, t = 0) => field(f * sin + t + k * 18, f * cos + t);
-      const r = horizon + 139 + k * 145 + fold(8) * 107 - (1 - v) * 129;
-      const peak = 27 + 48 * k + 97 * fold(4) + 52 * fold(9) + 31 * fold(27) + 21 * fold(71);
-      const slope = (0.66 + fold(16, v * 0.79) * 0.44) * (0.135 + 0.865 * v);
-      const height = -37 + peak * slope * (id === "hills" ? 1.33 : id === "ridge" ? 0.78 : 1);
-      const c = base.clone().multiplyScalar(0.38 + 0.61 * v + 0.48 * fold(15, v));
-      if (v > 0.77 && height > 218 + 22 * fold(35)) c.lerp(new T.Color(0xffece2), 0.5);
-      colors.push(c.r, c.g, c.b);
-      p.setXYZ(i, bounds.x.mid + sin * r, height, bounds.z.mid + cos * r);
+      const t = uv.getX(i),
+        a = uv.getY(i) * turn,
+        s = Math.sin(a),
+        f = Math.cos(a);
+      const fold = (scale, spread = 0) =>
+        field(s * scale + k * 41 + spread * t, f * scale + spread * (1 - t) + k * 13);
+      const spine = (scale, shift) => 1 - Math.abs(2 * fold(scale, shift) - 1);
+      const point =
+        0.526 * fold(4) +
+        0.269 * fold(9) +
+        0.126 * fold(19, 0.79) +
+        0.064 * fold(46, 1.37) +
+        0.023 * fold(117, 4.619);
+      const face = spine(14, 1.437) * 0.524 + spine(29, 1.827) * 0.33 + spine(70, 5.32) * 0.146;
+      const r = horizon + 191 + k * 177 + (t - 1) * 197 + 88 * fold(6, 0.49) + 13 * (face - 0.5);
+      const opening = coast ? 1 - smoothstep(Math.cos(a - 0.116), 0.29, 0.831) : 1;
+      const rise = golden ? 0.7 : coast ? 1.113 : 1.04;
+      const summit = k === 2 && !golden ? 67 * Math.pow(Math.max(0, Math.cos((a + 1.54) * 3)), 4) : 0;
+      const peak =
+        rise * (20 + 30 * k + 156 * point + 32 * Math.cos(a * 4 + k * 7) + 24 * fold(3, 0) + summit);
+      const flutes = (face - 0.5) * (golden ? 13 : 27) * (1.24 - 0.874 * t);
+      const edge = coast ? 0.12 + 0.88 * opening : 1;
+      const y = -39 + (42 + (peak - 29 + flutes) * edge) * t ** 0.867;
+      p.setXYZ(i, bounds.x.mid + s * r, y, bounds.z.mid + f * r);
     }
-    g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-    const ridge = mesh(
-      parent,
-      new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false }),
-      g,
-    );
-    const tint = ridge.geometry.attributes.color;
-    const far = new T.Color(id === "ridge" ? 0xeccfaf : id === "hills" ? 0xffcdb0 : 0xeabcad);
-    for (let j = 0; j < tint.count; j++) {
-      const c = new T.Color()
-        .fromBufferAttribute(tint, j)
-        .lerp(far, 0.43 + 0.16 * k + 0.12 * (1 - uv.getY(j)));
-      tint.setXYZ(j, c.r, c.g, c.b);
+    g.computeVertexNormals();
+    const normal = g.attributes.normal,
+      n = vec(0, 0, 0);
+    for (let i = 0; i < p.count; i++) {
+      const t = uv.getX(i),
+        x = p.getX(i),
+        z = p.getZ(i),
+        y = p.getY(i);
+      const grain = field(x * 0.044, z * 0.047);
+      n.fromBufferAttribute(normal, i);
+      const dot = n.dot(sun);
+      const lee = smoothstep(dot, -0.658, 0.5);
+      const rim = Math.pow(
+        Math.max(0, Math.sin(uv.getY(i) * turn) * sun.x + Math.cos(uv.getY(i) * turn) * sun.z),
+        6,
+      );
+      const ice = smoothstep(y + grain * 53 + n.y * 66, coast ? 278 : 321, coast ? 302 : 343);
+      c.copy(base);
+      if (!golden) c.lerp(snow, ice * (0.41 + 0.4 * grain));
+      c.multiplyScalar(0.294 + 0.929 * lee + grain * 0.359);
+      c.r *= 0.861 + lee * 0.258;
+      c.b *= 1.23 - lee * 0.491;
+      // More aerial perspective in the low valleys than on the sunlit crests.
+      c.lerp(sky, 0.081 + k * 0.117 + 0.189 * (1 - t) ** 1.67 + rim * 0.123);
+      tint.setXYZ(i, c.r, c.g, c.b);
+    }
+    g.setAttribute("color", tint);
+    g.userData.select = visibleRuns(g, depth * 2 * 23);
+    mesh(parent, [new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false })], g);
+  }
+}
+
+export function terrainRuns(g) {
+  const { widthSegments: w, heightSegments: h } = g.parameters;
+  const index = g.index.array;
+  const ordered = index.slice();
+  const tile = 24;
+  let cursor = 0;
+  for (let y = 0; y < h; y += tile) {
+    for (let x = 0; x < w; x += tile) {
+      const left = y % (tile * 2) === 0 ? x : Math.max(0, w - x - tile);
+      const right = y % (tile * 2) === 0 ? Math.min(x + tile, w) : w - x;
+      for (let row = y; row < Math.min(h, y + tile); row++) {
+        const chunk = index.subarray((row * w + left) * 6, (row * w + right) * 6);
+        ordered.set(chunk, cursor);
+        cursor += chunk.length;
+      }
     }
   }
+  index.set(ordered);
+  g.userData.select = visibleRuns(g, tile * tile * 2);
 }
 
 // Grade is blended outwards from the road prism. Lower the shelf at the
@@ -379,50 +441,15 @@ function ground(parent, rnd, software, { bounds, mapPoints, id }, palette) {
     12,
   );
   grass.anisotropy = 2;
-  const land = mesh(parent, new T.MeshLambertMaterial({ vertexColors: true, map: grass }), g);
+  // Store terrain by square patches in alternating order. The ground
+  // is a single indexed grid, so lighting stays continuous on tile edges.
+  terrainRuns(g);
+  const land = mesh(parent, [new T.MeshLambertMaterial({ vertexColors: true, map: grass })], g);
   land.receiveShadow = true;
   land.castShadow = true;
   return sample;
 }
 
-// Two interlocking, alpha-tested bough profiles per tree. The branch atlas
-// is generated locally. Geometry stays stable during the chase camera pan.
-function branches() {
-  return drawing(384, 768, (c, w, h) => {
-    const rnd = seed(720);
-    c.fillStyle = "#635044";
-    c.beginPath();
-    c.moveTo(180, h);
-    c.lineTo(192, 0);
-    c.lineTo(204, h);
-    c.fill();
-    for (let i = 0; i < 176; i++) {
-      const y = 664 * (1 - i / 176) + 16;
-      const s = i % 2 ? 1 : -1;
-      const len = 9 + (53 + rnd() * 104) * Math.pow(y / 680, 0.69);
-      const dy = (0.14 + 0.29 * rnd()) * len;
-      const bright = rnd() > 0.53;
-      c.fillStyle = bright ? "#567052" : "#2b4438";
-      c.beginPath();
-      c.moveTo(192, y - 39);
-      c.lineTo(192 + s * len, y + dy);
-      c.lineTo(192, y + 26);
-      c.fill();
-      for (let j = 0; j < 30; j++) {
-        const t = rnd(),
-          x = 192 + s * len * t,
-          b = y + t * dy;
-        const lift = 11 + rnd() * 46 * (1 - t * 0.72);
-        c.fillStyle = bright ? (j % 2 ? "#536947" : "#718c59") : j % 2 ? "#2c4637" : "#344e38";
-        c.beginPath();
-        c.moveTo(x, b - lift * 0.73);
-        c.lineTo(x + s * (6 + 17 * rnd()), b + lift * 0.55);
-        c.lineTo(x - s * 8, b + lift * 0.2);
-        c.fill();
-      }
-    }
-  });
-}
 function treeLine(parent, sample, rnd, software, { id, road, length, bounds }) {
   const clear = (x, z) =>
     id === "ridge"
@@ -448,11 +475,14 @@ function treeLine(parent, sample, rnd, software, { id, road, length, bounds }) {
   }
   const g = new T.PlaneGeometry(1, 1);
   g.translate(0, 0.5, 0);
-  const pine = id === "ridge" ? canopy(false) : branches();
+  const pine =
+    id === "ridge"
+      ? canopy("oak")
+      : fir(seed(927), ["#18232b", "#1e302e", "#24362e", "#294335", "#375343", "#536445", "#7f8c57"]);
   pine.anisotropy = software ? 1 : 4;
   const trees = new T.InstancedMesh(
     g,
-    new T.MeshBasicMaterial({ map: pine, alphaTest: 0.47, side: T.DoubleSide }),
+    new T.MeshBasicMaterial({ map: pine, alphaTest: 0.293, side: T.DoubleSide }),
     poses.length * 2,
   );
   const o = new T.Object3D(),
@@ -461,11 +491,11 @@ function treeLine(parent, sample, rnd, software, { id, road, length, bounds }) {
     const yaw = rnd() * turn;
     o.position.set(x, y, z);
     o.scale.set(
-      height * ((id === "ridge" ? 1.05 : 0.32) + rnd() * 0.26),
-      height * (id === "ridge" ? 0.76 : 1),
+      height * ((id === "ridge" ? 0.971 : 0.283) + rnd() * 0.292),
+      height * (id === "ridge" ? 0.709 : 1.09),
       1,
     );
-    const variation = 0.5 + rnd() * 0.72;
+    const variation = 0.61 + rnd() * 0.733;
     tint.setRGB(variation, variation * (0.93 + rnd() * 0.1), variation);
     for (let j = 0; j < 2; j++) {
       o.rotation.y = yaw + half * j;
@@ -476,9 +506,25 @@ function treeLine(parent, sample, rnd, software, { id, road, length, bounds }) {
   });
   trees.castShadow = true;
   parent.add(trees);
+  const outcrop = new T.DodecahedronGeometry(1);
+  const p = outcrop.attributes.position;
+  const tintRock = new T.BufferAttribute(new Float32Array(p.count * 3), 3);
+  const field = noise(16, seed(593));
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i);
+    const grit = field(4 * x + 3 * y, 2 * z - y);
+    const size = 0.87 + grit * 0.37;
+    p.setXYZ(i, x * size, y * size + 0.24 * x - 0.12 * z, z * size);
+    const gray = Math.max(0.1, 0.31 + 0.4 * y + 0.527 * grit);
+    tintRock.setXYZ(i, gray, 0.934 * gray, gray * 0.812);
+  }
+  outcrop.computeVertexNormals();
+  outcrop.setAttribute("color", tintRock);
   const crags = new T.InstancedMesh(
-    new T.DodecahedronGeometry(1, 0),
-    new T.MeshLambertMaterial({ color: 0x7b7375 }),
+    outcrop,
+    new T.MeshLambertMaterial({ color: id === "ridge" ? 0xc6aa85 : 0x988f8e, vertexColors: true }),
     310,
   );
   let used = 0;
@@ -487,9 +533,9 @@ function treeLine(parent, sample, rnd, software, { id, road, length, bounds }) {
     if (clear(p.x, p.z)) continue;
     const q = sample(p.x, p.z);
     if (q.h < (id === "hills" ? 7.5 : 1) || q.dist < (id === "ridge" ? 29 : 17)) continue;
-    o.position.set(p.x, q.h - 1.5, p.z);
-    o.scale.set(2 + rnd() * 3, 2 + rnd() * 5, 2 + rnd() * 3);
-    o.rotation.set(rnd(), rnd() * turn, rnd());
+    o.position.set(p.x, q.h - 0.855, p.z);
+    o.scale.set(1.184 + rnd() * 3, 1.23 + rnd() ** 2 * (id === "ridge" ? 1.46 : 3.76), 1.186 + rnd() * 2.57);
+    o.rotation.set((rnd() - 0.5) * 0.642, rnd() * turn, (rnd() - 0.5) * 0.637);
     o.updateMatrix();
     crags.setMatrixAt(used++, o.matrix);
   }
@@ -501,78 +547,147 @@ function treeLine(parent, sample, rnd, software, { id, road, length, bounds }) {
 
 // Layered crowns and small sprays of leaves form the cutout atlas for
 // windswept oaks on the ridge and spring blossom around the lake.
-function canopy(bloom) {
-  return drawing(512, 512, (c) => {
-    const rnd = seed(932);
-    const colors = bloom
-      ? ["#683b55", "#b05f73", "#e78f9d", "#ffcad0", "#fff1e5"]
-      : ["#2e3124", "#3a4425", "#566132", "#748141", "#a9aa63"];
-    c.strokeStyle = "#47372c";
-    c.lineCap = "round";
-    c.lineWidth = 29;
-    c.beginPath();
-    c.moveTo(246, 512);
-    c.lineTo(252, 340);
-    c.lineTo(238, 238);
-    c.stroke();
-    for (let i = 0; i < 16; i++) {
-      const x = 85 + rnd() * 342,
-        y = 90 + Math.abs(x - 244) * 0.66 + rnd() * 74;
-      c.lineWidth = 6 + rnd() * 9;
-      c.beginPath();
-      c.moveTo(251, 366);
-      c.quadraticCurveTo(x, 291, x, y);
-      c.stroke();
-      for (let j = 0; j < 50; j++) {
-        const u = x + (rnd() - 0.5) * 114,
-          v = y + (rnd() - 0.5) * 104;
-        for (let k = 0; k < 24; k++) {
-          c.fillStyle = colors[Math.min(4, Math.floor(rnd() * 2 + k / 9))];
-          c.beginPath();
-          c.ellipse(
-            u + (rnd() - 0.5) * 47,
-            v + (rnd() - 0.5) * 33 - k * 1.64,
-            5 + rnd() * 9,
-            2 + rnd() * 7,
-            -0.3,
-            0,
-            turn,
-          );
-          c.fill();
-        }
+function canopy(kind) {
+  return drawing(640, 640, (g, w, h) => {
+    const rnd = seed(kind === "oak" ? 931 : 689);
+    const oak = kind === "oak",
+      aspen = kind === "aspen";
+    const colors = oak
+      ? ["#202716", "#2c391c", "#39401e", "#505d2e", "#737c35", "#95a04f", "#bac571"]
+      : aspen
+        ? ["#60291d", "#8b4221", "#a86421", "#d28819", "#ecad28", "#ffc348", "#ffe995"]
+        : ["#62344a", "#904654", "#aa5969", "#d87a91", "#f69fab", "#ffd0cb", "#fff0e1"];
+    const bark = aspen ? "#988d7a" : "#352725";
+    // Fork the trunk into limbs before drawing any leaves, so sky can show
+    // through the crotch of each branch even on small mip levels.
+    const branch = (points, radius) => {
+      for (let i = 1; i < points.length; i++) {
+        const [x, y] = points[i - 1],
+          [u, v] = points[i];
+        const line = (width, color, dx) => {
+          g.lineWidth = width;
+          g.strokeStyle = color;
+          g.lineCap = "round";
+          g.beginPath();
+          g.moveTo(x + dx, y);
+          g.lineTo(u + dx, v);
+          g.stroke();
+        };
+        const thick = radius * (1 - (i - 1) / points.length);
+        line(thick, bark, 0);
+        line(thick * 0.217, aspen ? "#e0d6ae" : "#735641", thick * 0.261);
+      }
+    };
+    branch(
+      aspen
+        ? [
+            [320, 640],
+            [318, 503],
+            [321, 326],
+            [315, 105],
+          ]
+        : [
+            [320, 640],
+            [319, 511],
+            [297, 431],
+            [328, 316],
+            [305, 197],
+          ],
+      aspen ? 17 : 38,
+    );
+    const sprays = [];
+    for (let j = 0; j < 17; j++) {
+      const dir = j % 2 ? 1 : -1,
+        f = 1 - j / 18;
+      const x = 315 + dir * (f * 216 + 27 * (rnd() - 0.47));
+      const y = 104 + f * f * (aspen ? 314 : oak ? 171 : 218) + rnd() * 63;
+      const rootX = aspen ? 318 : 301 + rnd() * 26;
+      const rootY = aspen ? y + 116 : 432 - 121 * (1 - f) - 18 * Math.sin(j * 2.79);
+      branch(
+        [
+          [rootX, rootY],
+          [rootX + (x - rootX) * (0.332 + 0.167 * Math.sin(5.3 * j)), rootY - 37 - 34 * rnd()],
+          [x - dir * 36, y + 66],
+          [x, y],
+        ],
+        (aspen ? 8 : 9) + rnd() * 10,
+      );
+      for (let k = 0; k < 7; k++) {
+        const a = rnd() * turn,
+          u = x + Math.cos(a) * (14 + 31 * rnd()),
+          v = y + Math.sin(a) * 48;
+        branch(
+          [
+            [x, y + 31],
+            [u, v],
+          ],
+          5,
+        );
+        sprays.push({ x: u, y: v, bright: rnd(), size: 26 + rnd() * 32 });
+      }
+    }
+    for (const { x, y, size, bright } of sprays) {
+      const r = size * (oak ? 1.08 : 0.948);
+      g.fillStyle = colors[bright > 0.4 ? 1 : 0];
+      g.beginPath();
+      g.ellipse(x, y + 5, r * 0.742, r * 0.626, 0, 0, turn);
+      g.fill();
+      for (let j = 0; j < 116; j++) {
+        const a = rnd() * turn,
+          dist = r * Math.sqrt(rnd());
+        const u = Math.cos(a) * dist,
+          v = Math.sin(a) * dist;
+        const shade = 1.43 + bright * 1.46 + ((u * 0.42 - v) / r) * 1.817 + rnd() * 2.081;
+        g.fillStyle = colors[clamp(Math.floor(shade), 0, 6)];
+        const s = (oak ? 3 : 2) + rnd() * 6;
+        g.beginPath();
+        g.ellipse(x + u, y + v * 0.88, s * 0.76, s * 1.21, a * 0.26 - 1.71, 0, turn);
+        g.fill();
       }
     }
   });
 }
 
-function groves(parent, { road }, sample, rnd) {
+function groves(parent, { road, id }, sample, rnd) {
+  const autumn = id === "cape";
   const g = new T.PlaneGeometry(1, 1);
   g.translate(0, 0.5, 0);
-  const blossom = canopy(true);
+  const blossom = canopy(autumn ? "aspen" : "blossom");
   const trees = new T.InstancedMesh(
     g,
     new T.MeshBasicMaterial({ map: blossom, alphaTest: 0.43, side: T.DoubleSide }),
-    420,
+    780,
   );
   const obj = new T.Object3D(),
     color = new T.Color();
   let n = 0;
-  for (const [a, b, side] of [
-    [171, 407, 1],
-    [326, 573, -1],
-    [1132, 1438, 1],
-    [1630, 1803, -1],
-    [2064, 2389, 1],
-    [3190, 3567, 1],
-    [3730, 3883, -1],
-  ]) {
-    for (let s = a; s < b; s += 10 + rnd() * 6) {
-      const p = road(s, side * (15 + rnd() * 6));
+  const strips = autumn
+    ? [
+        [337, 432, -1],
+        [658, 856, 1],
+        [748, 922, -1],
+        [1024, 1198, 1],
+        [1381, 1574, -1],
+        [2103, 2287, 1],
+        [2452, 2511, -1],
+      ]
+    : [
+        [171, 407, 1],
+        [326, 573, -1],
+        [1132, 1438, 1],
+        [1630, 1803, -1],
+        [2064, 2389, 1],
+        [3190, 3567, 1],
+        [3730, 3883, -1],
+      ];
+  for (const [a, b, side] of strips) {
+    for (let s = a; s < b; s += autumn ? 3.3 + rnd() * 4 : 10 + rnd() * 6) {
+      const p = road(s, side * (autumn ? 16 + rnd() * 24 : 15 + rnd() * 6));
       const q = sample(p.x, p.z);
-      if (q.dist < 14) continue;
-      const h = 9 + rnd() * 6;
+      if (q.dist < 14 || q.h < (autumn ? 1.63 : 6.815)) continue;
+      const h = 7.11 + rnd() * (autumn ? 9.63 : 5.57);
       obj.position.set(p.x, q.h - 1, p.z);
-      obj.scale.set(h * 1.07, h, 1);
+      obj.scale.set(h * (autumn ? 0.303 + rnd() * 0.18 : 1.072), h, 1);
       color.setRGB(0.76 + rnd() * 0.34, 0.66 + rnd() * 0.35, 0.68 + rnd() * 0.4);
       for (let j = 0; j < 2; j++) {
         obj.rotation.y = p.yaw + half * j + 0.27;
@@ -594,9 +709,9 @@ export function landscape(scene, software, circuit) {
   const sun = palette.sun.clone().normalize();
   scene.environment = horizonLight({ ...palette, sun });
   const sky = atmosphere(terrain, software, { ...palette, sun }, circuit);
-  ridges(terrain, rnd, software, circuit);
+  ridges(terrain, rnd, software, circuit, sun);
   const sample = ground(terrain, rnd, software, circuit, palette);
   treeLine(terrain, sample, rnd, software, circuit);
-  if (circuit.id === "hills") groves(terrain, circuit, sample, rnd);
+  if (circuit.id !== "ridge") groves(terrain, circuit, sample, rnd);
   return { sky, sun };
 }

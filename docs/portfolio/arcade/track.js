@@ -16,9 +16,9 @@ const circuits = {
     stripe: 0x2f8fde,
     sand: 0xc7aa79,
     shoulder: 0x5b8c72,
-    fog: 0xefe3c8,
-    sun: 0xffeed5,
-    sky: 0xe4f2ff,
+    fog: 0xe2ccae,
+    sun: 0xffe0b4,
+    sky: 0xd0dfff,
     title: "MONTEREY RIDGE",
     sign: "MONTEREY",
     tagline: "C A L I F O R N I A",
@@ -29,9 +29,9 @@ const circuits = {
     stripe: 0xec2650,
     sand: 0x73934b,
     shoulder: 0x467859,
-    fog: 0xf3c1ac,
-    sun: 0xffcd89,
-    sky: 0xffe5ef,
+    fog: 0xd8bfd2,
+    sun: 0xffcb98,
+    sky: 0xe8deff,
     title: "ORCHARD HILLS",
     sign: "ORCHARD",
     tagline: "L A K E S I D E   P A R K",
@@ -42,9 +42,9 @@ const circuits = {
     stripe: 0xd93620,
     sand: 0xa49c62,
     shoulder: 0x867a6c,
-    fog: 0xdec2bf,
-    sun: 0xffdca3,
-    sky: 0xfff4fd,
+    fog: 0xb7cfe3,
+    sun: 0xffe1ba,
+    sky: 0xd1e6ff,
     title: "CAPE MERIDIAN",
     sign: "MERIDIAN",
     tagline: "C O A S T   C I R C U I T",
@@ -652,7 +652,7 @@ export function buildTrack(software, circuit) {
   const style = circuits[id];
   const scene = new T.Scene();
   scene.fog = new T.FogExp2(style.fog, software ? 0.00267 : 0.00203);
-  scene.environmentIntensity = 1.05;
+  scene.environmentIntensity = 0.912;
   const { sky, sun } = landscape(scene, software, circuit);
   trackSurface(scene, software, circuit, style);
   const structures = group(scene);
@@ -678,9 +678,9 @@ export function buildTrack(software, circuit) {
       m.receiveShadow = true;
     }
   });
-  const lights = new T.HemisphereLight(style.sky, 0xb5a19d, 1.48);
+  const lights = new T.HemisphereLight(style.sky, 0xb5a19d, id === "hills" ? 1.054 : 0.875);
   scene.add(lights);
-  const light = new T.DirectionalLight(style.sun, id === "ridge" ? 2.54 : 2.91);
+  const light = new T.DirectionalLight(style.sun, id === "ridge" ? 4.46 : id === "hills" ? 4.28 : 4.12);
   light.target.position.set(bounds.x.mid, bounds.y.mid, bounds.z.mid);
   light.position.copy(light.target.position).addScaledVector(sun, 870);
   light.castShadow = !software;
@@ -697,7 +697,7 @@ export function buildTrack(software, circuit) {
   light.shadow.camera.updateProjectionMatrix();
   light.shadow.bias = -0.000073;
   light.shadow.normalBias = 0.066;
-  light.shadow.radius = 2.07;
+  light.shadow.radius = 1.56;
   scene.add(light.target, light);
   // Start lights live outside the static structures and change with the clock.
   const base = road(52);
@@ -708,9 +708,20 @@ export function buildTrack(software, circuit) {
     mesh(start, lens, new T.CircleGeometry(0.249, 18), (i - 2) * 0.847, 5.414, 0.426);
     return lens;
   });
-  const strips = scene.children.map((m) => m.geometry?.userData.select).filter(Boolean);
-  scene.onBeforeRender = (_, __, camera) => {
-    for (const select of strips) select(camera);
+  const terrain = [];
+  scene.traverse((m) => {
+    if (m.geometry?.userData.select) terrain.push(m);
+  });
+  // The map covers the entire circuit. Bake static casters in full once,
+  // then select terrain for each live view including the rear-facing camera.
+  scene.onBeforeRender = (renderer, _, camera) => {
+    for (const mesh of terrain) {
+      const g = mesh.geometry;
+      if (mesh.castShadow && renderer.shadowMap.needsUpdate) {
+        g.clearGroups();
+        g.addGroup(0, g.index.count, 0);
+      } else g.userData.select(camera);
+    }
   };
   return {
     scene,

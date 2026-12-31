@@ -1,5 +1,7 @@
 import test from "node:test";
+import { terrainRuns } from "../docs/portfolio/arcade/scenery.js";
 import {
+  PlaneGeometry,
   Vector3,
   Scene,
   PerspectiveCamera,
@@ -323,6 +325,25 @@ test("analog wheel has a neutral zone and the pedals can swap", () => {
   }
   assert.ok(half.speed > 0 && half.speed < full.speed);
   assert.ok(half.steer > 0 && half.steer < full.steer);
+});
+
+test("terrain tiles keep every triangle even when the final tile is partial", () => {
+  for (const [w, h] of [
+    [9, 7],
+    [48, 89],
+    [137, 101],
+  ]) {
+    const land = new PlaneGeometry(1024, 820, w, h);
+    const faces = () => {
+      const list = [];
+      for (let i = 0; i < land.index.count; i += 3) list.push(land.index.array.subarray(i, i + 3).join(","));
+      return list.sort();
+    };
+    const before = faces();
+    terrainRuns(land);
+    assert.deepEqual(faces(), before);
+    land.dispose();
+  }
 });
 
 test("road runs continue through a spin, a rear-view pass and the timing line", () => {
