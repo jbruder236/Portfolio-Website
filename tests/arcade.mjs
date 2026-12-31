@@ -1,4 +1,5 @@
 import test from "node:test";
+import { mirrorU } from "../docs/portfolio/arcade/instruments.js";
 import { outfit } from "../docs/portfolio/arcade/rider.js";
 import { gripWheel } from "../docs/portfolio/arcade/cabinet.js";
 import { terrainGrid, terrainRuns } from "../docs/portfolio/arcade/scenery.js";
@@ -130,6 +131,19 @@ test("distance boards count down to turns, face approaching traffic and clear ga
         assert.ok(bridgeHangers.every((station) => Math.abs(station - s) > 2.4));
       }
     }
+  }
+});
+
+test("rear views flip once and the pods show the correct sides of the track", () => {
+  assert.equal(mirrorU(0, 0), 1);
+  assert.equal(mirrorU(0, 1), 0);
+  assert.ok(mirrorU(-1, 0.5) > 0.5 && mirrorU(1, 0.5) < 0.5);
+  assert.ok(mirrorU(-1, 1) < 0.5 && mirrorU(1, 0) > 0.5, "both pods keep the lane directly behind in view");
+  for (let i = 0; i <= 10; i++) {
+    const u = i / 10;
+    assert.ok(Math.abs(mirrorU(1, u) + mirrorU(-1, 1 - u) - 1) < 1e-6);
+    assert.ok(mirrorU(-1, u) > mirrorU(1, u));
+    if (u > 0) for (const s of [-1, 1]) assert.ok(mirrorU(s, u) < mirrorU(s, u - 0.1));
   }
 });
 

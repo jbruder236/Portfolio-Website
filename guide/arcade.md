@@ -205,6 +205,16 @@ positions draw on [Sandia's track class](https://www.smri-racing.org/Track-Day-R
 Pose follows the recorded speed, braking, steering and lean so it also
 works when a replay is scrubbed in reverse.
 
+The [motorcycle dashboards](../docs/portfolio/arcade/bike-dash.js)
+share the KLR's numbered faces with the campsite bike. The KLR draws
+on James's dashboard photos. The [Suzuki console](https://bringatrailer.com/listing/1984-suzuki-gs1150es/)
+has an amber scale, paired indicator banks and a central gear display.
+The Ducati's two gauges sit at different heights. The KTM gets a
+[compact digital instrument](https://aomc.mx/pdf/KTM2008/2008_250XCFW.pdf#page=29).
+Additional shift lights and readouts are game instruments. The analog
+bikes use mph and the KTM uses km/h. Both rear-view pods sample one
+rear camera, with a small overlap directly behind the bike.
+
 ## What runs in the browser
 
 - [Upright](../docs/portfolio/arcade/upright.js) puts a 7,136-triangle

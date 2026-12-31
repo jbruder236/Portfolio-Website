@@ -101,6 +101,8 @@ FILES = (
     "portfolio/arcade/hills.webp",
     "portfolio/arcade/inspect.js",
     "portfolio/arcade/instruments.js",
+    "portfolio/arcade/bike-dash.js",
+    "portfolio/arcade/klr-face.js",
     "portfolio/arcade/lod.js",
     "portfolio/arcade/motorcycles.js",
     "portfolio/arcade/rider.js",
