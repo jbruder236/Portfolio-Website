@@ -3,6 +3,7 @@ import { createModel, paint } from "../../web/model.js";
 import { inlineFour, sportTourer } from "../../web/bikes.js";
 import { group, mesh, finish, turn, half, plane, drawing } from "./parts.js";
 import { discFinish, optic, windscreen, tourerMark } from "../../web/tourer.js";
+import { outfit } from "./rider.js";
 import { badge } from "./cars.js";
 
 const { metal, lacquer, rubber, leather, glass, tread, tailLens, reflector } = paint;
@@ -74,7 +75,7 @@ function geometry(m) {
   return g;
 }
 
-function suzuki(m, color) {
+function suzuki(m, color, fork) {
   const { shell, box, oval, rod, pipe } = m;
   shell(
     [
@@ -170,7 +171,7 @@ function suzuki(m, color) {
     rod([s * 0.235, 0.399, -0.978], [s * 0.236, 0.4, -0.984], 0.058, black);
     rod([s * 0.236, 0.4, -0.984], [s * 0.237, 0.404, -1.006], 0.032, iron);
     rod([x, 0.74, 0.573], [s * 0.216, 0.949, 0.637], 0.043, color, lacquer);
-    box(s * 0.21, 0.846, 0.748, 0.122, 0.065, 0.063, 0xf99613, tailLens, [], 0.018);
+    box(s * 0.21, 0.846, 0.748, 0.122, 0.065, 0.063, 0xf99613, reflector, [], 0.018);
     rod([s * 0.173, 1.026, 0.68], [s * 0.336, 1.17, 0.619], 0.012, black);
     oval(s * 0.357, 1.182, 0.602, 0.078, 0.05, 0.034, black);
   }
@@ -186,7 +187,7 @@ function suzuki(m, color) {
   box(0, 0.919, 0.78, 0.357, 0.189, 0.068, black, rubber, [], 0.023);
   box(0, 0.921, 0.816, 0.312, 0.149, 0.02, 0xe8e7d8, reflector, [], 0.009);
   box(0, 1.12, 0.615, 0.357, 0.292, 0.031, 0x293445, glass, [-0.692, 0, 0], 0.012);
-  m.surface(
+  fork.surface(
     14,
     20,
     (u, v) => {
@@ -289,13 +290,13 @@ function wireWheel(m, front, r, dirt) {
 }
 // The open side of the drive, the brake line and the engine cradle
 // remain visible even on the unladen bike in the showroom.
-function trailDetails(m, spec) {
+function trailDetails(m, spec, fork = m) {
   const { box, rod, ring, pipe, oval } = m;
   const dual = spec.id === "klr";
   const blue = spec.color;
   const axis = [0, half, 0];
-  box(0.072, 0.412, 0.629, 0.057, 0.107, 0.047, 0x47444a, metal, [0.25, 0, 0], 0.012);
-  pipe(
+  fork.box(0.072, 0.412, 0.629, 0.057, 0.107, 0.047, 0x47444a, metal, [0.25, 0, 0], 0.012);
+  fork.pipe(
     [
       [0.086, 0.42, 0.63],
       [0.115, 0.65, 0.584],
@@ -309,11 +310,11 @@ function trailDetails(m, spec) {
   );
   for (const side of [-1, 1]) {
     const x = side * 0.102;
-    rod([x, 0.359, 0.733], [x, 0.393, 0.72], 0.034, iron);
-    box(side * 0.134, 0.594, 0.66, 0.014, 0.079, 0.028, 0xde7e21, reflector, [-0.35, 0, 0]);
-    box(side * 0.224, 1.142, 0.376, 0.048, 0.057, 0.067, black, rubber, [], 0.007);
-    box(side * 0.224, 1.155, 0.343, 0.029, 0.026, 0.011, side === 1 ? 0xd53119 : iron);
-    pipe(
+    fork.rod([x, 0.359, 0.733], [x, 0.393, 0.72], 0.034, iron);
+    fork.box(side * 0.134, 0.594, 0.66, 0.014, 0.079, 0.028, 0xde7e21, reflector, [-0.35, 0, 0]);
+    fork.box(side * 0.224, 1.142, 0.376, 0.048, 0.057, 0.067, black, rubber, [], 0.007);
+    fork.box(side * 0.224, 1.155, 0.343, 0.029, 0.026, 0.011, side === 1 ? 0xd53119 : iron);
+    fork.pipe(
       [
         [side * 0.218, 1.139, 0.37],
         [side * 0.139, 1.172, 0.373],
@@ -536,12 +537,12 @@ function trailDetails(m, spec) {
   if (!spec.packed) box(0, 0.28, 0.131, 0.298, 0.076, 0.38, alloy, metal, [], 0.023);
 }
 
-function trailBike(m, spec, rolling) {
+function trailBike(m, spec, rolling, fork) {
   const { rod, box, ring, pipe, shell, oval } = m,
     dirt = spec.id === "ktm",
     col = spec.color;
   const axle = 0.74;
-  trailDetails(m, spec);
+  trailDetails(m, spec, fork);
   for (const front of [false, true]) {
     const r = front ? 0.353 : 0.329;
     wireWheel(rolling(front, front ? axle : -axle, r), front, r, dirt);
@@ -562,14 +563,14 @@ function trailBike(m, spec, rolling) {
       0.021,
       iron,
     );
-    rod([x, 0.354, 0.745], [x, 0.897, 0.487], 0.024, chrome);
-    rod([x, 0.733, 0.572], [x, 1.064, 0.405], 0.032, dirt ? 0xb79753 : alloy);
-    rod([x, 0.939, 0.468], [s * 0.038, 0.939, 0.465], 0.033, iron);
-    rod([x, 1.045, 0.419], [s * 0.049, 1.045, 0.417], 0.026, alloy);
-    if (dirt) rod([x, 0.406, 0.753], [x, 0.658, 0.639], 0.033, white, lacquer);
+    fork.rod([x, 0.354, 0.745], [x, 0.897, 0.487], 0.024, chrome);
+    fork.rod([x, 0.733, 0.572], [x, 1.064, 0.405], 0.032, dirt ? 0xb79753 : alloy);
+    fork.rod([x, 0.939, 0.468], [s * 0.038, 0.939, 0.465], 0.033, iron);
+    fork.rod([x, 1.045, 0.419], [s * 0.049, 1.045, 0.417], 0.026, alloy);
+    if (dirt) fork.rod([x, 0.406, 0.753], [x, 0.658, 0.639], 0.033, white, lacquer);
     else
       for (let i = 0; i < 16; i++)
-        rod(
+        fork.rod(
           [x, 0.664 + i * 0.015, 0.598 - i * 0.007],
           [x, 0.675 + i * 0.015, 0.594 - i * 0.007],
           0.033,
@@ -583,7 +584,7 @@ function trailBike(m, spec, rolling) {
     for (let i = 0; i < 8; i++) box(s * 0.071, 0.586 + 0.015 * i, 0.188, 0.142, 0.008, 0.177, alloy);
     rod([x, 0.435, -0.084], [s * 0.223, 0.435, -0.084], 0.019, iron);
     rod([s * 0.152, 0.399, -0.081], [s * 0.238, 0.399, -0.081], 0.012, chrome);
-    pipe(
+    fork.pipe(
       [
         [0, 1.062, 0.428],
         [x, 1.084, 0.423],
@@ -593,15 +594,15 @@ function trailBike(m, spec, rolling) {
       0.015,
       chrome,
     );
-    rod([s * 0.235, 1.137, 0.371], [s * 0.394, 1.137, 0.326], 0.024, black, rubber);
-    rod([s * 0.216, 1.122, 0.389], [s * 0.38, 1.132, 0.394], 0.006, chrome);
+    fork.rod([s * 0.235, 1.137, 0.371], [s * 0.394, 1.137, 0.326], 0.024, black, rubber);
+    fork.rod([s * 0.216, 1.122, 0.389], [s * 0.38, 1.132, 0.394], 0.006, chrome);
     if (!dirt) {
       if (!spec.packed) {
-        rod([s * 0.217, 1.125, 0.39], [s * 0.363, 1.321, 0.38], 0.01, black);
-        oval(s * 0.377, 1.356, 0.39, 0.065, 0.047, 0.034, black);
-        oval(s * 0.377, 1.356, 0.363, 0.061, 0.042, 0.012, chrome);
+        fork.rod([s * 0.217, 1.125, 0.39], [s * 0.363, 1.321, 0.38], 0.01, black);
+        fork.oval(s * 0.377, 1.356, 0.39, 0.065, 0.047, 0.034, black);
+        fork.oval(s * 0.377, 1.356, 0.363, 0.061, 0.042, 0.012, chrome);
       }
-      oval(s * 0.263, 0.938, 0.62, 0.045, 0.03, 0.037, 0xf97b18, tailLens);
+      oval(s * 0.263, 0.938, 0.62, 0.045, 0.03, 0.037, 0xf97b18, reflector);
       rod([x, 0.835, -0.686], [x, 0.967, -0.922], 0.012, iron);
     }
     shellPanel(
@@ -640,7 +641,7 @@ function trailBike(m, spec, rolling) {
       0.012,
       black,
     );
-    box(s * 0.096, 0.811, -0.946, 0.048, 0.039, 0.032, 0xff9419, tailLens, [], 0.008);
+    box(s * 0.096, 0.811, -0.946, 0.048, 0.039, 0.032, 0xff9419, reflector, [], 0.008);
   }
   box(0, 0.454, 0.131, 0.272, 0.214, 0.316, iron, metal, [], 0.056);
   box(0, 0.703, 0.216, 0.221, 0.119, 0.202, iron, metal, [], 0.029);
@@ -711,7 +712,7 @@ function trailBike(m, spec, rolling) {
     col,
   );
   rod([0, 1.024, 0.263], [0, 1.054, 0.263], 0.047, black);
-  shell(
+  fork.shell(
     [
       [0.494, 0.77, 0.087, 0.022],
       [0.609, 0.834, 0.088, 0.02],
@@ -724,7 +725,7 @@ function trailBike(m, spec, rolling) {
     ],
     col,
   );
-  shell(
+  (dirt ? fork : m).shell(
     [
       [0.353, 0.959, 0.058, 0.044],
       [0.51, 0.987, dirt ? 0.133 : 0.232, 0.139],
@@ -733,7 +734,7 @@ function trailBike(m, spec, rolling) {
     ],
     dirt ? white : col,
   );
-  if (dirt) box(0, 1.032, 0.674, 0.138, 0.133, 0.044, 0xf1efde, reflector, [-0.26, 0, 0], 0.019);
+  if (dirt) fork.box(0, 1.032, 0.674, 0.138, 0.133, 0.044, 0xf1efde, reflector, [-0.26, 0, 0], 0.019);
   if (!dirt) {
     if (!spec.packed) {
       const rim = [];
@@ -760,97 +761,13 @@ function trailBike(m, spec, rolling) {
   box(0, 0.811, -0.99, 0.167, 0.145, 0.017, black, rubber, [0.315, 0, 0]);
 }
 
-// Joint positions refer to the individual saddle, bars and footrests. The
-// rider moves with the bike, with a lower tuck on the two road machines.
-function riderModel(spec) {
-  const m = createModel(),
-    { box, oval, rod, pipe, sleeve } = m;
-  const trail = spec.trail,
-    gs = spec.id === "gs";
-  const color = spec.color;
-  const seat = trail ? 0.931 : gs ? 0.865 : 0.823;
-  const hip = [0, seat + 0.087, trail ? -0.193 : -0.302];
-  const shoulder = [0, seat + (trail ? 0.566 : 0.471), trail ? 0.012 : 0.049];
-  const head = [0, shoulder[1] + 0.191, shoulder[2] + (trail ? 0.087 : 0.17)];
-  const suit = 0x24242b;
-  oval(...hip, 0.192, 0.122, 0.173, black, leather);
-  rod(hip, shoulder, 0.134, suit, leather, 18);
-  oval(0, shoulder[1] - 0.074, shoulder[2] - 0.063, 0.229, 0.157, 0.143, suit, leather, [
-    trail ? 0.38 : 0.64,
-    0,
-    0,
-  ]);
-  rod(shoulder, head, 0.084, black, rubber);
-  const stripe = 0xf7ede2;
-  for (const s of [-1, 1]) {
-    const b = [s * 0.181, shoulder[1] - 0.017, shoulder[2]];
-    const elbow = [s * 0.275, shoulder[1] - 0.215, shoulder[2] + 0.122];
-    const wrist = [s * 0.287, trail ? 1.148 : 1.007, trail ? 0.336 : 0.391];
-    sleeve([b, elbow, wrist], 0.076, suit);
-    oval(...b, 0.086, 0.076, 0.103, color, leather);
-    rod(
-      [s * 0.22, b[1] - 0.067, b[2] + 0.044],
-      [s * 0.233, b[1] - 0.104, b[2] + 0.069],
-      0.079,
-      stripe,
-      leather,
-      16,
-    );
-    oval(...elbow, 0.073, 0.072, 0.073, black);
-    oval(...wrist, 0.059, 0.054, 0.081, black, leather);
-    oval(s * 0.288, wrist[1] + 0.021, wrist[2] + 0.023, 0.057, 0.037, 0.044, color);
-    const knee = [s * (trail ? 0.218 : 0.224), seat - 0.234, trail ? 0.174 : 0.092];
-    const boot = [s * 0.192, trail ? 0.458 : 0.386, trail ? -0.09 : -0.229];
-    sleeve([[s * 0.105, seat + 0.056, hip[2]], knee], 0.112, suit);
-    sleeve([knee, boot], 0.087, black);
-    oval(...knee, 0.082, 0.092, 0.086, color, leather);
-    oval(s * 0.207, boot[1] + 0.019, boot[2] + 0.059, 0.064, 0.071, 0.144, black, rubber);
-    rod(boot, [boot[0], boot[1] + 0.144, boot[2] + 0.064], 0.064, iron, leather);
-    rod(
-      [boot[0], boot[1] + 0.144, boot[2] + 0.064],
-      [boot[0], boot[1] + 0.161, boot[2] + 0.073],
-      0.065,
-      stripe,
-    );
-    pipe(
-      [
-        [s * 0.176, shoulder[1] + 0.006, shoulder[2] - 0.076],
-        [s * 0.092, shoulder[1] - 0.04, shoulder[2] - 0.175],
-        [s * 0.06, shoulder[1] - 0.16, shoulder[2] - 0.189],
-        [s * 0.107, seat + 0.189, hip[2] - 0.087],
-      ],
-      0.017,
-      stripe,
-      leather,
-    );
-  }
-  oval(...head, 0.146, 0.156, 0.169, stripe, lacquer);
-  oval(head[0], head[1] - 0.049, head[2] + 0.067, 0.145, 0.113, 0.146, color, lacquer);
-  oval(head[0], head[1] + 0.005, head[2] + 0.077, 0.151, 0.092, 0.146, 0x172331, glass);
-  for (const s of [-1, 1]) {
-    rod([s * 0.134, head[1], head[2] + 0.017], [s * 0.156, head[1], head[2] + 0.017], 0.031, black);
-    pipe(
-      [
-        [s * 0.043, head[1] + 0.153, head[2] + 0.024],
-        [s * 0.045, head[1] + 0.12, head[2] - 0.104],
-        [s * 0.042, head[1] + 0.026, head[2] - 0.161],
-        [s * 0.042, head[1] - 0.059, head[2] - 0.145],
-      ],
-      0.009,
-      color,
-      lacquer,
-    );
-  }
-  box(0, head[1] - 0.036, head[2] - 0.165, 0.122, 0.024, 0.011, black, rubber, [], 0.004);
-  return geometry(m);
-}
-
 export function bike(spec) {
   const root = group(),
     body = group(root),
     wheels = [],
     stop = { value: 0 };
   const m = createModel(),
+    fork = createModel(),
     mat = material(stop);
   function rolling(front, z, radius) {
     const hub = group(root, 0, radius, z),
@@ -860,17 +777,20 @@ export function bike(spec) {
     return builder;
   }
   if (spec.id === "st4") {
-    sportTourer(m, rolling);
+    sportTourer(m, rolling, fork);
     body.add(windscreen());
   } else if (spec.id === "gs") {
-    inlineFour(m, rolling);
-    suzuki(m, spec.color);
-  } else trailBike(m, spec, rolling);
+    inlineFour(m, rolling, fork);
+    suzuki(m, spec.color, fork);
+  } else trailBike(m, spec, rolling, fork);
   mesh(body, mat, geometry(m));
   for (const wheel of wheels) {
     mesh(wheel.rotor, mat, geometry(wheel.builder), 0, -wheel.radius, 0);
     delete wheel.builder;
   }
+  const front = wheels.find((w) => w.front);
+  mesh(front.hub, mat, geometry(fork), 0, -front.radius, -front.hub.position.z);
+  front.axis = new T.Vector3(0, 1, spec.trail ? -0.471 : spec.id === "gs" ? -0.483 : -0.455).normalize();
   const plate = spec.trail
     ? [0.81, -1.002, 0.316]
     : spec.id === "gs"
@@ -915,7 +835,6 @@ export function bike(spec) {
       mark.rotation.z = s * (klr ? 0.109 : 0.067);
     }
   }
-  const rider = mesh(body, mat, riderModel(spec));
-  rider.visible = false;
-  return { root, body, wheels, rider, stop };
+  if (spec.packed) return { root, body, wheels, stop };
+  return { root, body, wheels, stop, ...outfit(body, front, spec, mat, geometry) };
 }

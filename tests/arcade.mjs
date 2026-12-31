@@ -1,4 +1,5 @@
 import test from "node:test";
+import { outfit } from "../docs/portfolio/arcade/rider.js";
 import { gripWheel } from "../docs/portfolio/arcade/cabinet.js";
 import { terrainGrid, terrainRuns } from "../docs/portfolio/arcade/scenery.js";
 import {
@@ -129,6 +130,58 @@ test("distance boards count down to turns, face approaching traffic and clear ga
         assert.ok(bridgeHangers.every((station) => Math.abs(station - s) > 2.4));
       }
     }
+  }
+});
+
+test("gloves stay on the grips as forks, body and elbows move independently", () => {
+  for (const spec of fleet.filter((p) => p.kind === "bike")) {
+    const body = new Group(),
+      hub = new Group();
+    const [r, z, k] = spec.trail
+      ? [0.353, 0.74, -0.471]
+      : spec.id === "gs"
+        ? [0.339, 0.751, -0.483]
+        : [0.306, 0.722, -0.455];
+    hub.position.set(0, r, z);
+    const material = new MeshLambertMaterial();
+    const { rider, helmet, pose } = outfit(body, { hub }, spec, material, (m) => m.finish());
+    const axis = new Vector3(0, 1, k).normalize();
+    const hands = rider.children.filter((p) => p.name === "Glove");
+    const arms = rider.children.filter((p) => p.name === "Gauntlet");
+    assert.equal(hands.length, 2);
+    for (const part of rider.children) {
+      assert.ok(part.geometry.attributes.position.array.every(Number.isFinite));
+      assert.ok(part.geometry.attributes.normal.array.every(Number.isFinite));
+    }
+    const neutral = () => {
+      hub.quaternion.identity();
+      body.rotation.x = 0;
+      pose({ wheel: 0, speed: 0, lean: 0, acceleration: 0 });
+      return helmet.position.clone();
+    };
+    const before = neutral();
+    const grips = hands.map((p) => p.position.clone().sub(hub.position));
+    for (const wheel of [-0.447, 0, 0.447])
+      for (const lean of [-0.86, 0, 0.86])
+        for (const acceleration of [-12, 0, 8]) {
+          hub.quaternion.setFromAxisAngle(axis, -wheel);
+          body.rotation.x = -0.0016 * acceleration;
+          pose({ lean, wheel, speed: wheel === 0 ? 54 : 4, acceleration });
+          for (const [i, arm] of arms.entries()) {
+            const end = new Vector3(0, 0.303 * arm.scale.y, 0)
+              .applyQuaternion(arm.quaternion)
+              .add(arm.position);
+            const grip = grips[i].clone().applyQuaternion(hub.quaternion).add(hub.position);
+            assert.ok(end.distanceTo(hands[i].position) < 1e-6);
+            assert.ok(end.applyQuaternion(body.quaternion).distanceTo(grip) < 1e-6);
+            assert.ok(Math.abs(arm.scale.y - 1) < 1e-6);
+          }
+        }
+    pose({ wheel: 0, lean: 0, speed: 63, acceleration: 0 });
+    assert.ok(helmet.position.y < before.y - 0.04);
+    assert.ok(before.distanceTo(neutral()) < 1e-6);
+    rider.children.forEach((o) => o.geometry.dispose());
+    material.dispose();
   }
 });
 

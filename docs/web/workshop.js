@@ -1,5 +1,6 @@
 import { createModel, paint, PI, TAU, randomSequence } from "./model.js";
 import { rearStorage, inspectionLight } from "./storage.js";
+import { helmet } from "./helmet.js";
 import { bikes } from "./bikes.js";
 import { neighborhood } from "./street.js";
 
@@ -964,77 +965,6 @@ function chair(m) {
       box(s * 0.295, 0.647, -0.04, 0.076, 0.041, 0.292, black, leather, [], 0.022);
     }
   });
-}
-
-function helmet(m, color, stripe) {
-  const { shell, rod, pipe, surface, box } = m;
-  const profile = shell(
-    [
-      [-0.172, 0.006, 0.011, 0.025],
-      [-0.119, 0.021, 0.121, 0.108, 0.133],
-      [-0.017, 0.017, 0.145, 0.136, 0.15],
-      [0.083, 0.019, 0.135, 0.111, 0.139],
-      [0.146, -0.016, 0.121, 0.065, 0.102],
-      [0.184, -0.076, 0.084, 0.035, 0.041],
-      [0.185, -0.091, 0.015, 0.012],
-    ],
-    color,
-    lacquer,
-    0.79,
-  );
-  const shield = (u, v) => {
-    const a = (2 * u - 1) * 1.32;
-    return [
-      0.149 * Math.sin(a),
-      -0.037 + 0.116 * v + 0.016 * Math.cos(a),
-      0.019 + (0.164 - 0.043 * v) * Math.cos(a),
-    ];
-  };
-  surface(22, 7, shield, 0x192638, glass);
-  for (const v of [0, 1])
-    pipe(
-      Array.from({ length: 14 }, (_, i) => shield(i / 13, v)),
-      0.006,
-      black,
-      rubber,
-      19,
-    );
-  for (const s of [-1, 1]) {
-    rod([0.139 * s, 0.034, 0.052], [0.153 * s, 0.034, 0.052], 0.025, black, rubber, 16);
-    rod([0.152 * s, 0.034, 0.052], [0.155 * s, 0.034, 0.052], 0.011, steel, metal, 8);
-    pipe(
-      Array.from({ length: 13 }, (_, i) => profile(PI / 2 + 0.288 * s, 0.037 + i * 0.042)),
-      0.008,
-      stripe,
-      lacquer,
-      18,
-    );
-    pipe(
-      [
-        [s * 0.086, -0.102, -0.042],
-        [s * 0.07, -0.236, 0.007],
-        [0.019, -0.246, 0.017],
-      ],
-      0.007,
-      black,
-      cloth,
-      11,
-    );
-    pipe(
-      [
-        [s * 0.029, -0.12, 0.175],
-        [s * 0.113, -0.113, 0.111],
-        [s * 0.134, -0.131, -0.032],
-        [s * 0.051, -0.092, -0.142],
-      ],
-      0.007,
-      black,
-      rubber,
-      10,
-    );
-  }
-  box(0, -0.073, 0.185, 0.083, 0.029, 0.014, black, rubber, [0.169, 0, 0], 0.006);
-  for (const y of [-0.069, -0.078]) box(0, y, 0.193, 0.068, 0.003, 0.001, iron, metal);
 }
 
 // In the wall frame, +z points into the aisle. The shoes sit flat on the

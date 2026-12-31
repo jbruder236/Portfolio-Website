@@ -177,17 +177,19 @@ function muffler(m, side) {
   rod([side * 0.203, 0.327, -0.524], on(0.655, 1.37, 0.05), 0.011, iron);
 }
 
-function chassis(m, sport, rolling) {
+function chassis(m, sport, rolling, fork) {
   const { group, box, rod, ring, pipe, oval } = m;
   const reach = sport ? 0.722 : 0.751;
-  const buildWheel = (front, z, radius) => wheel(rolling ? rolling(front, z, radius) : m, front, sport, m);
+  const buildWheel = (front, z, radius) =>
+    wheel(rolling ? rolling(front, z, radius) : m, front, sport, front ? fork : m);
   group([0, 0, -reach], [], () => buildWheel(false, -reach, sport ? 0.306 : 0.326));
-  group([0, 0, reach], [0, rolling ? 0 : sport ? -0.16 : 0.055, 0], () => {
+  fork.group([0, 0, reach], [0, rolling ? 0 : sport ? -0.16 : 0.055, 0], () => {
+    const { rod, box, pipe } = fork;
     buildWheel(true, reach, sport ? 0.306 : 0.339);
     const r = sport ? 0.306 : 0.339;
     for (const s of [-1, 1]) {
       const x = s * 0.104;
-      if (sport) frontEnd(m, s);
+      if (sport) frontEnd(fork, s);
       else {
         rod([x, r - 0.033, 0.004], [x, 0.553, -0.113], 0.036, iron);
         rod([x, 0.51, -0.087], [x, 0.943, -0.287], 0.0225, chrome);
@@ -216,7 +218,7 @@ function chassis(m, sport, rolling) {
       [0.785, -0.215],
     ])
       box(0, y, z, 0.265, 0.036, 0.085, caseAlloy, metal, [-0.4, 0, 0], 0.009);
-    if (sport) mudguard(m);
+    if (sport) mudguard(fork);
   });
   for (const s of [-1, 1]) {
     const x = s * 0.122;
@@ -348,9 +350,9 @@ function chassis(m, sport, rolling) {
 }
 
 // Stripped GS on the left with exposed rails, wiring and the air-cooled four.
-export function inlineFour(m, rolling) {
+export function inlineFour(m, rolling, fork = m) {
   const { box, pipe, rod, panel, surface, ring } = m;
-  chassis(m, false, rolling);
+  chassis(m, false, rolling, fork);
   // Close-fitting molded mudguard between the open rails.
   surface(
     14,
@@ -440,12 +442,12 @@ export function inlineFour(m, rolling) {
     for (const z of [-0.16, -0.237]) rod([x * 0.83, 0.73, z], [x * 1.11, 0.73, z], 0.022, iron, metal, 8);
     rod([x * 0.57, 0.764, -0.966], [s * 0.258, 0.713, -0.996], 0.012, iron);
     box(s * 0.251, 0.714, -0.997, 0.116, 0.063, 0.082, black, metal, [], 0.019);
-    box(s * 0.251, 0.714, -1.028, 0.108, 0.049, 0.028, 0xff741b, paint.tailLens, [], 0.012);
+    box(s * 0.251, 0.714, -1.028, 0.108, 0.049, 0.028, 0xff741b, paint.reflector, [], 0.012);
     for (const dx of [-0.04, 0.04])
       rod([s * 0.251 + dx, 0.714, -1.042], [s * 0.251 + dx, 0.714, -1.047], 0.0039, iron, metal, 5);
     rod([x, 0.766, -0.193], [x * 0.68, 0.791, -0.024], 0.009, iron);
     box(s * 0.135, 0.774, -0.069, 0.039, 0.054, 0.052, iron, metal, [], 0.005);
-    pipe(
+    fork.pipe(
       [
         [x, 0.802, 0.185],
         [x * 0.9, 0.876, 0.396],
@@ -456,7 +458,7 @@ export function inlineFour(m, rolling) {
       black,
       rubber,
     );
-    pipe(
+    fork.pipe(
       [
         [s * 0.198, 0.994, 0.467],
         [x, 0.88, 0.542],
@@ -635,9 +637,9 @@ export function inlineFour(m, rolling) {
 
 // A sport tourer on its side stand. The fairing, windscreen, belly pan,
 // saddle, tank and tail have different profiles and overlap at panel gaps.
-export function sportTourer(m, rolling) {
+export function sportTourer(m, rolling, fork = m) {
   const { shell, oval, ring, rod, pipe, box, panel } = m;
-  chassis(m, true, rolling);
+  chassis(m, true, rolling, fork);
   shell(
     [
       [-1.045, 0.849, 0.008, 0.01],
@@ -701,7 +703,7 @@ export function sportTourer(m, rolling) {
     leather,
     0.61,
   );
-  tourerBody(m);
+  tourerBody(m, fork);
   for (const s of [-1, 1]) {
     if (!rolling) panel(s * 0.259, 0.638, 0.542, 0.181, 0.089, paint.tank, [0.168, (s * PI) / 2, 0]);
     ring(s * 0.156, 0.814, -0.635, 0.025, 0.005, iron, metal, axle);

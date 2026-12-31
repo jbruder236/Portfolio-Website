@@ -536,7 +536,7 @@ function shields(m) {
   }
 }
 
-function cockpit(m) {
+function cockpit(m, fork) {
   const { group, box, rod, ring, pipe } = m;
   // Gauge faces sit behind the screen, angled towards the rider.
   group([0, 0.965, 0.554], [0.606, 0, 0], () => {
@@ -568,11 +568,11 @@ function cockpit(m) {
   });
   for (const s of [-1, 1]) {
     const x = s * 0.222;
-    rod([x, 0.995, 0.444], [x, 1.029, 0.45], 0.005, chrome);
-    rod([x, 1.02, 0.445], [x, 1.055, 0.445], 0.022, 0xd3b886, rubber, 12);
-    rod([x, 1.055, 0.445], [x, 1.062, 0.445], 0.024, black, rubber, 12);
+    fork.rod([x, 0.995, 0.444], [x, 1.029, 0.45], 0.005, chrome);
+    fork.rod([x, 1.02, 0.445], [x, 1.055, 0.445], 0.022, 0xd3b886, rubber, 12);
+    fork.rod([x, 1.055, 0.445], [x, 1.062, 0.445], 0.024, black, rubber, 12);
     // Route the lines under the dials.
-    pipe(
+    fork.pipe(
       [
         [s * 0.208, 0.973, 0.431],
         [s * 0.135, 0.949, 0.433],
@@ -584,7 +584,7 @@ function cockpit(m) {
       rubber,
       10,
     );
-    pipe(
+    fork.pipe(
       [
         [s * 0.157, 0.776, 0.457],
         [s * 0.168, 0.849, 0.461],
@@ -872,11 +872,11 @@ export function tourerMark(ctx) {
   ctx.restore();
 }
 
-export function tourerBody(m) {
+export function tourerBody(m, fork) {
   fuelTank(m);
   fairing(m);
   headlamp(m);
   shields(m);
-  if (!m.draft) cockpit(m);
+  if (!m.draft) cockpit(m, fork);
   else m.box(0, 0.965, 0.554, 0.286, 0.126, 0.084, black, rubber, [0.606, 0, 0]);
 }

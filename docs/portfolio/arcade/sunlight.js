@@ -67,9 +67,10 @@ float vehicleShadow(){
       mask=tubeShadow(p,back+.292*up,front+.313*up,.164);
       mask=max(mask,tubeShadow(p,back+.712*up,front*.711+up*.941,.217));
       vec2 waist=up*.917+vec2(0.,-.174);
-      vec2 neck=up*size.y+vec2(0.,.085);
+      vec2 helmet=glass[j].xy;
+      vec2 neck=mix(waist,helmet,.7);
       mask=max(mask,tubeShadow(p,waist,neck,.234));
-      mask=max(mask,tubeShadow(p,neck,neck+.205*up+vec2(0.,.063),.154));
+      mask=max(mask,tubeShadow(p,neck,helmet,.147));
       mask=max(mask,tubeShadow(p,neck,front*.674+1.087*up,.086));
       mask=max(mask,tubeShadow(p,back,back*.628+up*.744,.136));
       mask=max(mask,tubeShadow(p,front,front*.65+up*.951,.108));
@@ -83,8 +84,9 @@ float vehicleShadow(){
         float tyre=(1.-smoothstep(.292,.371,wheel))*(.321+.679*smoothstep(.181,.252,wheel));
         float engine=tubeShadow(side,vec2(-.123,.414),vec2(.115,.831),.24);
         float tank=tubeShadow(side,vec2(-.592,.782),vec2(.282,.923),.14);
-        float seat=tubeShadow(side,vec2(-.152,.785),vec2(-.079,1.212),.159);
-        float head=tubeShadow(side,vec2(.113,size.y),vec2(.157,size.y+.211),.161);
+        vec2 shoulder=mix(vec2(-.174,.917),glass[j].zw,.714);
+        float seat=tubeShadow(side,vec2(-.172,.81),shoulder,.187);
+        float head=tubeShadow(side,shoulder,glass[j].zw,.147);
         float body=max(max(engine,tank),max(tyre,max(seat,head)));
         mask=max(mask,sideAmount*body);
       }
@@ -101,7 +103,8 @@ export function sunlight(sun) {
     glass = pack(),
     beam = pack(),
     localRoad = pack(T.Matrix4);
-  const dir = new T.Vector3();
+  const dir = new T.Vector3(),
+    head = new T.Vector3();
   function pose(vehicles) {
     for (let i = 0; i < 4; i++) {
       const model = vehicles[i];
@@ -125,7 +128,13 @@ export function sunlight(sun) {
       } else {
         const a = wheels[0].hub.position.z,
           b = wheels[1].hub.position.z;
-        coach[i].set(0, 1.419, Math.min(a, b), Math.max(a, b));
+        coach[i].set(0, 0, Math.min(a, b), Math.max(a, b));
+        // Use the otherwise idle roof uniform for the tucked head, first
+        // projected onto the road and then in the plane of the wheels.
+        head.copy(model.helmet.position).applyQuaternion(model.body.quaternion);
+        const height = head.y;
+        head.applyQuaternion(root.quaternion).add(root.position);
+        glass[i].set(head.x - x * head.y, head.z - z * head.y, head.z, height);
       }
     }
   }

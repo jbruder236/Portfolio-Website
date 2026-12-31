@@ -197,6 +197,14 @@ helped shape the shoulder vents, scalloped tank and offset projector.
 The dimensions are visual estimates. The lamp fluting, cutouts in the
 brake discs and instrument markings are drawn in code.
 
+The [rider](../docs/portfolio/arcade/rider.js) sits higher on the KLR
+and KTM. The light jacket and peaked helmet on the KLR come from James's
+trip photos. On the track, the fork carries both grips, the elbows bend
+to reach them, and the rider looks into a turn. The shoulder and head
+positions draw on [Sandia's track class](https://www.smri-racing.org/Track-Day-Riders-Class).
+Pose follows the recorded speed, braking, steering and lean so it also
+works when a replay is scrubbed in reverse.
+
 ## What runs in the browser
 
 - [Upright](../docs/portfolio/arcade/upright.js) puts a 7,136-triangle

@@ -161,8 +161,10 @@ function place(model, p, road) {
   }
   for (const wheel of wheels) {
     wheel.rotor.rotation.x = p.travel / wheel.radius;
-    if (wheel.front) wheel.hub.rotation.y = -p.wheel;
+    if (wheel.axis) wheel.hub.quaternion.setFromAxisAngle(wheel.axis, -p.wheel);
+    else if (wheel.front) wheel.hub.rotation.y = -p.wheel;
   }
+  if (rider) model.pose(p);
 }
 
 // A small ring buffer leaves tyre dust on loose shoulders. Position and
@@ -360,7 +362,7 @@ export function drivingView(canvas, cabinet) {
       selected.stop.emissiveIntensity = 0.23;
       selected.glow(0);
     }
-    for (const w of wheels) w.hub.rotation.y = 0;
+    for (const w of wheels) w.hub.quaternion.identity();
     reflection = root.clone();
     reflection.scale.y = -1;
     reflection.position.y = -0.015;
