@@ -486,6 +486,7 @@ export class Session {
     this.time = 0;
     this.lapStart = 0;
     this.splits = [];
+    this.lapHistory = [];
     this.sectors = [];
     this.lastSector = null;
     this.clean = true;
@@ -583,6 +584,7 @@ export class Session {
       };
       this.sectors = [];
       this.clean = true;
+      this.lapHistory.push({ time: elapsed, sectors: this.lastLap.sectors, clean: this.lastLap.clean });
       this.splits.push(elapsed);
       this.lapStart = this.time;
       this.samples = [];

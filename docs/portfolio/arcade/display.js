@@ -1,5 +1,6 @@
 import { fleet, stopwatch, opponents } from "./simulation.js";
 import { circuits } from "./circuit.js";
+import { times, playback, playbackMarkup } from "./timing.js";
 import { courseMap, routeIcon } from "./routes.js";
 
 const icon = (id) => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>';
@@ -53,11 +54,13 @@ export function buildDisplay(dialog) {
    <div class="game-top">
      ${button("exit", "Back to cabinet", icon("back") + "<span>Cabinet</span>", "leave")}
      <div class="race-logo" aria-label="Garage Seven">GARAGE <b>7</b></div>
+     <div class="film-heading"><b>Replay</b><span class="film-title"></span></div>
      <div class="game-tools">
        ${button("sound", "Engine sound", "<svg viewBox='0 0 24 24'><path d='M11 4 5.5 9H2v6h3.5L11 20Z'/><path class='off' d='m16 9 6 6m0-6-6 6'/><path class='on' d='M15 8q4 4 0 8m3-11q7 7 0 14'/></svg>")}
        ${button("help", "How to play", "<span>Controls</span><kbd>?</kbd>", "help")}
-       ${button("camera", "Change camera", icon("camera"), "camera-view")}
+       ${button("camera", "Change camera", icon("camera") + "<span></span>", "camera-view")}
        ${button("cabinet", "Cabinet view (V)", icon("drive"), "cab-view")}
+       ${button("backToRace", "Close replay", "<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M5 5l14 14M19 5 5 19'/></svg>", "close-film")}
        ${button("pause", "Pause race", "<svg viewBox='0 0 24 24'><path d='M8 5v14m8-14v14' stroke-width='4'/></svg>", "pause")}
      </div>
    </div>
@@ -128,6 +131,7 @@ export function buildDisplay(dialog) {
        </div>
      </div>
    </div>
+   ${playbackMarkup}
    <div class="overlay">
      <div class="sheet" role="group" aria-labelledby="sheet-title">
        <div class="garage-kicker venue"></div>
@@ -160,7 +164,7 @@ export function buildDisplay(dialog) {
          <div>${help}</div>
          <p>Brake while you’re straight. Ease off as you turn in, then feed in the throttle as you unwind the wheel. The car holds its heading when you let go.</p>
          <p>WASD also works. Hold brake at a stop to reverse. Press R to recover. A reset, a rail hit or a shortcut costs you the lap record.</p>
-         <p class="phone-help">Slide across the arrows to steer. Slide between the pedals to vary pressure. Brake before you turn in. Swipe up or down to change gear, even with a thumb on the gas.</p>
+         <p class="phone-help">Slide across the arrows to steer and between the pedals to vary pressure. Swipe up or down with either thumb to shift.</p>
          <p class="phone-help">With Tilt on, lean to steer. Tip forward for gas and back for brake. Hold brake at a stop to reverse.</p>
          <div class="preferences">${tiltSwitch()}<button class="shift-pref" data-action="assist">Shifts <b></b></button></div>
          <p class="pad-info" hidden><output></output> <button type="button" data-action="pedals">Swap pedals (F)</button></p>
@@ -169,6 +173,7 @@ export function buildDisplay(dialog) {
          ${button("resume", "Resume race", "Resume", "race-start")}
          ${button("recover", "Recover vehicle", "Recover")}
          ${button("restart", "Restart race", "Race again")}
+         ${button("review", "Watch replay", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8Z"/></svg>Replay', "review-choice")}
          ${button("select", "Choose vehicle", "My garage")}
          ${button("closeHelp", "Back to selection", "Got it", "race-start")}
          ${button("exit", "Return to cabinet", "Exit")}
@@ -291,7 +296,7 @@ export function buildDisplay(dialog) {
     if (gauge.dataset.pedal !== type) gauge.dataset.pedal = type;
     if (out.textContent !== label) out.textContent = label;
   }
-  function overlay(state, session, best, personalBest) {
+  function overlay(state, session, best, reference) {
     $("#sheet-title").textContent =
       state === "tilt"
         ? "Tilt driving"
@@ -307,25 +312,8 @@ export function buildDisplay(dialog) {
                   ? "First place"
                   : "Finished " + ["", "1st", "2nd", "3rd", "4th"][session.place];
     $('.choices [data-action="recover"]').hidden = state !== "pause" || !session?.time || !!session.recovery;
-    if (state === "finish") {
-      $(".result").textContent =
-        (personalBest ? "New best lap!  " : "") +
-        (session.mode === "race" ? "Total " : "") +
-        stopwatch(session.time) +
-        (!best
-          ? "  ·  No clean lap"
-          : session.mode === "trial" && personalBest
-            ? ""
-            : "  ·  Best " + stopwatch(best.time));
-      const splits = document.createElement("div");
-      splits.className = "sector-results";
-      session.lastLap.sectors.forEach((t, i, times) => {
-        const entry = document.createElement("span");
-        entry.textContent = "S" + (i + 1) + "  " + stopwatch(t - (times[i - 1] || 0));
-        splits.append(entry);
-      });
-      $(".result").append(splits);
-    }
+    $(".review-choice").hidden = !session || session.time < 0.5;
+    if (state === "finish") $(".result").innerHTML = times(session, best, reference);
     if (state === "tracks") $(".venue").textContent = "Garage Seven";
     $(".overlay").scrollTop = 0;
     $("#sheet-title").focus({ preventScroll: true });
@@ -422,6 +410,7 @@ export function buildDisplay(dialog) {
   }
   return {
     canvas: $(".video"),
+    playback: playback(dialog),
     select,
     assist,
     tilt,
@@ -438,8 +427,8 @@ export function buildDisplay(dialog) {
     },
     state(value) {
       dialog.dataset.state = value;
-      for (const cls of ["select", "game-top", "race-hud"])
-        $("." + cls).inert = !["drive", "select"].includes(value);
+      $(".game-top").inert = !["drive", "select", "replay"].includes(value);
+      for (const cls of ["select", "race-hud"]) $("." + cls).inert = !["drive", "select"].includes(value);
     },
   };
 }

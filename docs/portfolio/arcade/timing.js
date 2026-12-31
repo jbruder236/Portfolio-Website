@@ -1,0 +1,159 @@
+import { stopwatch } from "./simulation.js";
+
+const sectorTime = (lap, i) => lap.sectors[i] - (lap.sectors[i - 1] || 0);
+function interval(delta) {
+  const ms = Math.round(delta * 1000);
+  return (
+    '<span class="interval" data-improved="' +
+    (ms < 0) +
+    '">' +
+    (ms > 0 ? "+" : ms < 0 ? "−" : "") +
+    (Math.abs(ms) / 1000).toFixed(3) +
+    "</span>"
+  );
+}
+
+// Race time includes both laps, even if only one qualified for a record.
+// Always compare against the reference from BEFORE this run.
+export function times(session, best, reference) {
+  const race = session.laps > 1;
+  const spec = session.player.spec;
+  let html =
+    '<div class="result-heading"><span>' +
+    spec.make +
+    " " +
+    spec.name +
+    "</span>" +
+    (race ? "<b>Total &nbsp;" + stopwatch(session.time) + "</b>" : "") +
+    "</div>";
+  session.lapHistory.forEach((lap, n) => {
+    const record = lap.clean && best?.time === lap.time && (!reference || lap.time < reference.time);
+    const delta = lap.clean && reference;
+    const label = record ? "New best lap!" : lap.clean ? "Clean lap" : "No record";
+    html +=
+      '<div class="lap-entry"><div class="lap-heading"><span>' +
+      (race ? "Lap " + (n + 1) + " &nbsp; " : "") +
+      '<span data-lap="' +
+      (record ? "record" : lap.clean ? "clean" : "invalid") +
+      '">' +
+      label +
+      "</span></span>" +
+      "<strong>" +
+      stopwatch(lap.time) +
+      '</strong></div><div class="sector-results">';
+    for (let i = 0; i < 3; i++) {
+      const split = sectorTime(lap, i);
+      html +=
+        "<div>S" +
+        (i + 1) +
+        " <b>" +
+        split.toFixed(3) +
+        "</b>" +
+        (delta ? interval(split - sectorTime(reference, i)) : "") +
+        "</div>";
+    }
+    html += "</div></div>";
+  });
+  if (reference)
+    html += '<div class="reference-time">Previous best &nbsp; ' + stopwatch(reference.time) + "</div>";
+  return html;
+}
+
+export const playbackMarkup = `
+ <div class="playback" aria-label="Replay controls" role="group">
+   <div class="readout">
+     <button class="transport" type="button" data-action="transport" aria-label="Play replay">
+       <svg viewBox="0 0 24 24" aria-hidden="true">
+         <path class="start-film" d="M7 4l13 8-13 8Z"/>
+         <path class="stop-film" d="M6 4h4v16H6zm8 0h4v16h-4z"/>
+       </svg>
+     </button>
+     <div class="film-clock"><span></span><small></small></div>
+     <div class="film-speed"><b></b> km/h <em></em></div>
+     <div class="film-inputs"><span>Gas <i></i></span><span>Brake <i></i></span></div>
+   </div>
+   <div class="trace">
+     <canvas width="1536" height="88" aria-hidden="true"></canvas>
+     <input type="range" aria-label="Replay time" step="0.001">
+   </div>
+ </div>`;
+
+// Use the actual speed trace as the seek bar. The orange marks are braking
+// zones. Dotted rules mark sectors. Solid rules separate laps.
+function trace(canvas, recording, session) {
+  const ctx = canvas.getContext("2d");
+  const { width: w, height: h } = canvas;
+  const { begin, end } = recording;
+  const xAt = (t) => ((t - begin) / (end - begin)) * w;
+  ctx.clearRect(0, 0, w, h);
+  ctx.beginPath();
+  for (let i = 0; i <= w; i += 2) {
+    const t = begin + ((end - begin) * i) / w;
+    const p = recording.at(t).player;
+    const y = (1 - Math.min(1, (3.6 * Math.abs(p.speed)) / p.spec.top)) * (h - 12) + 5;
+    if (p.brake) {
+      ctx.fillStyle = "rgba(255,98,44," + p.brake * 0.72 + ")";
+      ctx.fillRect(i, y, 2, h - y);
+    }
+    ctx.lineTo(i, y);
+  }
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#fff9f2";
+  ctx.stroke();
+  ctx.lineTo(w, h);
+  ctx.lineTo(0, h);
+  ctx.fillStyle = "#fffaf024";
+  ctx.fill();
+  let elapsed = 0;
+  for (const lap of [...session.lapHistory, { sectors: session.sectors, time: 0 }]) {
+    lap.sectors.forEach((time, i) => {
+      const x = xAt(time + elapsed);
+      ctx.fillStyle = "#fffaf094";
+      if (i === 2) ctx.fillRect(x, 0, 4, h);
+      else for (let j = 0; j < h; j += 15) ctx.fillRect(x, j, 3, 8);
+    });
+    elapsed += lap.time;
+  }
+}
+
+export function playback(dialog) {
+  const get = (key) => dialog.querySelector(key);
+  const time = get(".film-clock span"),
+    total = get(".film-clock small");
+  const speed = get(".film-speed b"),
+    gear = get(".film-speed em"),
+    range = get(".trace input");
+  const [gas, brake] = dialog.querySelectorAll(".film-inputs i");
+  const title = get(".film-title"),
+    cam = get(".camera-view span"),
+    play = get(".transport");
+  const ruler = get(".trace");
+  return {
+    range,
+    load(recording, session) {
+      range.min = recording.begin;
+      range.max = recording.end.toFixed(3);
+      total.textContent = " / " + stopwatch(recording.end);
+      title.textContent = session.player.spec.name;
+      trace(get(".trace canvas"), recording, session);
+      play.focus({ preventScroll: true });
+    },
+    update(frame, playing, view) {
+      const p = frame.player;
+      range.value = frame.time;
+      range.setAttribute("aria-valuetext", stopwatch(frame.time));
+      ruler.style.setProperty(
+        "--played",
+        (100 * (frame.time - Number(range.min))) / (range.max - range.min) + "%",
+      );
+      time.textContent = stopwatch(frame.time);
+      speed.textContent = Math.round(Math.abs(p.speed) * 3.6);
+      gear.textContent = p.speed < 0 ? "R" : p.gear;
+      gas.style.setProperty("--pressed", 100 * p.gas + "%");
+      brake.style.setProperty("--pressed", 100 * p.brake + "%");
+      cam.textContent = { trackside: "Trackside", chase: "Chase", nose: "Driver" }[view];
+      play.dataset.playing = String(playing);
+      play.setAttribute("aria-label", playing ? "Pause replay" : "Play replay");
+    },
+  };
+}

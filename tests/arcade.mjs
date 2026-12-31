@@ -7,6 +7,8 @@ import {
   PerspectiveCamera,
   MeshLambertMaterial,
 } from "../docs/web/vendor/three.module.min.js";
+import { Recording, trackside } from "../docs/portfolio/arcade/replay.js";
+import { times } from "../docs/portfolio/arcade/timing.js";
 import { chasePose } from "../docs/portfolio/arcade/driving-view.js";
 import { sweep } from "../docs/portfolio/arcade/track.js";
 import { sampleController } from "../docs/portfolio/arcade/controller.js";
@@ -375,6 +377,86 @@ function controller(axis = 0, buttons = {}) {
   };
 }
 
+test("a bounded replay keeps the whole field and never rewinds the live session", () => {
+  const s = new Session(0);
+  const movie = new Recording(s, 2);
+  movie.record(s);
+  for (let tick = 0; tick < 303; tick++) {
+    s.tick({ gas: 1 });
+    movie.record(s);
+  }
+  const before = JSON.stringify(s);
+  assert.ok(Math.abs(movie.begin - 3.05) < 0.001);
+  assert.equal(movie.end, s.time);
+  const beginning = movie.at(-70).player.s;
+  assert.ok(movie.at(4).player.s > beginning);
+  const finish = movie.at(500);
+  for (const [i, car] of [s.player, ...s.rivals].entries()) {
+    const copy = i ? finish.rivals[i - 1] : finish.player;
+    assert.notEqual(car, copy);
+    for (const key of ["s", "offset", "gear", "revs", "speed", "heading", "wheel", "travel"])
+      assert.ok(Math.abs(copy[key] - car[key]) < 0.001, key);
+  }
+  movie.at(4.1);
+  assert.equal(JSON.stringify(s), before);
+  assert.equal(movie.at(movie.begin).player.s, beginning);
+});
+
+test("a replay takes the short path across a spin, cuts across a recovery, and preserves the finish time", () => {
+  const s = new Session(0, "trial");
+  const movie = new Recording(s);
+  s.player.heading = 3.1;
+  movie.record(s);
+  s.player.heading = -3.1;
+  s.player.s = 0.52;
+  s.time = 0.05;
+  movie.record(s);
+  assert.ok(Math.abs(movie.at(0.025).player.heading - Math.PI) < 1e-6);
+  s.recover();
+  s.time = 0.1;
+  movie.record(s);
+  assert.ok(movie.at(0.09).player.s > 0.51);
+  assert.equal(movie.at(0.1).player.s, 0);
+  s.player.s = 2;
+  s.player.finished = s.time = 7 / 60;
+  movie.record(s);
+  assert.equal(movie.at(1).time, s.time);
+  assert.equal(movie.at(1).player.s, 2);
+});
+
+test("trackside pictures and sound reverse correctly when seeking through a pass", () => {
+  const scene = new Session(0, "trial", true, ridge);
+  const camera = new PerspectiveCamera(50, 1.6, 0.1, 2000);
+  function pose(s) {
+    const p = scene.player;
+    p.s = s;
+    p.speed = 28;
+    const hear = trackside(camera, scene, scene.circuit.road(s));
+    return { location: camera.position.toArray(), aim: camera.quaternion.toArray(), heard: hear(p) };
+  }
+  const approach = pose(3),
+    exit = pose(44);
+  assert.deepEqual(exit.location, approach.location);
+  assert.ok(approach.heard.ratio > 1 && exit.heard.ratio < 1);
+  assert.deepEqual(approach, pose(3));
+  assert.notDeepEqual(pose(68).location, approach.location);
+});
+
+test("lap-by-lap splits compare to the incoming best, even if the last lap is invalid", () => {
+  const s = new Session(1);
+  const previous = { time: 110, sectors: [30, 75, 110], clean: true };
+  const best = { time: 108, sectors: [30.25, 74, 108], clean: true };
+  s.lapHistory = [best, { time: 107, sectors: [32, 77, 107], clean: false }];
+  s.time = 215;
+  const result = times(s, best, previous);
+  assert.match(result, /New best lap!/);
+  assert.match(result, /No record/);
+  assert.match(result, /3:35.000/);
+  assert.match(result, /\+0.250/);
+  assert.match(result, /−1.250/);
+  assert.equal(result.match(/data-improved/g).length, 3);
+});
+
 test("both arcade firmware mappings use one edge per button press", () => {
   for (const [profile, start, view, down, up] of [
     ["menu", 0, 1, 12, 13],
@@ -400,6 +482,9 @@ test("both arcade firmware mappings use one edge per button press", () => {
     assert.equal(sampleController(pad(view), ready, "pause").action, "select");
     assert.equal(sampleController(pad(start), ready, "pause").action, "resume");
     assert.equal(sampleController(pad(view), ready, "select").action, "event");
+    assert.equal(sampleController(pad(3), ready, "pause").action, "review");
+    assert.equal(sampleController(pad(start), ready, "replay").action, "transport");
+    assert.equal(sampleController(pad(view), ready, "replay").action, "backToRace");
   }
   assert.equal(sampleController(null, null, "drive"), null);
   assert.equal(sampleController({ ...controller(), mapping: "" }, null, "drive"), null);

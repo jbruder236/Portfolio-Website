@@ -33,7 +33,7 @@ function firingWave(context, phases) {
 
 export function engine() {
   let ctx, out, filter, exhaust, motor, inlet, rush, noise, rumble, curb, distant, other, pan;
-  let crank, induction, vibration, takes, character;
+  let crank, induction, vibration, takes, character, perspective;
   let sound = true,
     standby,
     profile,
@@ -136,7 +136,8 @@ export function engine() {
     compressor.knee.value = 9;
     compressor.connect(ctx.destination);
     out = gain(0, compressor);
-    const block = eq("highpass", 37, -1, out);
+    perspective = gain(1, out);
+    const block = eq("highpass", 37, -1, perspective);
     filter = eq("lowpass", 600, 0.6, block);
     exhaust = gain(0, filter);
     motor = oscillator("sine", exhaust);
@@ -196,7 +197,7 @@ export function engine() {
     pip.stop(t + duration);
     pip.onended = () => v.disconnect();
   }
-  function update(p, rivals = [], nose = false, lapLength) {
+  function update(p, rivals = [], nose = false, lapLength, listener = null) {
     if (!sound || !ctx) return;
     const now = ctx.currentTime;
     const set = (param, value, smooth = 0.04) => param.setTargetAtTime(value, now, smooth);
@@ -213,7 +214,10 @@ export function engine() {
     }
     const revs = bound((p.revs - 0.135) / 0.865);
     const jitter = (1 - revs) * (12 * Math.sin(now * 12.8) + 7 * Math.cos(now * 17.2));
-    const rpm = idle + (redline - idle) * revs + jitter;
+    const track = listener?.(p);
+    const rpm = (idle + (redline - idle) * revs + jitter) * (track?.ratio ?? 1);
+    const presence = track ? Math.min(1, 14 / (track.range + 5)) : 1;
+    set(perspective.gain, presence, 0.061);
     const cut = p.limiter && Math.sin(now * 65) < 0;
     const load = p.brake || p.shiftTime || cut ? 0 : p.gas;
     const body = nose && !p.bike;
@@ -259,7 +263,7 @@ export function engine() {
       (voice * (0.92 + revs * 1.62 + load * 1.5) + 410 * load * revs) * (body ? 0.61 : 1),
     );
     set(inlet.gain, (0.055 + revs * 0.116) * load, 0.023);
-    set(rush.gain, (body ? 0.135 : 0.255) * (speed / 62) ** 1.8);
+    set(rush.gain, (track ? 0.042 : body ? 0.135 : 0.255) * (speed / 62) ** 1.8);
     set(
       noise.gain,
       0.077 + rolling * 0.217 + (p.curb ? 0.52 * rolling : 0) + 0.22 * gravel + 0.63 * p.impact,
@@ -284,7 +288,7 @@ export function engine() {
     for (const r of rivals) {
       if (r.retired) continue;
       const gap = raceGap(r.s, p.s, lapLength);
-      const d = Math.hypot(gap, r.offset - p.offset);
+      const d = listener ? listener(r).range : Math.hypot(gap, r.offset - p.offset);
       if (d < distance) {
         nearest = r;
         ahead = gap;
@@ -303,11 +307,12 @@ export function engine() {
       const cycle = base + (top - base) * bound((r.revs - 0.135) / 0.865);
       const along = p.speed * Math.cos(p.heading) - p.lateral * Math.sin(p.heading);
       const closing = ((along - r.speed) * ahead + p.across * side) / Math.max(distance, 1);
-      set(other.frequency, (cycle / 120) * (1 + closing / 345), 0.059);
+      const heard = listener?.(r);
+      set(other.frequency, (cycle / 120) * (heard?.ratio ?? 1 + closing / 345), 0.059);
       if (pan)
         set(
           pan.pan,
-          (side * Math.cos(p.heading) - ahead * Math.sin(p.heading)) / Math.max(distance, 1),
+          heard?.pan ?? (side * Math.cos(p.heading) - ahead * Math.sin(p.heading)) / Math.max(distance, 1),
           0.047,
         );
     }

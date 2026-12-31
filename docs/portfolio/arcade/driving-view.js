@@ -15,6 +15,7 @@ import {
 } from "./parts.js";
 import { fleet } from "./simulation.js";
 import { angle, raceGap, RAIL } from "./circuit.js";
+import { trackside } from "./replay.js";
 import { car } from "./cars.js";
 import { bike } from "./motorcycles.js";
 import { instruments } from "./instruments.js";
@@ -196,9 +197,11 @@ function dustCloud(scene, road) {
   scene.add(dust);
   const stamps = Array.from({ length: count }, () => ({ t: -2 })),
     rnd = seed(111);
-  let next = 0;
+  let next = 0,
+    previous = 0;
   return (p, t) => {
-    if (t === 0) for (const stamp of stamps) stamp.t = -2;
+    if (t <= previous || t - previous > 0.26) for (const stamp of stamps) stamp.t = -2;
+    previous = t;
     if ((p.gravel || p.slip > 0.66 || p.impact > 0.2) && p.speed > 6) {
       const w = p.bike ? 0.09 : 0.77;
       for (const s of [-1, 1]) {
@@ -429,7 +432,8 @@ export function drivingView(canvas, cabinet) {
       model.holder.visible = !r.retired && Math.abs(gap) < (software ? 143 : 239);
       if (model.holder.visible) place(model, r, road);
     });
-    if (ghost) {
+    if (ghost && !replay) ghost.visible = false;
+    if (ghost && replay) {
       const f = session.time * 10,
         i = Math.floor(f);
       const a = replay.samples[i],
@@ -487,6 +491,7 @@ export function drivingView(canvas, cabinet) {
         size.h,
       );
     }
+    const listener = view === "trackside" ? trackside(camera, session, at) : null;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     course.sky.position.copy(camera.position);
@@ -507,6 +512,7 @@ export function drivingView(canvas, cabinet) {
       cabin.rear(renderer, course, at, yaw, pitch, session.time, camera.aspect);
       render(course.scene, () => cabin.draw(renderer, p, size, reduce));
     } else render(course.scene);
+    return listener;
   }
   return {
     ready,

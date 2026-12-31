@@ -2,6 +2,7 @@ import { drivingView } from "./driving-view.js";
 import { buildDisplay } from "./display.js";
 import { fleet, Session, step, grid, changeGear, stopwatch } from "./simulation.js";
 import { engine } from "./engine.js";
+import { Recording } from "./replay.js";
 import { pollController } from "./controller.js";
 import { circuits, meridian, ridge } from "./circuit.js";
 import { motionControls, swipe } from "./tilt.js";
@@ -132,7 +133,12 @@ export function createGame(dialog, exit, cabinet) {
     countdown,
     ghost,
     camera = 0,
-    newRecord;
+    recording;
+  const lenses = ["trackside", "chase", "nose"];
+  let lens = reduce.matches ? 1 : 0,
+    playing = false,
+    position = 0,
+    fromReplay;
   let stamp, accumulator, frame, lastDraw, toastUntil, previousCount;
   let yaw = 0.96,
     pitch = 0.223,
@@ -165,11 +171,12 @@ export function createGame(dialog, exit, cabinet) {
     ui.state(next);
     if (state !== "drive") motor.quiet();
     if (["pause", "help", "finish", "tracks", "tilt"].includes(next))
-      ui.overlay(next, session, bests[index], newRecord);
+      ui.overlay(next, session, bests[index], ghost);
     dirty = true;
     request();
   }
   function choose(next = index) {
+    session = recording = null;
     index = (next + fleet.length) % fleet.length;
     automatic = gearbox(index);
     save("vehicle", fleet[index].id);
@@ -192,7 +199,7 @@ export function createGame(dialog, exit, cabinet) {
     toastUntil = session.time + 1.46;
   }
   function sound() {
-    motor.toggle(state === "drive");
+    motor.toggle(state === "drive" || (state === "replay" && playing));
     ui.sound(motor.on);
     save("mute", !motor.on);
   }
@@ -218,7 +225,7 @@ export function createGame(dialog, exit, cabinet) {
     lastDraw = adjusted = lag = 0;
     previousCount = 4;
     ghost = bests[index];
-    newRecord = false;
+    recording = new Recording(session);
     ui.flash("");
     toastUntil = 0;
     // Paint the loading state first, then upload the selected field.
@@ -260,7 +267,9 @@ export function createGame(dialog, exit, cabinet) {
       return;
     }
     const clean = session.clean;
+    if (!session.time) recording.record(session);
     session.tick(input);
+    recording.record(session);
     if (clean && !session.clean) flash("Track limits · No record");
     if (session.replay) {
       const lap = session.replay;
@@ -268,12 +277,39 @@ export function createGame(dialog, exit, cabinet) {
       if (lap.clean && (!bests[index] || lap.time < bests[index].time)) {
         bests[index] = lap;
         save(bestKey(mode, fleet[index]), lap);
-        newRecord = true;
       }
       flash("Lap " + session.splits.length + "   " + stopwatch(lap.time));
     }
     if (session.time > toastUntil) ui.flash("");
     if (session.player.finished) stateTo("finish");
+  }
+  function seek(time, run = false) {
+    if (state !== "replay") return;
+    position = time > recording.end - 0.001 ? recording.end : Math.max(recording.begin, time);
+    const roll = run && position < recording.end;
+    if (roll !== playing) {
+      playing = roll;
+      if (playing) motor.enable();
+      else motor.quiet();
+    }
+    stamp = 0;
+    dirty = true;
+    request();
+  }
+  ui.playback.range.addEventListener("input", (e) => seek(e.target.valueAsNumber));
+  function watch() {
+    if (!["pause", "finish"].includes(state) || !recording || recording.end < 0.45) return;
+    fromReplay = state;
+    stateTo("replay");
+    ui.playback.load(recording, session);
+    const start = fromReplay === "pause" ? recording.end - 15 : recording.begin;
+    seek(start, !reduce.matches);
+  }
+  function leaveReplay() {
+    if (state !== "replay") return;
+    playing = false;
+    stateTo(fromReplay);
+    if (display.ready()) display.race(session, cameras[camera], countdown, ghost, reduce.matches);
   }
   function draw(now) {
     frame = 0;
@@ -291,6 +327,26 @@ export function createGame(dialog, exit, cabinet) {
     } else if (lastPad && state === "drive") stateTo("pause");
     const elapsed = stamp ? Math.min((now - stamp) / 1000, 0.2) : 0;
     stamp = now;
+    if (state === "replay") {
+      if (!dirty && !playing) return;
+      const view = lenses[lens];
+      if (playing) {
+        position = Math.min(recording.end, position + elapsed);
+        if (position >= recording.end) {
+          playing = false;
+          motor.quiet();
+        }
+      }
+      const clip = recording.at(position);
+      if (display.ready()) {
+        const listener = display.race(clip, view, -1, null, reduce.matches);
+        if (playing) motor.update(clip.player, clip.rivals, view === "nose", course.length, listener);
+        dirty = false;
+      }
+      ui.playback.update(clip, playing, view);
+      if (playing || dirty) request();
+      return;
+    }
     if (state === "tilt") {
       ui.gauge(motion.read(elapsed), true);
       if (motion.ready) request();
@@ -371,6 +427,19 @@ export function createGame(dialog, exit, cabinet) {
       case "help":
         stateTo("help");
         break;
+      case "review":
+        watch();
+        break;
+      case "backToRace":
+        leaveReplay();
+        break;
+      case "earlier":
+      case "later":
+        seek(position + (name === "earlier" ? -5 : 5), playing);
+        break;
+      case "transport":
+        if (state === "replay") seek(position >= recording.end ? recording.begin : position, !playing);
+        break;
       case "start":
       case "restart":
         start();
@@ -407,7 +476,11 @@ export function createGame(dialog, exit, cabinet) {
         break;
       case "cabinet":
       case "camera":
-        if (state === "drive") {
+        if (state === "replay") {
+          lens = (lens + 1) % lenses.length;
+          dirty = true;
+          request();
+        } else if (state === "drive") {
           camera = name === "cabinet" ? (camera === 3 ? 0 : 3) : (camera + 1) % cameras.length;
           dialog.classList.toggle("driver-view", camera === 1);
           flash(["Chase view", "", "Far view", "Cabinet view"][camera]);
@@ -442,6 +515,12 @@ export function createGame(dialog, exit, cabinet) {
     const k = e.code;
     const movement = control[k];
     if (k === "Tab" || k === "F11") return;
+    if (
+      state === "replay" &&
+      e.target === ui.playback.range &&
+      ["Home", "End", "PageUp", "PageDown"].includes(k)
+    )
+      return;
     if ((k === "Enter" || k === "Space") && e.target.matches("button:focus-visible")) return;
     if (k === "F5") return;
     e.preventDefault();
@@ -453,6 +532,17 @@ export function createGame(dialog, exit, cabinet) {
     }
     if (k === "KeyM") {
       sound();
+      return;
+    }
+    if (state === "replay") {
+      if (k === "Escape") leaveReplay();
+      else if (k === "KeyC") action("camera");
+      else if (k === "ArrowLeft" || k === "ArrowRight") action(k === "ArrowLeft" ? "earlier" : "later");
+      else if (["KeyP", "Enter", "Space"].includes(k)) action("transport");
+      return;
+    }
+    if ((state === "pause" || state === "finish") && k === "KeyV") {
+      watch();
       return;
     }
     if (state === "select") {
@@ -495,6 +585,7 @@ export function createGame(dialog, exit, cabinet) {
     e.preventDefault();
     if (state === "drive") stateTo("pause");
     else if (state === "select") exit();
+    else if (state === "replay") leaveReplay();
     else if (state === "tilt") doneTilt(false);
     else choose();
   });
@@ -573,6 +664,7 @@ export function createGame(dialog, exit, cabinet) {
   function hide() {
     if (!dialog.open) return;
     if (state === "drive") stateTo("pause");
+    if (state === "replay") seek(position);
     if (document.hidden) cancel();
   }
   window.addEventListener("blur", hide);
@@ -613,6 +705,8 @@ export function createGame(dialog, exit, cabinet) {
     },
     close() {
       ticket++;
+      playing = false;
+      session = recording = null;
       pad = null;
       touchMode();
       ui.controller(null, swap);

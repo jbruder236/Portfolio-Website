@@ -234,8 +234,8 @@ body.launching {
 #game:not([data-state="select"]) .select,
 #game:not([data-state="drive"]) .race-hud,
 #game:not([data-state="load"]) .preparing,
-#game:not([data-state="select"], [data-state="drive"]) .game-top,
-#game:is([data-state="select"], [data-state="drive"], [data-state="load"]) .overlay,
+#game:not([data-state="select"], [data-state="drive"], [data-state="replay"]) .game-top,
+#game:is([data-state="select"], [data-state="drive"], [data-state="load"], [data-state="replay"]) .overlay,
 #game:not([data-state="pause"]) [data-action="resume"],
 #game:not([data-state="finish"]) .result,
 #game:is([data-state="tracks"], [data-state="tilt"]) :is(.choices, .how),
@@ -663,6 +663,7 @@ body.launching {
   touch-action: pan-y;
 }
 #game .sheet {
+  margin: auto;
   width: min(600px, 90vw);
 }
 #game #sheet-title {
@@ -688,6 +689,7 @@ body.launching {
   height: 31px;
   font-size: 15px;
 }
+#game .how .phone-help {display:none}
 #game .how p {
   margin: 21px 0 0;
   max-width: 100%;
@@ -1903,6 +1905,7 @@ body.launching {
     display: none;
   }
   #game .how .phone-help {
+    display:block;
     font-size: clamp(14px, 2.08vh, 17px);
     line-height: 1.44;
   }
@@ -2223,15 +2226,6 @@ body.launching {
 #game .timing.invalid .sectors i {
   background: #ff7953;
 }
-#game .sector-results {
-  display: flex;
-  margin: 1.2em 0;
-  justify-content: center;
-  gap: 1.5em;
-  flex-wrap: wrap;
-  font: 700 0.76em DM, sans-serif;
-  color: #d8d7de;
-}
 #game .gear.upshift {
   background: #ff492e;
   color: white;
@@ -2338,4 +2332,379 @@ body.launching {
 }
 @media (max-height:580px) and (orientation:landscape){
   #game.driver-view .speedometer {bottom:calc(clamp(53px,10.2vw,86px) + 6vh)}
+}
+
+/* Timing sheet and in-memory race replay */
+#game .result-heading,
+#game .lap-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+#game .result-heading {
+  font:
+    600 clamp(14px, 2.1vw, 19px) DM,
+    sans-serif;
+  color: #d8d7de;
+}
+#game .result-heading b {
+  color: #fffaf1;
+}
+#game .lap-entry {
+  border-top: 1px solid #fff3;
+  padding-top: clamp(10px, 2vh, 21px);
+  margin-top: clamp(12px, 2.8vh, 28px);
+  font-variant-numeric: tabular-nums;
+}
+#game .lap-heading {
+  font-size: clamp(15px, 2.75vw, 23px);
+}
+#game .lap-heading strong {
+  font-size: 1.23em;
+  letter-spacing: -0.033em;
+}
+#game [data-lap="record"],
+#game .interval[data-improved="true"] {
+  color: #80f3c4;
+}
+#game [data-lap="invalid"],
+#game .interval {
+  color: #ffa27a;
+}
+#game .sector-results {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin: 0.7em 0 0;
+  font:
+    600 clamp(12px, 1.6vw, 16px)/1.32 DM,
+    sans-serif;
+  color: #b9b9c8;
+}
+#game .sector-results div:nth-child(2) {
+  text-align: center;
+}
+#game .sector-results div:last-child {
+  text-align: right;
+}
+#game .sector-results b {
+  color: #fffaf1;
+  padding-left: 3px;
+}
+#game .interval {
+  display: block;
+  font-size: 0.9em;
+}
+#game .reference-time {
+  margin-top: 1.1em;
+  color: #d5d6df;
+  font:
+    500 14px DM,
+    sans-serif;
+}
+#game .choices .review-choice {
+  gap: 7px;
+}
+#game[data-state="pause"] .how > p:not(.phone-help, .pad-info) {
+  display: none;
+}
+#game[data-state="pause"] .how .phone-help + .phone-help {
+  display: none;
+}
+#game[data-state="pause"] .choices {
+  column-gap: min(3.45vw, 20px);
+}
+#game[data-state="pause"] .overlay,
+#game[data-state="finish"] .overlay {
+  background: linear-gradient(107deg, #06070cf5 20%, #06070cc9 64%, #06070c8a);
+  backdrop-filter: blur(9px);
+}
+#game[data-state="finish"] .wash,
+#game[data-state="pause"] .wash {
+  background: #06070c25;
+}
+#game .choices .review-choice svg {
+  width: 17px;
+  height: 17px;
+  fill: var(--accent);
+  stroke: none;
+}
+#game .choices .review-choice[hidden] {
+  display: none;
+}
+#game:not([data-state="replay"]) :is(.playback, .film-heading, .close-film, .camera-view span),
+#game[data-state="replay"] :is(.leave, .race-logo, .help, .pause, .cab-view),
+#game .transport[data-playing="true"] .start-film,
+#game .transport[data-playing="false"] .stop-film {
+  display: none;
+}
+#game[data-state="replay"] .wash {
+  background: linear-gradient(#080911ab, transparent 19%, transparent 66%, #080911a8 80%, #07080efe);
+}
+#game[data-state="replay"] .game-top {
+  justify-content: space-between;
+}
+#game[data-state="replay"] .game-tools .camera-view {
+  display: inline-flex;
+  gap: 8px;
+  padding-inline: 14px;
+  min-width: 113px;
+}
+#game .film-heading {
+  display: flex;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  font:
+    700 18px Space,
+    sans-serif;
+  text-shadow: 0 2px 6px #06050ae0;
+}
+#game .film-heading b {
+  font:
+    800 13px DM,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  color: #ffa575;
+}
+#game .playback {
+  position: absolute;
+  left: var(--unit);
+  right: var(--unit);
+  bottom: max(env(safe-area-inset-bottom), 2.4vh, 9px);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 6px #111d;
+}
+#game .readout {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.6vw, 32px);
+}
+#game .transport {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #0d0c10;
+}
+#game .transport svg {
+  width: 23px;
+  height: 23px;
+  fill: currentColor;
+  stroke: none;
+}
+#game .film-clock {
+  font:
+    700 clamp(17px, 2vw, 24px) Space,
+    sans-serif;
+}
+#game .film-clock small {
+  font:
+    600 14px DM,
+    sans-serif;
+  color: #d9d9df;
+}
+#game .film-speed {
+  margin-left: auto;
+  display: flex;
+  gap: 5px;
+  align-items: baseline;
+  font-size: 14px;
+}
+#game .film-speed b {
+  font:
+    700 30px Space,
+    sans-serif;
+}
+#game .film-speed em {
+  display: inline-grid;
+  min-width: 1.3em;
+  place-items: center;
+  border: 1px solid #ff96647f;
+  border-radius: 0.16em;
+  font:
+    700 19px Space,
+    sans-serif;
+  color: #ffb285;
+  margin-left: 4px;
+}
+#game .film-inputs {
+  font:
+    750 11px DM,
+    sans-serif;
+  text-align: right;
+  line-height: 1.75;
+  text-transform: uppercase;
+}
+#game .film-inputs i {
+  display: inline-block;
+  height: 6px;
+  width: clamp(64px, 9vw, 138px);
+  margin-left: 4px;
+  --signal: #7bffbd;
+  background: linear-gradient(90deg, var(--signal) var(--pressed), #fff4 var(--pressed));
+}
+#game .film-inputs span {
+  display: block;
+}
+#game .film-inputs span + span i {
+  --signal: #ff8451;
+}
+#game .trace {
+  position: relative;
+  height: clamp(36px, 6.4vh, 72px);
+  margin: 4px 7px 0;
+  border-bottom: 2px solid #fff5;
+}
+#game .trace canvas {
+  width: 100%;
+  height: 100%;
+  opacity: 0.89;
+}
+#game .trace::before {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  width: var(--played);
+  height: 3px;
+  background: var(--accent);
+}
+#game .trace::after {
+  content: "";
+  position: absolute;
+  left: var(--played);
+  width: 3px;
+  top: 5px;
+  bottom: -5px;
+  background: var(--accent);
+  pointer-events: none;
+  box-shadow: 0 0 8px #3d1c13;
+}
+#game .trace input {
+  position: absolute;
+  inset: -4px -7px;
+  width: calc(100% + 14px);
+  height: calc(100% + 8px);
+  cursor: ew-resize;
+  appearance: none;
+  -webkit-appearance: none;
+  background: none;
+  border: none;
+  color: inherit;
+  margin: 0;
+  padding: 0;
+  outline-offset: 2px;
+  touch-action: none;
+}
+#game .trace input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+#game .trace input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+@media (max-width: 640px) {
+  #game .film-heading {
+    font-size: 14px;
+    flex-direction: column;
+    gap: 1px;
+    align-items: start;
+  }
+  #game .film-heading b {
+    font-size: 11px;
+  }
+  #game .readout {
+    gap: 9px;
+  }
+  #game .film-inputs {
+    font-size: 9px;
+  }
+  #game .film-inputs i {
+    width: 41px;
+  }
+  #game .film-speed {
+    font-size: 11px;
+  }
+  #game .film-speed b {
+    font-size: 24px;
+  }
+  #game .film-speed em {
+    margin-left: 0;
+    font-size: 16px;
+  }
+  #game .film-clock {
+    font-size: 16px;
+  }
+  #game .film-clock small {
+    display: block;
+    font-size: 11px;
+  }
+  #game[data-state="replay"] .game-tools .camera-view {
+    padding-inline: 9px;
+    min-width: 103px;
+    font-size: 13px;
+  }
+  #game[data-state="finish"] .choices {
+    gap: 4px 17px;
+  }
+}
+@media (max-width: 365px) {
+  #game .film-inputs i {
+    display: block;
+    width: 50px;
+    height: 4px;
+  }
+  #game .film-inputs {
+    line-height: 1.5;
+  }
+  #game[data-state="replay"] .game-tools .camera-view {
+    min-width: 39px;
+    padding-inline: 0;
+  }
+  #game[data-state="replay"] .camera-view span {
+    display: none;
+  }
+}
+@media (max-height: 480px) {
+  #game .transport {
+    width: 38px;
+    height: 38px;
+  }
+  #game .playback {
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  #game .trace {
+    margin-top: 0;
+    height: 32px;
+  }
+  #game[data-state="pause"] .how p:not(.pad-info) {
+    display: none;
+  }
+  #game[data-state="finish"] #sheet-title {
+    font-size: 33px;
+    margin: 6px 0;
+  }
+  #game[data-state="finish"] .lap-entry {
+    padding-top: 5px;
+    margin-top: 6px;
+  }
+  #game[data-state="finish"] .sector-results {
+    margin-top: 4px;
+  }
+  #game[data-state="finish"] .reference-time {
+    margin-top: 6px;
+    font-size: 12px;
+  }
 }

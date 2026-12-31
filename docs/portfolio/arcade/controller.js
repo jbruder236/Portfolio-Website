@@ -37,10 +37,17 @@ export function sampleController(device, previous, state, swap) {
     else if (down) action = "down";
     else if (up) action = "up";
     else if (pressed(3)) action = "assist";
+  } else if (state === "replay") {
+    if (primary) action = "transport";
+    else if (view) action = "backToRace";
+    else if (pressed(3)) action = "camera";
+    else if (down || pressed(14)) action = "earlier";
+    else if (up || pressed(15)) action = "later";
   } else if (state === "help" && (primary || view)) action = "closeHelp";
   else if (state === "pause" || state === "finish") {
     if (primary) action = state === "finish" ? "restart" : "resume";
     else if (view) action = "select";
+    else if (pressed(3)) action = "review";
   }
   return { profile, input, action, mask, edge, index: device.index };
 }

@@ -53,6 +53,27 @@ best or your ghost. Hitting a rail, cutting past the kerb or using
 **Recover** invalidates the lap. Recovery puts you back on the road at a
 standstill and the clock continues to run.
 
+### Watch the drive
+
+From **Pause** or the finish sheet, choose **Replay** or press V. A replay
+from pause opens on the last 15 seconds. After the flag it starts at the
+beginning of the available recording. Drag the speed trace to find the
+braking zones in orange. Dashes mark sectors and a solid rule marks a lap.
+The two bars show gas and brake pressure.
+
+- Switch between trackside, chase and driver views with C or the camera.
+  Trackside sound follows your position relative to the lens.
+- Use the play button or Space to play and pause. Skip five seconds with
+  the arrow keys. Close with Esc to return to the same race time.
+- On a standard controller, Y opens the replay or changes the camera.
+  Start plays or pauses. The shift controls skip through the recording
+  and the view button returns to the timing sheet or pause menu.
+- With reduced motion enabled, the replay opens paused in chase view.
+
+At the flag the timing sheet includes each lap and its three sector times
+in seconds. With an existing best, the signed number below each sector
+shows how that part compares to the previous run. Green marks a gain.
+
 ![All seven vehicles are available in the selection screen](images/garage-seven.webp)
 
 ### Drive on a phone
@@ -209,6 +230,10 @@ software, music or game assets are required.
   and [screen angle](https://www.w3.org/TR/screen-orientation/) to keep steering
   and pedal direction consistent. Samples stay in memory. Returning to the
   cabinet or choosing touch buttons removes the sensor listeners.
+- [Instant replay](../docs/portfolio/arcade/replay.js) samples the whole
+  field at 20 Hz into a circular buffer in memory. The last eight minutes
+  are available until the player restarts or leaves the event. Playing or
+  seeking updates a separate set of driver poses.
 - The page saves the last vehicle, circuit, mode, pedal, sound and shifting
   preferences, best laps and replay samples under `garage-seven.v1.`.
   Each course, vehicle and event has a separate record. The new records use
