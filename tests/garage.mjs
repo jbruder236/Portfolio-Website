@@ -6,7 +6,7 @@ import { bodywork } from "../docs/portfolio/bodywork.js";
 import { sportTourer, gsFront } from "../docs/web/bikes.js";
 import { windscreen } from "../docs/web/tourer.js";
 import { hitsPart, visibleRuns } from "../docs/web/visible.js";
-import { parkScene } from "../docs/web/resources.js";
+import { parkScene, releaseScene } from "../docs/web/resources.js";
 import { buildWorkshop, route, heaterCenter } from "../docs/web/workshop.js";
 import { standingCabinet, placement } from "../docs/portfolio/arcade/upright.js";
 import { fitOut } from "../docs/portfolio/drafting.js";
@@ -21,6 +21,7 @@ import {
   Triangle,
   Vector3,
   Group,
+  Scene,
   Raycaster,
   Mesh,
   MeshBasicMaterial,
@@ -59,6 +60,22 @@ test("a parked scene drops each upload once without losing its source or disposi
   assert.equal(lamp.shadow.map, null);
   assert.equal(feet.geometry.attributes.position.count, 24);
   assert.equal(shader.uniforms.paper.value, atlas);
+});
+
+test("lost contexts drop shared shader and environment listeners as well as uploads", () => {
+  const scene = new Scene();
+  scene.background = scene.environment = new Texture();
+  const paper = new Texture();
+  const stock = new ShaderMaterial({ uniforms: { ink: { value: paper } } });
+  const geometry = new BoxGeometry();
+  scene.add(new Mesh(geometry, stock), new Mesh(geometry, stock));
+  let drops = 0;
+  for (const resource of [paper, stock, scene.environment, geometry])
+    resource.addEventListener("dispose", () => drops++);
+  releaseScene(undefined, scene, scene);
+  assert.equal(drops, 4);
+  assert.equal(scene.children.length, 2);
+  assert.equal(stock.uniforms.ink.value, paper);
 });
 
 test("garage has a connected bench-to-window run and finite indexed surfaces", () => {

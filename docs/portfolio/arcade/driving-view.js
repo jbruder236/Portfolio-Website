@@ -1,5 +1,5 @@
 import * as T from "../../web/vendor/three.module.min.js";
-import { parkScene } from "../../web/resources.js";
+import { parkScene, releaseScene } from "../../web/resources.js";
 import { box, group, shadow, ring, plane, drawing, lightRig, finish, luminous, half, turn } from "./parts.js";
 import { tyreEffects } from "./traces.js";
 import { support, tyres } from "./tyres.js";
@@ -477,6 +477,16 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
       pending.length = 0;
       renderer.renderLists.dispose();
       renderer.setSize(1, 1, false);
+    },
+    release() {
+      // Keep the field and the tyre traces in memory. Discard GPU objects
+      // before Three starts handling resources from the new context.
+      pending.length = 0;
+      controls?.release();
+      cabin?.dispose();
+      cabin = null;
+      course?.surface?.dispose();
+      releaseScene(course?.scene, showroom.scene, ...Array.from(cache.values(), (model) => model.holder));
     },
     restore() {
       pending.length = 0;

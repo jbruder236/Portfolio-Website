@@ -1,6 +1,6 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { vec, lightRig } from "../arcade/parts.js";
-import { parkScene } from "../../web/resources.js";
+import { parkScene, releaseScene } from "../../web/resources.js";
 import { film } from "../outside/film.js";
 import { gesture } from "../outside/gesture.js";
 import { tripKey } from "./journal.js";
@@ -340,6 +340,7 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     light(air.night.value);
   }
   function enter() {
+    interrupted = null;
     id = tripKey();
     move.stop();
     lookout.disabled = false;
@@ -386,7 +387,8 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     if (flowing && !fast) flow = setTimeout(request, water === lake ? 60 : 34);
     return !fast && !flowing;
   }
-  function release() {
+  let interrupted;
+  function release(lost = false) {
     if (view !== "orbit") setView("orbit", false);
     lookout.disabled = true;
     lookout.removeAttribute("aria-label");
@@ -399,11 +401,12 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     move.stop();
     dragging = false;
     rear.release();
-    stage.release();
+    stage.release(lost);
     land.release();
   }
   function leave() {
     if (!id) return;
+    interrupted = null;
     id = null;
     release();
     parkScene(scene);
@@ -415,8 +418,19 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     enter,
     draw,
     leave,
-    release,
+    release() {
+      if (id) interrupted = { view, yaw, pitch, zoom, panX, panY };
+      release(true);
+      releaseScene(scene);
+    },
     restore() {
+      if (id && interrupted) {
+        lookout.disabled = false;
+        setView(interrupted.view, false);
+        ({ yaw, pitch, zoom, panX, panY } = interrupted);
+        interrupted = null;
+        listen();
+      }
       dirty = true;
       request();
     },

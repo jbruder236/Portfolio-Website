@@ -249,7 +249,8 @@ export function createGame(dialog, exit, cabinet) {
     // frames. Keep the track card up until the grid has reached the GPU.
     function reveal() {
       if (!loading()) return;
-      if (contextLost || !display.ready(1)) {
+      if (contextLost) return;
+      if (!display.ready(1)) {
         requestAnimationFrame(reveal);
         return;
       }
@@ -260,7 +261,7 @@ export function createGame(dialog, exit, cabinet) {
     // Paint the loading state first, then upload the selected field.
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        if (!loading()) return;
+        if (!loading() || contextLost) return;
         try {
           display.stage(session, ghost);
           display.race(session, cameras[camera], countdown, ghost, reduce.matches);
@@ -420,6 +421,12 @@ export function createGame(dialog, exit, cabinet) {
       ui.meter(session, countdown, bests[index]);
       if (tilt) ui.gauge(session.player);
       if (state === "drive") request();
+    } else if (dirty && session && (state === "pause" || state === "finish")) {
+      // A resize or a restored context needs a new background under the
+      // timing sheet. Never advance the clock or inputs while paused.
+      if (!display.ready()) return request();
+      display.race(session, cameras[camera], countdown, ghost, reduce.matches);
+      dirty = false;
     }
   }
   function shift(by) {
@@ -747,10 +754,12 @@ export function createGame(dialog, exit, cabinet) {
     contextLost = true;
     hide();
     cancel();
+    display.release();
   });
   ui.canvas.addEventListener("webglcontextrestored", () => {
     contextLost = false;
     display.restore();
+    if (dialog.open && state === "load") return start();
     dirty = true;
     request();
   });

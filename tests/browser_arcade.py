@@ -894,12 +894,30 @@ def race_bookmark(browser, url):
     expect(page.locator("#game.turning")).to_have_count(0)
     touches.clear()
     dispatch("touchEnd")
+    # Losing the context must pause the real session and drop listeners
+    # while the old GL objects are still owned by their renderer. Stale
+    # deletes can otherwise show up only when closing the entire game.
+    video = page.locator("#game .video")
+    video.evaluate("""el => {
+        window.lostDisplay = el.getContext('webgl2').getExtension('WEBGL_lose_context');
+        el.addEventListener('webglcontextrestored', () => window.gridBack = true, {once: true});
+        window.lostDisplay.loseContext();
+    }""")
+    state(page, "pause")
+    frozen = page.locator(".clock output").text_content()
+    page.evaluate("window.lostDisplay.restoreContext()")
+    page.wait_for_function("window.gridBack")
+    assert page.locator(".clock output").text_content() == frozen
+    click(page, "resume")
+    state(page, "drive")
+    page.wait_for_timeout(400)
     assets = ("visibility.webp", "corners.bin", "side.webp", "bench.webp", "bench-tall.webp")
     assert not [file for file in requests if file.endswith(assets)]
     page.goto(url + "#arcade")
     expect(page.locator("body.ready #play")).to_be_visible(timeout=25000)
     expect(page.locator("#game")).to_be_hidden()
-    expect(page.locator("#game .video")).to_have_attribute("width", "1")
+    expect(video).to_have_attribute("width", "1")
+    assert video.evaluate("el => el.getContext('webgl2').getError() === 0")
     assert any(file.endswith("visibility.webp") for file in requests)
     assert not failures, failures
     page.close()

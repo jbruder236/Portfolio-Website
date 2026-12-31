@@ -1,4 +1,5 @@
 import * as T from "../../web/vendor/three.module.min.js";
+import { releaseScene } from "../../web/resources.js";
 
 // All passes use the same light response, including while dragging. Resolve
 // local contrast in the depth buffer instead of baking an assembly that opens.
@@ -79,12 +80,13 @@ export function film(renderer, software) {
       }),
     ),
   );
-  function release() {
+  function release(lost = false) {
     if (surface) {
       surface.dispose();
       uniforms.image.value = uniforms.range.value = null;
       surface = null;
     }
+    if (lost) releaseScene(screen);
   }
   function draw(scene, camera, w, h, fast, updateShadow) {
     const limit = software ? (fast ? 164000 : 899000) : fast ? 812000 : 2370000;

@@ -3,6 +3,7 @@ import { buildWorkshop, route, wallOffset } from "./workshop.js";
 import { bakedRoom } from "./lighting.js";
 import { windscreen } from "./tourer.js";
 import { details } from "./details.js";
+import { releaseScene } from "./resources.js";
 
 const clamp = T.MathUtils.clamp;
 // Keep the depth of the actual scene, so cabinet edges and bike parts
@@ -529,7 +530,7 @@ export function createGarage(canvas, context, repaint, options = {}) {
       // context loss, before a later resize can call them on the new context.
       pending.length = 0;
       cache.dispose();
-      strip.value.dispose();
+      releaseScene(scene);
       room.release();
     },
     restore() {

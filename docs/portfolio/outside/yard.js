@@ -1,6 +1,6 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { park } from "../../web/street.js";
-import { parkScene } from "../../web/resources.js";
+import { parkScene, releaseScene } from "../../web/resources.js";
 import { vec } from "../arcade/parts.js";
 import { route, outsideKey, vehicle, equipment } from "./notes.js";
 import { street, reflections } from "./street.js";
@@ -499,7 +499,8 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
       moving = false;
       gestures.stop();
       if (engine) motor(false);
-      filmPass.release();
+      filmPass.release(true);
+      releaseScene(scene);
     },
     restore() {
       lightDirty = true;
