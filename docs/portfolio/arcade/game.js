@@ -1,6 +1,6 @@
 import { drivingView } from "./driving-view.js";
 import { buildDisplay } from "./display.js";
-import { fleet, Session, step, changeGear, stopwatch } from "./simulation.js";
+import { fleet, Session, step, grid, changeGear, stopwatch } from "./simulation.js";
 import { engine } from "./engine.js";
 import { pollController } from "./controller.js";
 import { circuits, meridian, ridge } from "./circuit.js";
@@ -237,14 +237,6 @@ export function createGame(dialog, exit, cabinet) {
     );
   }
   function tick() {
-    if (countdown > 0) {
-      countdown -= step;
-      if (Math.ceil(countdown) !== previousCount) {
-        previousCount = Math.ceil(countdown);
-        motor.click(countdown > 0 ? 722 : 1170, countdown > 0 ? 0.124 : 0.32);
-      }
-      return;
-    }
     const input = tilt ? motion.read(step) : { ...pad?.input };
     for (const val of held.values()) {
       if (val === "gas") input.brake = 0;
@@ -257,6 +249,15 @@ export function createGame(dialog, exit, cabinet) {
         input.gas = Math.max(0, value.request);
         input.brake = Math.max(0, -value.request);
       }
+    }
+    if (countdown > 0) {
+      grid(session.player, input);
+      countdown -= step;
+      if (Math.ceil(countdown) !== previousCount) {
+        previousCount = Math.ceil(countdown);
+        motor.click(countdown > 0 ? 722 : 1170, countdown > 0 ? 0.124 : 0.32);
+      }
+      return;
     }
     const clean = session.clean;
     session.tick(input);
@@ -313,7 +314,7 @@ export function createGame(dialog, exit, cabinet) {
         tick();
         if (state !== "drive") break;
       }
-      motor.update(session.player, session.rivals, camera === 1);
+      motor.update(session.player, session.rivals, camera === 1, session.circuit.length);
       if (display.ready()) {
         if (!display.software && lastDraw && countdown <= 0) {
           lag = lag * 0.935 + 0.065 * (now - lastDraw);
@@ -330,7 +331,7 @@ export function createGame(dialog, exit, cabinet) {
         display.race(session, cameras[camera], countdown, ghost, reduce.matches);
       }
       ui.meter(session, countdown, bests[index]);
-      if (tilt) ui.gauge(countdown > 0 ? motion.read(elapsed) : session.player);
+      if (tilt) ui.gauge(session.player);
       if (state === "drive") request();
     }
   }

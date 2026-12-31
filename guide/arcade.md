@@ -33,6 +33,8 @@ two laps or **Time trial** for a standing lap against your best ghost. Select
 The 300ZX and motorcycles start in manual. The Volvo and Ranger start in
 automatic. Select **Shifts** to change the gearbox for this vehicle. In
 either mode you steer, brake and choose when to get back on the gas.
+Try a throttle blip on the grid. You can hear the revs climb, turn the
+front wheels and test the brake lights. The clutch releases at green.
 
 On your first lap try Orchard Hills. Use the distance boards as landmarks.
 Brake on the approach and ease off as you turn in. Watch for the inside
@@ -91,6 +93,8 @@ These controls also work without motion access. The camera icon cycles views, in
 On the two hill circuits the 300ZX, 240 and Ranger race one another. Choosing
 a bike puts all four motorcycles on the grid. Cape Meridian retains its
 four-vehicle mixed field. Every entry can run a time trial on every course.
+In a race, the field is matched to your vehicle before the start. There is
+no catch-up boost. You can lose a full lap to the leaders.
 
 ### Keyboard controls
 
@@ -176,8 +180,18 @@ software, music or game assets are required.
   Each step includes two tyre calculations. Speed, side slip and yaw
   evolve in vehicle coordinates. The road supplies the surface and
   boundaries. The racing line and braking profile are for opponents.
-  Their pace is independent of how far ahead or behind you are.
+  Each driver chooses a side when passing and leaves room for the other
+  vehicles. Collision, visibility and sound use distance round the loop,
+  including across the start line. The chase camera shortens its reach at
+  the barrier, then rises to keep the car in view.
   The game pauses when focus is lost.
+- [Pavement](../docs/portfolio/arcade/paving.js) draws the edge paint
+  directly into the asphalt. Tyre deposits follow the bends. The bridge
+  deck, gravel and kerbs share their boundaries with the simulation.
+  [Moving shadows](../docs/portfolio/arcade/sunlight.js) project the body,
+  wheels and rider onto the banking. The open grass and clusters of trees
+  at Monterey Ridge take cues from California’s
+  [valley oak woodland](https://nrm.dfg.ca.gov/FileHandler.ashx?DocumentID=67342&inline=).
 - The handling model takes cues from the
   [single-track vehicle model](https://www.mathworks.com/help/driving/ref/bicyclemodel.html)
   and [combined tyre forces](https://www.racecar-engineering.com/tech-explained/tyre-dynamics/).
@@ -185,6 +199,9 @@ software, music or game assets are required.
   feel of a turn without simulating rider balance.
 - The [engine](../docs/portfolio/arcade/engine.js) mixes pulses over two
   crank revolutions, intake, tyre scrub, passing engines and shift linkage.
+  Four short loops cut from generated engine effects supply mechanical
+  texture. Their pitch follows the tachometer. The exhaust pulse spacing
+  and filter response change with the selected vehicle and throttle.
   [Pulse train synthesis](https://eurasip.org/Proceedings/Eusipco/Eusipco2026/pdfs/0000076.pdf)
   informed the sound design. Engine tuning is specific to this game.
 - [Tilt driving](../docs/portfolio/arcade/tilt.js) uses the
@@ -244,7 +261,9 @@ python tests/browser_arcade.py --full-lap
 ```
 
 The Node tests run both events with every vehicle on all three courses and
-check orientation math and swipe thresholds. The browser check serves an
+check orientation math and swipe thresholds. They also check that a
+clean reference drive can win each race, that holding the gas alone
+hits the barrier, and that traffic can get past a stopped car on lap two. The browser check serves an
 isolated build on loopback. It exercises 3D clicks, steering, gears, cameras,
 pause, restart, touch, controller input and responsive layouts. It also checks
 for external requests. Chromium sensor emulation and scripted events cover

@@ -1,8 +1,10 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { seed, drawing, turn, group, mesh, box, rod, hose, plane, batch, half } from "./parts.js";
 import { visibleRuns } from "../../web/visible.js";
-import { HALF_ROAD, RAIL } from "./circuit.js";
-import { landscape, noise } from "./scenery.js";
+import { sunlight } from "./sunlight.js";
+import { pavement, deposits, kerbs, runoff } from "./paving.js";
+import { HALF_ROAD, KERB, RAIL, capeDeck, bridgeDeck } from "./circuit.js";
+import { landscape } from "./scenery.js";
 
 const mat = (color) => new T.MeshLambertMaterial({ color });
 const color = (c) => new T.Color(c);
@@ -14,8 +16,6 @@ const circuits = {
   ridge: {
     accent: 0x1262aa,
     stripe: 0x2f8fde,
-    sand: 0xc7aa79,
-    shoulder: 0x5b8c72,
     fog: 0xe2ccae,
     sun: 0xffe0b4,
     sky: 0xd0dfff,
@@ -27,8 +27,6 @@ const circuits = {
   hills: {
     accent: 0xb21145,
     stripe: 0xec2650,
-    sand: 0x73934b,
-    shoulder: 0x467859,
     fog: 0xd8bfd2,
     sun: 0xffcb98,
     sky: 0xe8deff,
@@ -40,8 +38,6 @@ const circuits = {
   cape: {
     accent: 0xc83020,
     stripe: 0xd93620,
-    sand: 0xa49c62,
-    shoulder: 0x867a6c,
     fog: 0xb7cfe3,
     sun: 0xffe1ba,
     sky: 0xd1e6ff,
@@ -52,67 +48,6 @@ const circuits = {
   },
 };
 
-function asphalt() {
-  const rnd = seed(816701);
-  const coarse = noise(16, rnd),
-    tar = noise(64, rnd);
-  const map = drawing(1024, 1024, (c, w, h) => {
-    const img = c.createImageData(w, h);
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        const u = x / w,
-          v = y / h;
-        const i = 4 * (y * w + x);
-        const stripe = tar(u * 192, v * 4);
-        const rubber = 1 - smoothstep(Math.abs(Math.abs(u - 0.5) - 0.067), 0.008, 0.09);
-        const grain = (rnd() - 0.5) * 46 + (rnd() - 0.5) * 21;
-        const value =
-          88 +
-          grain +
-          22 * (coarse(u * 8, v * 16) - 0.5) +
-          14 * (tar(u * 64, v * 64) - 0.5) +
-          10 * (stripe - 0.5) -
-          rubber * (13 + stripe * 7);
-        img.data.set([value * 0.965, value, value * 1.07, 255], i);
-      }
-    c.putImageData(img, 0, 0);
-    for (let i = 0; i < 42; i++) {
-      c.strokeStyle = "#17162148";
-      c.lineWidth = 0.3 + rnd() * 1.4;
-      c.beginPath();
-      let x = rnd() * w,
-        y = rnd() * h;
-      c.moveTo(x, y);
-      for (let j = 0; j < 18; j++) {
-        x += rnd() * 19 - 8;
-        y += rnd() * 9;
-        c.lineTo(x, y);
-      }
-      c.stroke();
-    }
-    for (let i = 0; i < 4100; i++) {
-      c.fillStyle = i % 3 ? "#eee3ca55" : "#1a132366";
-      c.fillRect(rnd() * w, rnd() * h, 1.12, 2.1);
-    }
-  });
-  map.wrapS = map.wrapT = T.RepeatWrapping;
-  return map;
-}
-
-function terrainTexture(tone) {
-  const rnd = seed(1944);
-  const map = drawing(256, 256, (c, w, h) => {
-    c.fillStyle = "#" + tone.toString(16);
-    c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 30000; i++) {
-      c.fillStyle = i % 3 ? "#34261349" : "#fff2ad75";
-      c.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 1 + rnd() * 5);
-    }
-  });
-  map.wrapS = map.wrapT = T.RepeatWrapping;
-  return map;
-}
-
 // Sweep one or more arbitrary sections along the centreline. Duplicating
 // stations at material breaks keeps the rumble strips crisp at speed.
 export function sweep({ length, road }, parent, material, profiles, options = {}) {
@@ -121,17 +56,17 @@ export function sweep({ length, road }, parent, material, profiles, options = {}
     indices = [],
     uv = [],
     colors = [];
-  const n = Math.ceil((end - start) / spacing);
+  const n = options.stations ?? Math.ceil((end - start) / spacing);
   const rows = Array.from({ length: n + 1 }, (_, i) => road(start + (i * (end - start)) / n));
   function stamp(i, section) {
     const p = rows[i],
       s = start + (i * (end - start)) / n;
     const root = vertices.length / 3;
-    section.forEach(([d, y, tone = 0xffffff], j) => {
+    section.forEach(([d, y, tone = 0xffffff, u], j) => {
       const c = color(pattern ? pattern(Math.min(n - 1, i), s, tone) : tone);
       vertices.push(p.x - d * p.dz, p.y + y + p.bank * d, p.z + d * p.dx);
       colors.push(c.r, c.g, c.b);
-      uv.push(j / (section.length - 1), s / repeat);
+      uv.push(u ?? j / (section.length - 1), s / repeat);
     });
     return root;
   }
@@ -158,7 +93,7 @@ export function sweep({ length, road }, parent, material, profiles, options = {}
   // Interleave all profiles by distance and group about 85 metres at a
   // time. The camera may see far behind the car or across another sector.
   // A fixed range relative to the driver would drop both of those stretches.
-  if (start === 0 && end === length) {
+  if (end - start > 139) {
     const stride = indices.length / n;
     let cursor = 0,
       shift = 0;
@@ -168,7 +103,7 @@ export function sweep({ length, road }, parent, material, profiles, options = {}
         for (let j = 0; j < width; j++) g.index.array[i * stride + shift + j] = indices[cursor++];
       shift += width;
     }
-    g.userData.select = visibleRuns(g, (Math.ceil((85 * n) / length) * stride) / 3);
+    g.userData.select = visibleRuns(g, (Math.ceil((85 * n) / (end - start)) * stride) / 3);
   }
   material.vertexColors = true;
   material.side = T.DoubleSide;
@@ -198,65 +133,75 @@ function repeated(parent, geometry, material, poses, shadow = false, surface = f
   parent.add(instances);
 }
 
-function trackSurface(scene, software, circuit, style) {
+function trackSurface(scene, software, circuit, style, receive) {
   const { length, road } = circuit;
   const ribbon = (...args) => sweep(circuit, ...args);
   const w = HALF_ROAD;
-  const roadMap = asphalt(),
-    grass = terrainTexture(style.sand);
-  if (software) {
-    roadMap.anisotropy = 2;
-    grass.anisotropy = 1;
-  }
-  ribbon(
+  // Every layer uses the same arc-length stations. In particular the
+  // rumble strip cannot lift away from the asphalt at a sharp crest.
+  const stations = 4 * Math.round(length / 5.56);
+  const asphalt = ribbon(
     scene,
-    new T.MeshPhongMaterial({ map: roadMap, specular: 0x332c2a, shininess: 19 }),
+    receive(pavement(software)),
     [
       [
         [-w, 0],
         [w, 0],
       ],
     ],
-    { spacing: 1.54, repeat: length / Math.round(length / 17.58) },
+    { stations, repeat: length / Math.round(length / 17.58) },
   );
-  const shoulders = [],
-    concrete = [],
-    paint = [],
-    kerb = [],
+  deposits(asphalt.geometry, circuit);
+  const kerb = [],
     rails = [],
     posts = [],
     flashes = [],
     walls = [];
+  const loose = [],
+    paved = [],
+    verge = [],
+    edge = w + KERB;
+  const coast = circuit.id === "cape";
+  const dry = circuit.id === "ridge";
+  const gravel = dry ? 0xd2b086 : coast ? 0xb7ad92 : 0xad9c85;
+  const grass = dry ? 0xb39556 : coast ? 0x618154 : 0x73894e;
   for (const sign of [-1, 1]) {
-    const at = (profile) => profile.map(([x, y, c]) => [x * sign, y, c]);
-    shoulders.push(
+    const at = (profile) => profile.map(([x, ...rest]) => [x * sign, ...rest]);
+    // A stone-filled shoulder beyond the kerb and a concrete gutter.
+    // The bridge carries the full width on a suspended slab.
+    loose.push(
       at([
-        [w + 0.684, -0.023],
-        [11, -0.13],
-        [15, -0.36],
-        [23, -1.47],
-        [26, -3.91],
+        [edge, -0.023, 0xcac4b8, 0],
+        [edge + 0.418, -0.04, 0xb1a99a, 0.14],
+        [edge + 0.486, -0.058, gravel, 0.163],
+        [RAIL + 0.5, -0.117, gravel, 1],
       ]),
     );
-    concrete.push(
+    verge.push(
       at([
-        [w, -0.045],
-        [w + 0.69, -0.045],
-        [w + 1.3, -0.061],
+        [RAIL + 0.5, -0.117, grass],
+        [13, -0.273, grass],
+        [19, -0.861, grass],
+        [26, -3.91, grass],
       ]),
     );
-    paint.push(
-      at([
-        [w - 0.358, 0.016],
-        [w - 0.176, 0.016],
-      ]),
-    );
+    if (coast)
+      paved.push(
+        at([
+          [edge, -0.023, 0xdbd7c9, 0],
+          [edge + 0.418, -0.04, 0xb6afab, 0.14],
+          [RAIL + 0.59, -0.117, 0xaaa59f, 1],
+          [11.78, -0.179, 0x90857d, 1.492],
+          [11.78, -1.42, 0x68677a, 1.903],
+          [0, -1.42, 0x50505f, 5.81],
+        ]),
+      );
     kerb.push(
       at([
         [w, 0],
-        [w + 0.14, 0.047],
-        [w + 0.62, 0.051],
-        [w + 0.71, -0.025],
+        [w + 0.128, 0.031],
+        [edge - 0.133, 0.041],
+        [edge, -0.023],
       ]),
     );
     for (const h of [0.224, 0.57]) {
@@ -290,12 +235,26 @@ function trackSurface(scene, software, circuit, style) {
         });
     }
   }
-  ribbon(scene, new T.MeshLambertMaterial({ map: grass }), shoulders, { repeat: 7 });
-  ribbon(scene, mat(style.shoulder), concrete);
-  ribbon(scene, mat(0xf2eee5), paint);
-  ribbon(scene, mat(0xffffff), kerb, { spacing: 2.84, pattern: (i) => (i % 2 ? 0xf5ebe3 : style.stripe) });
-  ribbon(scene, mat(0xffffff), rails, { spacing: 3.12 });
-  if (circuit.id === "cape")
+  const run = (first, last, spacing) => ({
+    start: (first * length) / stations,
+    end: (last * length) / stations,
+    stations: last - first,
+    repeat: spacing,
+  });
+  const first = Math.round((capeDeck.start * stations) / length);
+  const last = Math.round((capeDeck.end * stations) / length);
+  const field = (spacing) =>
+    coast ? run(last, first + stations, spacing) : run(0, stations, length / Math.round(length / spacing));
+  ribbon(scene, receive(runoff(software)), loose, field(6.63));
+  ribbon(scene, mat(0xffffff), verge, field(12.6));
+  if (coast) ribbon(scene, receive(runoff(software, true)), paved, run(first, last, 8.15));
+  ribbon(scene, receive(kerbs(software)), kerb, {
+    stations,
+    repeat: (4 * length) / stations,
+    pattern: (i) => (Math.floor(i / 2) % 2 ? 0xf8f4e8 : style.stripe),
+  });
+  ribbon(scene, mat(0xffffff), rails, { stations: stations / 2 });
+  if (coast)
     ribbon(scene, mat(0xffffff), walls, {
       start: 1724,
       end: 2108,
@@ -330,7 +289,7 @@ function trackSurface(scene, software, circuit, style) {
         scale: [0.403, 0.017, 0.402],
         tint: (i + j) % 2 ? 0xfff4e3 : 0x171925,
       });
-  repeated(scene, new T.BoxGeometry(), mat(0xffffff), stripes, false, true);
+  repeated(scene, new T.BoxGeometry(), receive(mat(0xffffff)), stripes, false, true);
 }
 
 function print(text, small, fg = "#f7f6ef", bg = "#1e2231") {
@@ -358,13 +317,16 @@ function print(text, small, fg = "#f7f6ef", bg = "#1e2231") {
   });
 }
 const printed = (map) => new T.MeshBasicMaterial({ map });
+// Leave room for both the light box and the long chase boom at the grid.
+const startClearance = 0.91;
 function gantry(parent, s, materials, title, subtitle, road) {
   const p = road(s);
-  const gate = group(parent, p.x, p.y, p.z);
+  const extra = s < 100 ? startClearance : 0;
+  const gate = group(parent, p.x, p.y + extra, p.z);
   gate.rotation.y = p.yaw + Math.PI;
   const { dark, silver, red, roof } = materials;
   for (const dir of [-1, 1]) {
-    box(gate, dark, dir * 11.45, 3.86, 0, 0.7, 8.11, 0.87);
+    box(gate, dark, dir * 11.45, 3.86 - extra * 0.5, 0, 0.7, 8.11 + extra, 0.87);
     box(gate, red, dir * 11.45, 2.53, 0, 0.747, 4.23, 0.91);
     for (const dz of [-1, 1])
       rod(gate, silver, [dir * 11.45, 4.54, 0.26 * dz], [dir * 8.32, 6.27, 0.26 * dz], 0.135, 8);
@@ -563,7 +525,8 @@ function spectatorBanks(parent, m, { road, id }) {
   }
 }
 
-function markers(scene, parent, m, { length, road }, style) {
+function markers(scene, parent, m, circuit, style) {
+  const { length, road } = circuit;
   const signs = [-1, 1].map((dir) =>
     printed(
       drawing(512, 240, (c, w, h) => {
@@ -628,6 +591,7 @@ function markers(scene, parent, m, { length, road }, style) {
   }
   for (const start of [0, ...style.corners.map((s) => s + 53)]) {
     for (let i = 0; i < 8; i++) {
+      if (bridgeDeck(circuit, start + i * 8.6)) continue;
       const p = road(start + i * 8.6, (i % 2 === 1 ? 1 : -1) * 12.35);
       const flag = plane(parent, flags[(start + i) % 2], p.x, p.y + 4.81, p.z, 5.5, 1.02);
       flag.rotation.order = "YXZ";
@@ -654,7 +618,8 @@ export function buildTrack(software, circuit) {
   scene.fog = new T.FogExp2(style.fog, software ? 0.00267 : 0.00203);
   scene.environmentIntensity = 0.912;
   const { sky, sun } = landscape(scene, software, circuit);
-  trackSurface(scene, software, circuit, style);
+  const shadows = sunlight(sun);
+  trackSurface(scene, software, circuit, style, shadows.receiver);
   const structures = group(scene);
   const mats = {
     dark: mat(0x282735),
@@ -701,7 +666,7 @@ export function buildTrack(software, circuit) {
   scene.add(light.target, light);
   // Start lights live outside the static structures and change with the clock.
   const base = road(52);
-  const start = group(scene, base.x, base.y, base.z);
+  const start = group(scene, base.x, base.y + startClearance, base.z);
   start.rotation.y = base.yaw + Math.PI;
   const bulbs = Array.from({ length: 5 }, (_, i) => {
     const lens = new T.MeshBasicMaterial({ color: 0x722423 });
@@ -727,6 +692,7 @@ export function buildTrack(software, circuit) {
     scene,
     sky,
     bulbs,
+    shade: shadows.pose,
     circuit,
     dispose() {
       const resources = new Set();

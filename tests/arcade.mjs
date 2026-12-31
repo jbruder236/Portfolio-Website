@@ -7,11 +7,21 @@ import {
   PerspectiveCamera,
   MeshLambertMaterial,
 } from "../docs/web/vendor/three.module.min.js";
+import { chasePose } from "../docs/portfolio/arcade/driving-view.js";
 import { sweep } from "../docs/portfolio/arcade/track.js";
 import { sampleController } from "../docs/portfolio/arcade/controller.js";
 import assert from "node:assert/strict";
 import { lapInput } from "./driver-inputs.mjs";
-import { angle, circuits, meridian, RAIL, ridge } from "../docs/portfolio/arcade/circuit.js";
+import {
+  bridgeDeck,
+  capeDeck,
+  angle,
+  circuits,
+  meridian,
+  RAIL,
+  raceGap,
+  ridge,
+} from "../docs/portfolio/arcade/circuit.js";
 import { deflection, orientation, swipe } from "../docs/portfolio/arcade/tilt.js";
 import { projectRoute } from "../docs/portfolio/arcade/routes.js";
 const { length } = meridian;
@@ -21,6 +31,7 @@ import {
   step,
   driver,
   changeGear,
+  grid,
   drive,
   stopwatch,
 } from "../docs/portfolio/arcade/simulation.js";
@@ -63,6 +74,21 @@ for (const circuit of circuits)
     assert.equal(wrap(length), 0);
     assert.equal(stopwatch(59.9999), "1:00.000");
   });
+
+test("a throttle blip and steering on the grid cannot advance the timer or gain distance", () => {
+  const session = new Session(0);
+  const p = session.player;
+  for (let j = 0; j < 84; j++) grid(p, { gas: 1, steer: 0.29 });
+  assert.ok(p.revs >= 1 && p.limiter && p.wheel > 0);
+  assert.equal(p.s, 0);
+  assert.equal(p.travel, 0);
+  assert.equal(session.time, 0);
+  for (let j = 0; j < 35; j++) grid(p, { brake: 1 });
+  assert.ok(p.revs < 0.25 && !p.limiter && p.brake);
+  assert.equal(p.speed, 0);
+  session.tick({ gas: 1 });
+  assert.ok(p.speed > 0 && session.time > 0);
+});
 
 test("gear limits, downshift protection, brake and reverse apply to every entry", () => {
   for (const spec of fleet) {
@@ -152,6 +178,13 @@ for (const circuit of circuits)
           t += step;
           assert.ok(Number.isFinite(p.speed));
           assert.ok(Math.abs(p.offset) < RAIL);
+          for (let i = 1; i < s.rivals.length; i++)
+            for (let j = 0; j < i; j++) {
+              const a = s.rivals[i],
+                b = s.rivals[j];
+              if (Math.abs(raceGap(a.s, b.s, length)) < a.halfLength + b.halfLength)
+                assert.ok(Math.abs(a.offset - b.offset) >= a.halfWidth + b.halfWidth);
+            }
           if (s.replay) {
             const { time, samples, sectors, clean } = s.replay;
             assert.ok(clean);
@@ -169,6 +202,10 @@ for (const circuit of circuits)
         assert.ok(p.s >= length * s.laps);
         assert.equal(s.splits.length, s.laps);
         assert.equal(s.place, 1, spec.id + " should be able to win with a clean lap");
+        if (s.rivals.length) {
+          const margin = p.s - Math.max(...s.rivals.map((r) => r.s));
+          assert.ok(margin > 0 && margin / (s.laps * length) < 0.06, spec.id + " race margin " + margin);
+        }
         s.tick({ gas: true });
         assert.equal(s.time, p.finished);
       }
@@ -254,6 +291,69 @@ test("a rear impact slows the following car without invalidating lap progress", 
   assert.deepEqual(session.splits, []);
 });
 
+test("a pass on the next lap leaves space for a stationary vehicle even through a change of direction", () => {
+  for (const [circuit, index, station, offset, heading = 0] of [
+    [ridge, 5, 0.75, 0],
+    [circuits[1], 2, 0.25, -3.45],
+    [meridian, 0, 0.98, 3.21],
+    [ridge, 0, 19 / 26, 0.426, -1.61],
+    [meridian, 1, 6 / 26, 3, -1.17],
+  ]) {
+    const s = new Session(index, "race", true, circuit);
+    const p = s.player;
+    p.s = circuit.length * station;
+    p.heading = heading;
+    p.offset = offset;
+    for (let i = 0; i < 60 * 340; i++) {
+      s.tick({});
+      assert.equal(p.impact, 0);
+      if (s.rivals.every((r) => r.retired)) break;
+    }
+    assert.equal(p.s, circuit.length * station);
+    assert.ok(s.rivals.every((r) => r.retired && r.finished));
+    assert.equal(s.place, 1 + s.rivals.length);
+    assert.deepEqual(s.splits, []);
+  }
+});
+
+test("a physical collision over the lap seam never awards a lap or pushes through the reversing car", () => {
+  for (const direction of [-1, 1]) {
+    const s = new Session(1),
+      p = s.player,
+      r = s.rivals[0];
+    const separation = p.halfLength + r.halfLength;
+    p.offset = r.offset;
+    p.s = 1;
+    p.heading = direction < 0 ? Math.PI : 0;
+    p.speed = direction < 0 ? 10 : -5;
+    r.s = length + p.s - separation - 0.02;
+    r.speed = 8;
+    s.tick({});
+    assert.ok(p.impact > 0 && Math.abs(p.speed) < 0.1 && r.speed < 0.1);
+    assert.ok(raceGap(p.s, r.s, length) >= separation - 0.001);
+    assert.ok(p.s < 1 && r.s < length);
+    assert.deepEqual(s.splits, []);
+  }
+});
+
+test("the chase camera stays inside both barriers through a spin, even on the hairpin", () => {
+  for (const { road, length } of circuits)
+    for (const s of [4, 44, 378, 1930, 2454.21, length - 3])
+      for (const offset of [-7.35, 7.35])
+        for (let a = -3.14; a < 3.14; a += 0.09) {
+          const at = road(s, offset);
+          const cam = chasePose(road, { s, offset, bike: false }, at, at.yaw - a, 10.87, 4.89, 0, 0.219);
+          let station = s;
+          for (let n = 0; n < 16; n++) {
+            const p = road(station);
+            station += ((cam.x - p.x) * p.dx + (cam.z - p.z) * p.dz) * 0.73;
+          }
+          const centre = road(station);
+          assert.ok(Math.hypot(cam.x - centre.x, cam.z - centre.z) < RAIL - 0.25);
+          assert.ok(cam.y > centre.y + 1 && Math.abs(cam.tilt) < Math.PI / 2);
+        }
+});
+
 test("the car stops at the reverse limit and can drive forward again", () => {
   const p = driver(fleet[1]);
   for (let i = 0; i < 12 / step; i++) drive(p, { brake: true }, true);
@@ -325,6 +425,20 @@ test("analog wheel has a neutral zone and the pedals can swap", () => {
   }
   assert.ok(half.speed > 0 && half.speed < full.speed);
   assert.ok(half.steer > 0 && half.steer < full.steer);
+});
+
+test("the concrete shoulder on both bridge spans stays dry on lap two and has no gravel effects", () => {
+  const station = (capeDeck.start + capeDeck.end) * 0.5;
+  for (const route of circuits) {
+    const p = driver(fleet[0], station + route.length, 7.67);
+    drive(p, {}, true, route);
+    assert.equal(p.concrete, route === meridian);
+    assert.equal(p.gravel, route !== meridian);
+    assert.equal(p.curb, false);
+  }
+  assert.ok(bridgeDeck(meridian, station - meridian.length));
+  for (const justOutside of [capeDeck.start - 1, capeDeck.end + 1])
+    assert.ok(!bridgeDeck(meridian, justOutside));
 });
 
 test("terrain tiles keep every triangle even when the final tile is partial", () => {

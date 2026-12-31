@@ -14,7 +14,7 @@ import {
   seed,
 } from "./parts.js";
 import { fleet } from "./simulation.js";
-import { angle } from "./circuit.js";
+import { angle, raceGap, RAIL } from "./circuit.js";
 import { car } from "./cars.js";
 import { bike } from "./motorcycles.js";
 import { instruments } from "./instruments.js";
@@ -223,6 +223,46 @@ function dustCloud(scene, road) {
   };
 }
 
+// Project the end of the boom onto the curved road. When backing against
+// the Armco or spinning beside the pits, lift the camera and aim back at
+// the vehicle instead of passing through the buildings outside the rail.
+export function chasePose(road, p, at, yaw, chase, height, pitch, horizon) {
+  let x = at.x - Math.sin(yaw) * chase;
+  let z = at.z - Math.cos(yaw) * chase;
+  let y = at.y + height - pitch * chase;
+  let tilt = Math.atan(pitch) - horizon,
+    lift = 0;
+  if (chase > 0) {
+    let station = p.s - (chase * Math.cos(yaw - at.yaw)) / clamp(1 - at.bend * p.offset, 0.54, 1.46);
+    let base = road(station);
+    for (let i = 0; i < 4; i++) {
+      const tangent = (x - base.x) * base.dx + (z - base.z) * base.dz;
+      if (Math.abs(tangent) < 0.01) break;
+      const lateral = (z - base.z) * base.dx - (x - base.x) * base.dz;
+      station += tangent / clamp(1 - base.bend * lateral, 0.4, 2.2);
+      base = road(station);
+    }
+    const distance = (x - base.x) * -base.dz + (z - base.z) * base.dx;
+    const limit = RAIL - 0.38;
+    const shift = Math.sign(distance) * Math.max(0, Math.abs(distance) - limit);
+    if (shift) {
+      x += base.dz * shift;
+      z -= base.dx * shift;
+      const run = Math.hypot(at.x - x, at.z - z);
+      lift = clamp(1 - (run / chase) ** 2, 0, 1);
+      const focus = p.bike ? 0.77 : 0.64;
+      const baseAngle = Math.atan2(height - focus - pitch * chase, chase);
+      y += lift * (4.86 - height) - at.bank * shift;
+      // Shortening the boom would amplify yaw by as much as fourteen
+      // times here. Ease off the correction as we look straight down.
+      const correction = angle(yaw, Math.atan2(at.x - x, at.z - z));
+      yaw += correction * T.MathUtils.smoothstep(run, 0, 4.35);
+      tilt -= Math.atan2(y - at.y - focus, run) - baseAngle + lift * 0.115;
+    }
+  }
+  return { x, y, z, yaw, tilt, lift };
+}
+
 export function drivingView(canvas, cabinet) {
   const gl = canvas.getContext("webgl2", {
     alpha: false,
@@ -384,10 +424,9 @@ export function drivingView(canvas, cabinet) {
     place(vehicles[0], p, road);
     session.rivals.forEach((r, i) => {
       const model = vehicles[i + 1];
-      let gap = r.s - p.s;
-      gap -= Math.round(gap / session.circuit.length) * session.circuit.length;
+      const gap = raceGap(r.s, p.s, session.circuit.length);
       // The same opponents are visible in both mirrors and after a spin.
-      model.holder.visible = Math.abs(gap) < (software ? 143 : 239);
+      model.holder.visible = !r.retired && Math.abs(gap) < (software ? 143 : 239);
       if (model.holder.visible) place(model, r, road);
     });
     if (ghost) {
@@ -423,19 +462,19 @@ export function drivingView(canvas, cabinet) {
       ? 0
       : Math.sin(12 * p.s) * (p.gravel ? 0.043 : p.curb ? 0.017 : 0.001) +
         Math.sin(4.15 * p.s) * p.impact * 0.09;
-    camera.position.set(
-      at.x - Math.sin(yaw) * chase,
-      at.y + h - pitch * chase + bob,
-      at.z - Math.cos(yaw) * chase,
-    );
     const horizon = nose ? 0.098 : view === "far" ? 0.219 : bike ? 0.151 : 0.164;
+    const pose = chasePose(road, p, at, yaw, chase, h, pitch, horizon);
+    camera.position.set(pose.x, pose.y + bob, pose.z);
     camera.rotation.set(
-      Math.atan(pitch) - horizon + (nose && !reduce ? p.acceleration * 0.0018 : 0),
-      yaw + Math.PI,
+      pose.tilt + (nose && !reduce ? p.acceleration * 0.0018 : 0),
+      pose.yaw + Math.PI,
       reduce ? 0 : bank * 0.57 - p.lean * (nose && bike ? 0.43 : 0.05),
       "YXZ",
     );
-    camera.fov = (nose ? 72 : view === "far" ? 56 : 58) + (reduce ? 0 : Math.min(8, v * 0.144));
+    camera.fov =
+      (nose ? 72 : view === "far" ? 56 : 58) +
+      pose.lift * (bike ? 1 : 7) +
+      (reduce ? 0 : Math.min(8, v * 0.144));
     camera.zoom = Math.min(1, camera.aspect * 1.35);
     // Leave the mobile controls below the bumper on shorter displays.
     if (!nose && !inCabinet && (touch.matches || size.w <= 760)) {
@@ -451,6 +490,7 @@ export function drivingView(canvas, cabinet) {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     course.sky.position.copy(camera.position);
+    course.shade(vehicles);
     dust(p, session.time);
     if (inCabinet) {
       const width = software ? 416 : Math.min(1600, Math.max(640, canvas.width));

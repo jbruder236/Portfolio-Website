@@ -940,5 +940,5 @@ export function car(spec, { open = false, parked = open } = {}) {
     width: zcar ? 0.88 : truck ? 0.56 : 0.476,
   };
   const pilot = parked ? null : occupant(body, d);
-  return { root, body, wheels, stop: m.stop, lamps, pilot };
+  return { root, body, wheels, stop: m.stop, lamps, pilot, dimensions: d };
 }

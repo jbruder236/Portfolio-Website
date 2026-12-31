@@ -3,7 +3,14 @@
 import { CatmullRomCurve3, Vector3, MathUtils } from "../../web/vendor/three.module.min.js";
 
 export const HALF_ROAD = 6.65,
+  KERB = 0.69,
   RAIL = 9.9;
+export const capeDeck = { start: 1779, end: 2074 };
+export function bridgeDeck(circuit, s) {
+  if (circuit.id !== "cape") return false;
+  const station = circuit.wrap(s);
+  return station >= capeDeck.start && station < capeDeck.end;
+}
 const { lerp, clamp } = MathUtils;
 const cape = [
   [0, 9, 150],
@@ -133,6 +140,12 @@ const orchard = [
   [0, 9, 211],
 ];
 
+// Signed distance to the closest copy of another vehicle on a closed lap.
+export function raceGap(lead, follow, length) {
+  const gap = lead - follow;
+  return length ? gap - Math.round(gap / length) * length : gap;
+}
+
 export const angle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 function circuit(id, name, region, points, gates, scale = 1) {
@@ -159,7 +172,7 @@ function circuit(id, name, region, points, gates, scale = 1) {
     const bend = angle(direction(s + 7), direction(s - 7)) / 14;
     const slope = (point(s + 2).y - point(s - 2).y) / 4;
     const bank = -clamp(bend * 2.96, -0.078, 0.078);
-    return { x: p.x, y: p.y, z: p.z, yaw, bend, slope, bank };
+    return { x: p.x, y: p.y, z: p.z, yaw, bend, slope, bank, station: s };
   });
   function road(distance, offset = 0) {
     const u = (wrap(distance) * count) / length,

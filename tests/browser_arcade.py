@@ -377,6 +377,13 @@ def mobile(browser, url):
     click(page, "start")
     state(page, "drive")
     expect(page.locator(".rank")).to_be_hidden()
+    # Before green the controls are live but the clutch is disengaged.
+    gas = page.locator('[data-input="gas"]').bounding_box()
+    handle("touchStart", (gas["x"] + gas["width"] / 2, gas["y"] + gas["height"] / 2))
+    page.wait_for_function('parseFloat(document.querySelector(".rpm").style.strokeDasharray) > 47')
+    expect(page.locator(".speed")).to_have_text("0")
+    expect(page.locator(".clock output")).to_have_text("0:00.000")
+    handle("touchEnd")
     page.wait_for_function('document.querySelector(".count").textContent === "GO"')
     touches = []
     for i, key in enumerate(["gas", "right"]):

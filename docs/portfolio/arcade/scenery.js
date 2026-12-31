@@ -1,6 +1,7 @@
 // Procedural terrain, clouds and tree line, shared
 // by the driving cameras. The sun direction matches the track shadows.
 import * as T from "../../web/vendor/three.module.min.js";
+import { capeDeck } from "./circuit.js";
 import { fir } from "../fir.js";
 import { visibleRuns } from "../../web/visible.js";
 import { drawing, seed, turn, group, mesh, half, vec } from "./parts.js";
@@ -394,10 +395,17 @@ function ground(parent, rnd, software, { bounds, mapPoints, id }, palette) {
     }
     const shelf = at.y + at.bank * ((z - at.z) * Math.sin(at.yaw) - (x - at.x) * Math.cos(at.yaw)) - 1.1;
     const apron = (1 - smoothstep(Math.abs(z - 64), 102, 137)) * (1 - smoothstep(Math.abs(x), 43, 76));
-    const h =
+    let h =
       id === "cape"
         ? lerp(lerp(shelf, base, smoothstep(dist, 11, 34 + 13 * u)), 8.36, apron)
         : lerp(shelf, base, smoothstep(dist, 22, 109 + 40 * u));
+    if (id === "cape") {
+      // Cut a channel under the spans. The bridge carries its own deck.
+      const span =
+        smoothstep(at.station, capeDeck.start - 10, capeDeck.start + 28) *
+        (1 - smoothstep(at.station, capeDeck.end - 24, capeDeck.end + 15));
+      h = lerp(h, -7.85, span * (1 - smoothstep(dist, 37, 69)));
+    }
     const green = clamp(1.21 - Math.abs((h - at.y) * 0.056) - v * 0.37, 0, 1);
     return { h, dist, green, u, v };
   }

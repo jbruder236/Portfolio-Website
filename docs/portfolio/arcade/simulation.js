@@ -1,4 +1,4 @@
-import { angle, meridian, HALF_ROAD, RAIL } from "./circuit.js";
+import { angle, meridian, HALF_ROAD, KERB, RAIL, bridgeDeck, raceGap } from "./circuit.js";
 
 // Vehicle identities and build descriptions come from the owner's inventory.
 // Gearing, grip and engine response are tuned for the game. The optional
@@ -118,6 +118,9 @@ export function driver(spec, s = 0, offset = 0) {
   return {
     spec,
     asphaltGrip: chassis[spec.id][2] * 9.81,
+    // Include the bumpers and mirrors of each body in its footprint.
+    halfWidth: bike ? 0.422 : 0.982,
+    halfLength: bike ? 1.14 : spec.kind === "pickup" ? 2.55 : spec.kind === "sedan" ? 2.48 : 2.3,
     bike,
     s,
     offset,
@@ -135,6 +138,7 @@ export function driver(spec, s = 0, offset = 0) {
     steer: 0,
     gear: 1,
     revs: 0.135,
+    clutch: 0,
     shiftTime: 0,
     override: 0,
     lean: 0,
@@ -142,6 +146,7 @@ export function driver(spec, s = 0, offset = 0) {
     brake: false,
     gas: false,
     gravel: false,
+    concrete: false,
     impact: 0,
     curb: false,
     reverseHold: 0,
@@ -195,6 +200,12 @@ function powertrain(p, speed) {
 // same contact patch. Hard braking leaves very little grip for turning.
 function tyre(slip, normal, stiffness) {
   return normal * Math.sin(1.47 * Math.atan(stiffness * slip));
+}
+
+// The cars have rounded corners. A bike tapers to the tyres on each end.
+function extent(p, along, across) {
+  const corner = p.bike ? p.halfWidth : 0.16;
+  return (p.halfLength - corner) * Math.abs(along) + (p.halfWidth - corner) * Math.abs(across) + corner;
 }
 
 function integrate(p, track, road) {
@@ -281,7 +292,7 @@ function integrate(p, track, road) {
   p.across = Math.sin(p.heading) * p.speed + Math.cos(p.heading) * p.lateral;
   // The projected width grows when the car is sideways. Keep the heading
   // at impact. Scraping a rail costs speed, it never guides you round it.
-  const boundary = RAIL - (bike ? 0.43 : 1.03) - Math.abs(Math.sin(p.heading)) * (bike ? 0.7 : 1.36);
+  const boundary = RAIL - 0.056 - extent(p, Math.sin(p.heading), Math.cos(p.heading));
   if (Math.abs(p.offset) > boundary) {
     const normal = sign(p.offset);
     const hit = Math.max(0, p.across * normal);
@@ -298,10 +309,30 @@ function integrate(p, track, road) {
   return nextRoad;
 }
 
-export function drive(p, keys, auto, { road } = meridian) {
-  const { spec } = p;
+function controls(p, keys) {
   p.gas = clamp(Number(keys.gas) || 0, 0, 1);
   p.brake = clamp(Number(keys.brake) || 0, 0, 1);
+  const digital = keys.left || keys.right;
+  const request = digital ? Number(!!keys.right) - Number(!!keys.left) : clamp(keys.steer || 0, -1, 1);
+  const unwind = p.steer * request < 0 || Math.abs(p.steer) > Math.abs(request);
+  p.steer = slide(p.steer, request, step * (unwind ? 5.55 : digital ? 2.45 : 6.9));
+}
+
+// The clutch stays disengaged during the lights. Pedal and steering input
+// are live in the gauges, the sound and the wheels before the clock starts.
+export function grid(p, keys) {
+  controls(p, keys);
+  p.wheel = p.steer * (0.69 + 0.31 * p.steer ** 2) * Math.atan(p.bike ? 0.48 : 0.615);
+  const target = 0.135 + 0.894 * p.gas;
+  p.revs += (target - p.revs) * (p.gas ? (p.bike ? 0.138 : 0.094) : 0.065);
+  p.limiter = p.revs >= 1;
+  p.clutch = Math.max(0, p.revs - 0.135);
+}
+
+export function drive(p, keys, auto, circuit = meridian) {
+  const { road } = circuit;
+  const { spec } = p;
+  controls(p, keys);
   p.override = Math.max(0, p.override - step);
   p.shiftTime = Math.max(0, p.shiftTime - step);
   p.impact = Math.max(0, p.impact - 2.8 * step);
@@ -311,53 +342,120 @@ export function drive(p, keys, auto, { road } = meridian) {
     else if (p.gear > 1 && p.speed < limit(spec, p.gear - 1) * 0.78) changeGear(p, -1, false);
   }
   const shoulder = Math.abs(p.offset) + (p.bike ? 0.12 : 0.71) - HALF_ROAD;
-  p.gravel = shoulder > 0.69;
-  p.curb = shoulder > 0 && !p.gravel;
-  p.grip = p.asphaltGrip * (p.gravel ? (spec.trail ? 0.76 : 0.48) : p.curb ? 0.88 : 1);
+  p.concrete = shoulder > KERB && bridgeDeck(circuit, p.s);
+  p.gravel = shoulder > KERB && !p.concrete;
+  p.curb = shoulder > 0 && shoulder <= KERB;
+  p.grip = p.asphaltGrip * (p.gravel ? (spec.trail ? 0.76 : 0.48) : p.curb ? 0.88 : p.concrete ? 0.8 : 1);
   if (p.brake > 0 && p.speed <= 0.01) p.reverseHold += step;
   else p.reverseHold = 0;
   if (p.reverseHold > 0.4) p.gear = 1;
-  const digital = keys.left || keys.right;
-  const request = digital ? Number(!!keys.right) - Number(!!keys.left) : clamp(keys.steer || 0, -1, 1);
-  const unwind = p.steer * request < 0 || Math.abs(p.steer) > Math.abs(request);
-  p.steer = slide(p.steer, request, step * (unwind ? 5.55 : digital ? 2.45 : 6.9));
   const next = integrate(p, road(p.s), road);
   integrate(p, next, road);
   const revs = 0.135 + (0.865 * Math.abs(p.speed)) / (p.speed < 0 ? 9 : limit(spec, p.gear));
-  p.revs += (clamp(revs, 0.135, 1.02) - p.revs) * (p.shiftTime > 0 ? 0.19 : 0.43);
+  p.clutch = Math.max(0, p.clutch - step * (p.bike ? 1.57 : 1.024));
+  p.revs += (clamp(Math.max(revs, 0.135 + p.clutch), 0.135, 1.02) - p.revs) * (p.shiftTime > 0 ? 0.19 : 0.43);
   const lean = p.bike ? Math.atan(p.cornering / gravity) : (-0.052 * p.cornering) / gravity;
   p.lean += (lean - p.lean) * (p.bike ? 0.109 : 0.083);
 }
 
-function advanceRival(r, i, player, { road, safeSpeed }) {
-  // Keep moving beyond the flag instead of parking on the finish line.
-  if (r.finished) {
-    r.speed = slide(r.speed, 12, step * 7);
-    r.s += r.speed * step;
+// A few seconds before a pass, reserve room on the side the other driver
+// already occupies. Every driver can still brake and turn independently.
+function passingRoom(r, i, field, player, length, offset) {
+  const edge = 6.06;
+  let left = -edge,
+    right = edge;
+  const gap = raceGap(player.s, r.s, length);
+  const approach = Math.max(0, sign(gap) * (r.speed - player.speed * Math.cos(player.heading)));
+  const passing = Math.abs(gap) < 22 + approach * 1.21;
+  const width = extent(player, Math.sin(player.heading), Math.cos(player.heading));
+  for (const [j, other] of field.entries()) {
+    if (j === i || other.retired) continue;
+    const ahead = raceGap(other.s, r.s, length);
+    const reach = 12 + Math.max(0, sign(ahead) * (r.speed - other.speed)) * 1.28;
+    const clearance = r.halfWidth + other.halfWidth + 0.32;
+    if (Math.abs(ahead) < reach) {
+      if (j > i) right = Math.min(right, other.offset - clearance);
+      else left = Math.max(left, other.offset + clearance);
+    }
+    if (passing && Math.abs(ahead) < 36) {
+      // Reserve the next lane early, but don't use a distant car's
+      // current position to force its neighbour back into traffic.
+      const room = other.halfWidth + width + 0.31;
+      if (j > i && other.passSide === -1) right = Math.min(right, player.offset - room - clearance);
+      if (j < i && other.passSide === 1) left = Math.max(left, player.offset + room + clearance);
+    }
+  }
+  // Commit to a side on approach. Re-choosing at the apex can steer
+  // straight through a slower vehicle as the racing line crosses it.
+  if (passing) {
+    const room = r.halfWidth + width + 0.31;
+    const a = player.offset - room,
+      b = player.offset + room;
+    // Other rivals can yield sideways. The edge cannot. Pick the open
+    // side of a spun vehicle even if the next lane has to make room.
+    if (a < -edge) r.passSide = 1;
+    else if (b > edge) r.passSide = -1;
+    else if (!r.passSide && a < left && b <= right) r.passSide = 1;
+    else if (!r.passSide && b > right && a >= left) r.passSide = -1;
+    else if (!r.passSide) r.passSide = sign(r.offset - player.offset);
+    else if ((player.offset - r.offset) * r.passSide > room) r.passSide *= -1;
+    offset = r.passSide < 0 ? Math.min(offset, a) : Math.max(offset, b);
+  } else r.passSide = 0;
+  return clamp(clamp(offset, left, right), -edge, edge);
+}
+// Set the class and handicap at the grid, once. Neither race position nor
+// the distance to the player influences anybody's pace after the start.
+function competitor(spec, i, player, circuit) {
+  const r = driver(spec, 7 + i * 6, [-3.5, 0, 3.5][i]);
+  // Bring slower entries within a quarter of the gap to the player's class.
+  const match = (value, ref) => ref - 0.25 * Math.max(0, ref - value);
+  const grip = match(r.asphaltGrip, player.asphaltGrip);
+  const pace =
+    [0.793, 0.816, 0.83][i] +
+    0.1 * (player.asphaltGrip / gravity - 1) +
+    (player.bike ? 0.015 : 0) -
+    (circuit === meridian ? 0.016 : 0);
+  r.setup = {
+    pace,
+    grip,
+    top: match(spec.top, player.spec.top) / 3.6,
+    thrust: Math.min(match(spec.thrust, player.spec.thrust), grip * 0.57),
+  };
+  return r;
+}
+function advanceRival(r, i, player, { road, safeSpeed, length }, field) {
+  // Keep rolling clear of the line. Retire beyond the draw distance,
+  // before a second pass of the same finished opponent becomes possible.
+  if (r.finished && r.s - length * 2 > 275) {
+    r.retired = true;
     return;
   }
-  // Match the class once, at the grid. Lap pace never depends on the
-  // player's position. Each driver has a line and braking point of its own.
-  const pace = [0.79, 0.815, 0.832][i];
-  const grip = Math.min(chassis[r.spec.id][2], chassis[player.spec.id][2]) * gravity;
-  const top = Math.min(r.spec.top, player.spec.top) / 3.6;
-  const target = Math.min(top * 0.97, safeSpeed(r.s + 8 - 2 * i, grip) * pace);
+  const { pace, grip, top, thrust } = r.setup;
+  const target = Math.min(r.finished ? 21 : top * 0.97, safeSpeed(r.s + 8 - 2 * i, grip) * pace);
   const before = r.speed;
-  const thrust = Math.min(r.spec.thrust, player.spec.thrust, grip * 0.57);
   const acceleration = thrust * (0.84 - (0.45 * r.speed) / top) - 0.00055 * r.speed ** 2;
   r.speed = slide(before, target, step * (before < target ? Math.max(0.21, acceleration) : grip * 0.86));
   r.brake = r.speed < before - 0.04;
+  r.acceleration += (clamp((r.speed - before) / step, -12, 10) - r.acceleration) * 0.19;
+  r.shiftTime = Math.max(0, r.shiftTime - step);
+  if (r.speed > limit(r.spec, r.gear) * 0.985) changeGear(r, 1, false);
+  else if (r.gear > 1 && r.speed < limit(r.spec, r.gear - 1) * 0.786) changeGear(r, -1, false);
+  r.revs += (clamp(0.135 + (0.865 * r.speed) / limit(r.spec, r.gear), 0.135, 1) - r.revs) * 0.19;
   const line = road(r.s + 6);
   const turn = line.bend;
   const apex = clamp(turn * 112, -2.4, 2.4);
   const approach = clamp(road(r.s + 44).bend * 95, -1.85, 1.85);
   const lane = [-3.25, 0, 3.25][i];
-  let offset = lane + clamp(0.66 * apex - 0.49 * approach, -1.17, 1.17);
-  if (Math.abs(r.s - player.s) < 16 && Math.abs(offset - player.offset) < 2.17) {
-    offset = player.offset + (r.offset < player.offset ? -2.23 : 2.23);
-  }
+  const offset = passingRoom(
+    r,
+    i,
+    field,
+    player,
+    length,
+    lane + clamp(0.66 * apex - 0.49 * approach, -1.17, 1.17),
+  );
   const was = r.offset;
-  r.offset = slide(r.offset, clamp(offset, -5.44, 5.44), step * clamp(r.speed * 0.19, 0.2, 3.6));
+  r.offset = slide(r.offset, offset, step * clamp(r.speed * 0.192, 0.26, 4.25));
   r.heading += (Math.atan2((r.offset - was) / step, Math.max(10, r.speed)) - r.heading) * 0.11;
   r.lean +=
     ((r.bike ? Math.atan((turn * r.speed ** 2) / gravity) : (-0.05 * turn * r.speed ** 2) / grip) - r.lean) *
@@ -380,7 +478,7 @@ export class Session {
     this.player = driver(fleet[index]);
     this.rivals =
       mode === "race"
-        ? opponents(index, circuit).map((spec, i) => driver(spec, 7 + i * 6, [-3.5, 0, 3.5][i]))
+        ? opponents(index, circuit).map((spec, i) => competitor(spec, i, this.player, circuit))
         : [];
     this.mode = mode;
     this.laps = this.rivals.length ? 2 : 1;
@@ -417,7 +515,8 @@ export class Session {
         const lanes = [0, -3.8, 3.8, -5.2, 5.2];
         p.offset =
           lanes.find(
-            (x) => !this.rivals.some((r) => Math.abs(r.s - p.s) < 6 && Math.abs(x - r.offset) < 2),
+            (x) =>
+              !this.rivals.some((r) => Math.abs(raceGap(r.s, p.s, length)) < 6 && Math.abs(x - r.offset) < 2),
           ) ?? 0;
       }
     } else {
@@ -426,25 +525,34 @@ export class Session {
     }
     const end = length * this.laps;
     this.rivals.forEach((r, i) => {
-      advanceRival(r, i, p, this.circuit);
+      advanceRival(r, i, p, this.circuit, this.rivals);
       if (r.s >= end && !r.finished) r.finished = this.time;
-      const gap = r.s - p.s;
-      const clearance = (p.bike ? 0.33 : 0.92) + (r.bike ? 0.33 : 0.92);
+      const gap = raceGap(r.s, p.s, length);
+      const sn = Math.sin(p.heading),
+        cs = Math.cos(p.heading);
+      const clearance = extent(p, sn, cs) + r.halfWidth;
       const overlap = clearance - Math.abs(p.offset - r.offset);
-      const span = (p.bike ? 1 : 2.17) + (r.bike ? 1 : 2.17);
-      if (this.recovery || overlap <= 0 || Math.abs(gap) > span || r.finished) return;
-      if (Math.abs(gap) > span - 0.63 && overlap > 0.34) {
+      const separation = extent(p, cs, sn) + r.halfLength;
+      if (this.recovery || overlap <= 0 || Math.abs(gap) > separation || r.retired) return;
+      if (Math.abs(gap) > separation - 1.16 && overlap > 0.28) {
+        // Compare velocity along the road, including when reversing,
+        // facing back through a turn or meeting traffic a lap ahead.
+        const along = p.speed * cs - p.lateral * sn;
+        p.impact = Math.max(p.impact, clamp(Math.abs(along - r.speed) * 0.061, 0, 0.89));
+        const change = gap > 0 ? Math.min(0, r.speed * 0.98 - along) : Math.max(0, -along);
+        p.speed += cs * change;
+        p.lateral -= sn * change;
         if (gap > 0) {
-          p.speed = Math.min(p.speed, r.speed * 0.98);
-          p.s = r.s - span;
+          p.s = Math.max(-65, p.s + gap - separation);
         } else {
-          r.speed = Math.min(r.speed, p.speed * 0.995);
-          r.s = p.s - span;
+          r.speed = clamp(along * 0.995, 0, r.speed);
+          r.s -= gap + separation;
         }
       } else {
         p.across = sign(p.offset - r.offset) * Math.max(2, Math.abs(p.across) * 0.53);
         p.lateral += p.across * Math.cos(p.heading);
-        p.offset = clamp(p.offset + sign(p.across) * overlap, -8.8, 8.8);
+        const edge = RAIL - extent(p, sn, cs) - 0.056;
+        p.offset = clamp(p.offset + sign(p.across) * overlap, -edge, edge);
         p.impact = 0.47;
       }
     });

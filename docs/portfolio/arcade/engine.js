@@ -1,5 +1,7 @@
-// The motor runs continuously. Only the mechanical transients, loose
-// stones and rubber scrub in trackside.mp3 are sampled.
+import { raceGap } from "./circuit.js";
+
+// A continuous oscillator sets the exact firing rhythm. Layered engine
+// textures follow the crank, while shifts, gravel and scrub use trackside.mp3.
 const voices = {
   // Idle rpm, redline, exhaust colour, firing phases in two revolutions.
   z31: [805, 6500, 411, [0, 120, 240, 360, 480, 600]],
@@ -31,7 +33,7 @@ function firingWave(context, phases) {
 
 export function engine() {
   let ctx, out, filter, exhaust, motor, inlet, rush, noise, rumble, curb, distant, other, pan;
-  let crank, induction, vibration;
+  let crank, induction, vibration, takes, character;
   let sound = true,
     standby,
     profile,
@@ -39,7 +41,8 @@ export function engine() {
     grit,
     rubber,
     lastDriver;
-  let impact = 0,
+  let rivalVoice,
+    impact = 0,
     gear = 1;
   const waves = new Map();
 
@@ -73,10 +76,10 @@ export function engine() {
     f.connect(node);
     return f;
   }
-  function loop(start, end) {
-    const volume = gain(0, out);
+  function loop(start, end, buffer = roadPack, target = out) {
+    const volume = gain(0, target);
     const src = ctx.createBufferSource();
-    src.buffer = roadPack;
+    src.buffer = buffer;
     src.loop = true;
     src.loopStart = start;
     src.loopEnd = end;
@@ -93,6 +96,25 @@ export function engine() {
     src.connect(g);
     src.onended = () => g.disconnect();
     src.start(ctx.currentTime, start, length);
+  }
+  async function loadEngines() {
+    try {
+      const response = await fetch(new URL("./combustion.mp3", import.meta.url));
+      if (!response.ok) return;
+      const pack = await ctx.decodeAudioData(await response.arrayBuffer());
+      // The first zone reuses the Volvo from the driveway. The remaining
+      // three are new Sound effects cut at matching combustion cycles.
+      // Each cut extends into the next wrap to tolerate decoder padding.
+      if (pack.duration < 7.8) return;
+      takes = [
+        [0.168, 2.088],
+        [2.424, 4.344],
+        [4.68, 6.6],
+        [6.936, 7.656],
+      ].map(([a, b]) => loop(a, b, pack, character));
+    } catch {
+      // Synthesis remains fully playable without the optional texture layer.
+    }
   }
   async function loadRoad() {
     try {
@@ -147,6 +169,8 @@ export function engine() {
     if (pan) pan.connect(out);
     distant = gain(0, eq("lowpass", 710, -2, pan || out));
     other = oscillator("sawtooth", distant);
+    character = eq("lowpass", 3700, -1, block);
+    loadEngines();
     loadRoad();
   }
   function enable() {
@@ -172,7 +196,7 @@ export function engine() {
     pip.stop(t + duration);
     pip.onended = () => v.disconnect();
   }
-  function update(p, rivals = [], nose = false) {
+  function update(p, rivals = [], nose = false, lapLength) {
     if (!sound || !ctx) return;
     const now = ctx.currentTime;
     const set = (param, value, smooth = 0.04) => param.setTargetAtTime(value, now, smooth);
@@ -197,16 +221,44 @@ export function engine() {
     const rolling = bound(speed / 29);
     const slip = rolling * (p.gravel ? 0 : p.slip);
     const gravel = p.gravel ? rolling : 0;
+    if (takes) {
+      const thumper = phases.length === 1;
+      const twin = p.spec.id === "st4";
+      const useSingle = thumper || twin;
+      const idleRef = useSingle ? 1562 : 944;
+      const runRef = useSingle ? 4637 : phases.length >= 6 ? 2540 : 3575;
+      // Blend by shaft speed. Both loops remain running through lift-off
+      // and gear changes so short pedal movements never retrigger the tail.
+      const fade = bound((rpm / idleRef - 1.19) * 0.725);
+      const blend = fade * fade * (3 - 2 * fade);
+      const outside = body ? 0.721 : 1;
+      const tone = (thumper ? 0.484 : twin ? 0.294 : p.bike ? 0.188 : 0.296 - 0.079 * revs) * outside;
+      const response = p.shiftTime || cut ? 0.174 : 0.51 + 0.611 * load;
+      for (let i = 0; i < 4; i++) {
+        const layer = takes[i],
+          low = i % 2 === 0;
+        const amount = low ? (1 - blend) * (0.492 + 0.333 * load) : blend * response;
+        const selected = i >= 2 === useSingle;
+        set(layer.level, selected ? amount * tone : 0, 0.034);
+        if (selected)
+          set(layer.speed, Math.max(0.433, Math.min(2.932, rpm / (low ? idleRef : runRef))), 0.033);
+      }
+      set(character.frequency, (1380 + 1870 * revs + 1310 * load) * (body ? 0.49 : 1), 0.042);
+    }
     set(motor.frequency, rpm / 120, 0.024);
     set(crank.frequency, rpm / 60, 0.025);
     set(induction.gain, (phases.length > 2 ? 0.11 : 0.07) * (0.33 + load * 0.82 + revs * 0.25));
     set(vibration.gain, 265 + 130 * load + 430 * (1 - revs));
-    set(exhaust.gain, (p.bike ? 1.17 : 1) * (0.15 + 0.18 * load + 0.025 * revs), 0.022);
+    set(
+      exhaust.gain,
+      (takes ? (p.bike ? 0.754 : 0.72) : p.bike ? 1.17 : 1) * (0.15 + 0.18 * load + 0.025 * revs),
+      0.022,
+    );
     set(
       filter.frequency,
       (voice * (0.92 + revs * 1.62 + load * 1.5) + 410 * load * revs) * (body ? 0.61 : 1),
     );
-    set(inlet.gain, (0.052 + revs * 0.096) * load, 0.023);
+    set(inlet.gain, (0.055 + revs * 0.116) * load, 0.023);
     set(rush.gain, (body ? 0.135 : 0.255) * (speed / 62) ** 1.8);
     set(
       noise.gain,
@@ -227,22 +279,39 @@ export function engine() {
       gear = p.gear;
     }
     let nearest = null,
+      ahead = 0,
       distance = 50;
     for (const r of rivals) {
-      const d = Math.hypot(r.s - p.s, r.offset - p.offset);
+      if (r.retired) continue;
+      const gap = raceGap(r.s, p.s, lapLength);
+      const d = Math.hypot(gap, r.offset - p.offset);
       if (d < distance) {
         nearest = r;
+        ahead = gap;
         distance = d;
       }
     }
     if (nearest) {
       const r = nearest;
-      const closing = (p.speed - r.speed) * Math.sign(r.s - p.s);
-      const freq = (42 + ((r.speed * 4.9) % 161)) * (1 + closing / 345);
-      set(other.frequency, freq, 0.115);
-      if (pan) set(pan.pan, (r.offset - p.offset) / Math.max(distance, 1), 0.08);
+      const side = r.offset - p.offset;
+      const [base, top, , firing] = voices[r.spec.id];
+      if (rivalVoice !== r.spec) {
+        rivalVoice = r.spec;
+        if (!waves.has(r.spec)) waves.set(r.spec, firingWave(ctx, firing));
+        other.setPeriodicWave(waves.get(r.spec));
+      }
+      const cycle = base + (top - base) * bound((r.revs - 0.135) / 0.865);
+      const along = p.speed * Math.cos(p.heading) - p.lateral * Math.sin(p.heading);
+      const closing = ((along - r.speed) * ahead + p.across * side) / Math.max(distance, 1);
+      set(other.frequency, (cycle / 120) * (1 + closing / 345), 0.059);
+      if (pan)
+        set(
+          pan.pan,
+          (side * Math.cos(p.heading) - ahead * Math.sin(p.heading)) / Math.max(distance, 1),
+          0.047,
+        );
     }
-    set(distant.gain, bound(1 - distance / 50) ** 2 * 0.075, 0.083);
+    set(distant.gain, bound(1 - distance / 50) ** 2 * (body ? 0.073 : 0.105), 0.063);
   }
   return {
     enable,
