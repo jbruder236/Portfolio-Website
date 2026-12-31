@@ -15,6 +15,8 @@ from playwright.sync_api import expect, sync_playwright
 def listen(page):
     errors, requests = [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: errors.append(m.text)
+            if m.type == "error" and ("THREE." in m.text or "Shader Error" in m.text) else None)
     page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
     page.on("request", lambda r: requests.append(r.url))
     page.set_default_timeout(30000)

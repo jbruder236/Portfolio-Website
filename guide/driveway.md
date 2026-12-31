@@ -1,6 +1,6 @@
 # Outside the garage
 
-The `explore/driveway` branch adds a scene to the [immersive garage](portfolio.md).
+The driveway is part of the [immersive garage](portfolio.md).
 Use the [preview commands](../README.md#preview-the-portfolio), turn toward
 the open door and tap **Step outside**. The menu offers the same shortcut.
 [Start at the cars](http://127.0.0.1:8080/#driveway) after starting the server.
@@ -38,7 +38,14 @@ The body shares the arcade sedan geometry, with an optional hinged hood and
 a new engine bay modeled in Three.js. References included [Volvo's 1992
 model-year press kit](https://www.volvoclub.org.uk/press/pdf/presskits/1992MY-PressKit.pdf#page=31)
 and the [engine photographs of a 1991 244 GL](https://www.biddershighway.com/en/auctions/1991-volvo-244-887-gl-240-gxn345).
-The result is a visual interpretation of the longitudinal B230F.
+[The 1992 owner’s manual](https://volvotips.com/brochures/240-260/instruction-books/Volvo-240-owners-manual-USA-Canada-1992.pdf#page=93)
+shows the bay and accessory locations. See also the [drive belt illustration](https://volvotips.com/brochures/240-260/instruction-books/Volvo-240-owners-manual-USA-Canada-1992.pdf#page=101)
+and [engine specifications](https://volvotips.com/brochures/240-260/instruction-books/Volvo-240-owners-manual-USA-Canada-1992.pdf#page=151).
+The result is a visual interpretation of the longitudinal B230F. The belts
+follow external tangents, with pulley speeds set by their relative radii.
+While the engine runs, the selected assembly shows a slow highlight along
+the actual cable or hose. The four plug leads light up in firing order.
+The pace is for visualization and the model is not to service tolerances.
 
 ## Coachmen Freedom
 

@@ -3,6 +3,55 @@ import assert from "node:assert/strict";
 import { route, outsideKey, vehicle } from "../docs/portfolio/outside/notes.js";
 import { camper } from "../docs/portfolio/outside/threshold.js";
 import { buildWorkshop } from "../docs/web/workshop.js";
+import { hoodPanel } from "../docs/portfolio/outside/volvo.js";
+import { beltPath, pulleys, pulsePosition } from "../docs/portfolio/outside/redblock.js";
+
+test("the crowned hood stays finite at both ends of the sheet", () => {
+  const panel = hoodPanel();
+  panel.computeBoundingSphere();
+  assert.ok(panel.boundingSphere.radius > 0.9 && panel.boundingSphere.radius < 1);
+  for (const name of ["position", "normal"]) assert.ok(panel.attributes[name].array.every(Number.isFinite));
+  panel.dispose();
+});
+
+test("the four accessory belts run tangent to their pulleys", () => {
+  for (const order of [
+    [0, 1, 2],
+    [0, 3],
+    [3, 4],
+  ]) {
+    const circles = order.map((i) => pulleys[i]);
+    const path = beltPath(circles);
+    let links = 0;
+    for (const [i, [x, y, nx, ny]] of path.entries()) {
+      const [x0, y0, nx0, ny0] = path.at(i - 1);
+      assert.ok(circles.every(([u, v, r]) => Math.hypot(x - u, y - v) >= r - 1e-7));
+      if (Math.hypot(x - x0, y - y0) > 0.015) {
+        links++;
+        for (const [u, v] of [
+          [nx, ny],
+          [nx0, ny0],
+        ])
+          assert.ok(Math.abs(u * (x - x0) + v * (y - y0)) < 1e-6);
+      }
+    }
+    assert.equal(links, order.length);
+  }
+});
+
+test("the ignition highlight travels from the coil to each plug in firing order", () => {
+  const order = [1, 3, 4, 2];
+  for (let n = 0; n < 12; n++) {
+    const phase = n * 840 + 500;
+    const here = order.filter((cylinder) => {
+      const t = pulsePosition(4 - cylinder, phase);
+      return t >= 0 && t <= 1;
+    });
+    assert.deepEqual(here, [order[n % 4]]);
+    assert.ok(pulsePosition("coil", phase) < 0);
+  }
+  assert.ok(pulsePosition("branch", 0) < 0 && pulsePosition("boot", 0) < 0);
+});
 
 test("every outside view opens from a canonical fragment and goes back to the right vehicle", () => {
   const groups = {

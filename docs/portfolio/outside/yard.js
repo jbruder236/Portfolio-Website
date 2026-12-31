@@ -46,6 +46,7 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     settling = 0,
     moving = false;
   let engine = false,
+    started = 0,
     lit = true,
     lightDirty = true,
     spinTimer;
@@ -59,6 +60,7 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
   function motor(value) {
     clearTimeout(spinTimer);
     engine = value;
+    if (value) started = performance.now();
     start.setAttribute("aria-pressed", String(engine));
     start.querySelector("span").textContent = engine ? "Stop engine" : "Start engine";
     sound.engine(engine);
@@ -376,7 +378,7 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     const arrived = animating && elapsed === 1;
     if (elapsed === 1) animating = false;
     rv.root.visible = type !== "volvo" || animating;
-    volvo.update(t, engine && !reduce.matches ? now : 0);
+    volvo.update(t, engine && !reduce.matches ? Math.max(0, now - started) : 0);
     frame(w, h, t);
     const rotating = engine && !reduce.matches;
     const fast = moving || animating || rotating;

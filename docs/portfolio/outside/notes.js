@@ -4,19 +4,19 @@ const stops = {
   driveway: ["The driveway", "Lift the hood of my Volvo or step inside the RV rebuild."],
   volvo: [
     "Volvo 240",
-    "Follow the spark, air and coolant through the B230F. Start the engine to hear it idle.",
+    "Start the B230F and pick a part. I slowed the highlights down so you can follow the spark, air and coolant.",
   ],
   spark: [
     "The spark",
-    "The four leads sweep over the valve cover from a single distributor. Look for the orange cap beside the engine.",
+    "One coil feeds the orange distributor. Follow the four leads in firing order, 1 → 3 → 4 → 2. Cylinder 1 is closest to the radiator.",
   ],
   intake: [
     "Air & fuel",
-    "A ribbed hose feeds the throttle. Four curved aluminum runners carry air to the cylinders, past a row of injectors.",
+    "Air enters through the ribbed hose and divides between four aluminum runners. Look for an injector where each runner meets the head.",
   ],
   cooling: [
     "Cooling",
-    "The top hose runs to the radiator. The fan sits just behind it, inside the black shroud.",
+    "Hot coolant flows out through the upper hose and returns through the lower one. The twin belts turn the water pump and alternator.",
   ],
   rv: [
     "Freedom",
