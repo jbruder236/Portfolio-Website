@@ -120,6 +120,7 @@ function cheek(parent, m, s, art) {
   const inside = extrude(parent, m.black, path, 0.6);
   inside.rotation.y = -half;
   inside.position.x = s * 317;
+  if (!art) return;
   const outer = group(parent, s * 338, 0, 0);
   outer.rotation.y = s * half;
   vinyl(parent, s === 1 ? art.side : art.left, s === 1);
@@ -219,13 +220,13 @@ function shell(parent, m, art) {
   batch(parent, "shell");
 }
 
-function display(parent, m, art) {
+function display(parent, m, art, monitor) {
   const tv = group(parent, 0, 1241, 126);
   tv.rotation.x = -0.16;
   box(tv, m.black, 0, 0, -34, 590, 349, 65, 11);
   box(tv, m.charcoal, 0, 0, -9, 586, 344, 22, 5);
   box(tv, m.void, 0, 1, 1, 572, 325, 5, 2);
-  const screen = luminous(0xffffff, { map: splash() });
+  const screen = luminous(0xffffff, { map: monitor ?? splash() });
   screen.name = "Cabinet LCD";
   plane(tv, screen, 0, 1, 4, 565, 317.8);
   // Optical glass produces a restrained environment reflection over the LCD.
@@ -244,6 +245,7 @@ function display(parent, m, art) {
       ],
       2.4,
     );
+  if (!art) return batch(parent, "display");
   const card = group(parent, 0, 1440, 182);
   card.rotation.x = -0.09;
   box(card, m.steel, 0, 0, 0, 596, 44, 13, 3);
@@ -526,6 +528,20 @@ function controls(parent, m) {
   stick.position.set(244, 65 + 5 * Math.cos(0.53), 53 + 5 * Math.sin(0.53));
   fascia.add(stick);
   batch(stick, "controls");
+}
+
+// Visitors can arrive on the grid before they have entered the room.
+// Assemble the same visible parts without the case art or service bay.
+export function controlDeck(monitor) {
+  const root = new T.Group();
+  root.scale.setScalar(0.001);
+  const m = finishes();
+  shell(group(root), m);
+  pedals(group(root), m);
+  controls(group(root), m);
+  display(group(root), m, null, monitor);
+  weather(root, m);
+  return root;
 }
 
 export function makeCabinet({ scene, renderer, software, refresh }) {

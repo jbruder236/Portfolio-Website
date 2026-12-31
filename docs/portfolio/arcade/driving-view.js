@@ -419,7 +419,7 @@ export function drivingView(canvas, cabinet) {
     if (!size) return;
     const { road } = session.circuit;
     const p = session.player;
-    const inCabinet = view === "cabinet" && cabinet;
+    const inCabinet = view === "cabinet";
     if (inCabinet) {
       controls ??= cockpit(cabinet, environment);
       camera.aspect = 16 / 9;

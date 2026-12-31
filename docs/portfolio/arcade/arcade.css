@@ -21,10 +21,10 @@ body[data-page="arcade"] .stage {
 #arcade .arcade-static {
   display: none;
 }
-body[data-page="arcade"].static:not(.ready) .stage {
+body[data-page="arcade"]:not(.ready):not(.launching) .stage {
   background: #0b0b13;
 }
-body[data-page="arcade"].static:not(.ready) .stage::before {
+body[data-page="arcade"]:not(.ready):not(.launching) .stage::before {
   content: "";
   position: absolute;
   inset: 0 0 0 37%;
@@ -146,6 +146,42 @@ body[data-page="arcade"].full .inspect-bar {
   display: block;
 }
 /* Cabinet-to-screen transition and the racing interface. */
+#race-entry {
+  display: none;
+}
+.grid-entry body:not(.playing) #race-entry {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  inset: 0;
+  z-index: 20;
+  color: #fffaf1;
+  background: radial-gradient(ellipse at 50% 0%, #232333, #0a0b11 74%);
+}
+.grid-entry .stage {
+  display: none;
+}
+.grid-entry :is(main, header, footer) {
+  visibility: hidden;
+}
+#race-entry .race-logo::after {
+  position: absolute;
+  content: "";
+  height: 2px;
+  top: calc(100% + 18px);
+  width: 100%;
+  background: var(--accent);
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #race-entry .race-logo::after {
+    animation: entering 1.2s ease-in-out infinite alternate;
+  }
+  @keyframes entering {
+    from { transform: scaleX(0.08); }
+    to { transform: scaleX(1); }
+  }
+}
 body.launching {
   overflow: hidden;
 }

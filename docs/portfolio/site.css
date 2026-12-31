@@ -939,7 +939,7 @@ body.detail:not([data-page="arcade"]) canvas {
   body[data-page="arcade"].ready:not(.full) .shade {
     background: linear-gradient(#08091294, transparent 16%, transparent 36%, #0b0b11ed 51%, #090a0f 61%);
   }
-  body[data-page="arcade"].static:not(.ready) .stage::before {
+  body[data-page="arcade"]:not(.ready):not(.launching) .stage::before {
     inset: 0 0 auto;
     height: 51svh;
     background-size: cover;

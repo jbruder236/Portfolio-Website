@@ -757,6 +757,35 @@ def timed_lap(browser, url):
     page.close()
 
 
+def race_bookmark(browser, url):
+    """The cold game can use its wheel without fetching the full garage."""
+    page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
+    failures, requests = [], []
+    page.on("pageerror", lambda error: failures.append(str(error)))
+    page.on("request", lambda request: requests.append(request.url))
+    page.goto(url + "#arcade/drive")
+    state(page, "select")
+    expect(page.locator("body")).not_to_have_class(re.compile(r"\bready\b"))
+    click(page, "start")
+    state(page, "drive")
+    page.keyboard.press("v")
+    expect(page.locator('[data-action="cabinet"]')).to_have_attribute(
+        "aria-pressed", "true"
+    )
+    page.keyboard.down("ArrowUp")
+    page.wait_for_function('Number(document.querySelector(".speed").textContent)>8', timeout=25000)
+    page.keyboard.up("ArrowUp")
+    shot(page, "bookmark-cabinet")
+    assets = ("visibility.webp", "corners.bin", "side.webp", "bench.webp", "bench-tall.webp")
+    assert not [file for file in requests if file.endswith(assets)]
+    page.goto(url + "#arcade")
+    expect(page.locator("body.ready #play")).to_be_visible(timeout=25000)
+    expect(page.locator("#game")).to_be_hidden()
+    assert any(file.endswith("visibility.webp") for file in requests)
+    assert not failures, failures
+    page.close()
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -775,7 +804,7 @@ def main():
             Thread(target=server.serve_forever, daemon=True).start()
             try:
                 browser = pw.chromium.launch(args=["--enable-unsafe-swiftshader"])
-                checks = [desktop, mobile, motion, browser_sensor]
+                checks = [race_bookmark, desktop, mobile, motion, browser_sensor]
                 if args.full_lap:
                     checks.append(timed_lap)
                 for check in checks:

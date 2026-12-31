@@ -16,6 +16,8 @@ let page,
   scene,
   game,
   launching = false,
+  inspecting = false,
+  retryGame = false,
   launchId = 0;
 const isDrive = (hash = location.hash) => hash === "#arcade/drive" || hash === "#arcade/drive/300zx";
 
@@ -64,12 +66,14 @@ function navigate(recenter = false) {
   const destination = oldSections.get(location.hash);
   if (destination) history.replaceState(history.state, "", destination);
   const drive = isDrive();
-  if (launching && launching !== location.hash) {
+  if (!drive) document.documentElement.classList.remove("grid-entry");
+  const leaving = launching && launching !== location.hash;
+  if (leaving) {
     closeGame();
     // Keep the opened cabinet and control view, including full screen.
-    if (location.hash === "#arcade") return;
+    if (inspecting && location.hash === "#arcade") return;
   }
-  if (drive && page === "arcade" && !notes.open && !menu.open) {
+  if (drive && scene && page === "arcade" && !leaving && !notes.open && !menu.open) {
     startGame(true);
     return;
   }
@@ -77,7 +81,7 @@ function navigate(recenter = false) {
   // Opening a note from the page should leave the demonstrator alone.
   // In particular, keep the selected track, camera and control positions.
   const sameProject = note === page || (notes.open && location.hash === "#" + page);
-  if (page && sameProject && !launching && !body.classList.contains("light-room")) {
+  if (page && sameProject && !leaving && !launching && !body.classList.contains("light-room")) {
     notes.show(note);
     return;
   }
@@ -131,8 +135,9 @@ function navigate(recenter = false) {
             ? "3D arcade cabinet. Drag or use arrows to orbit. Shift and drag to pan. Plus and minus to zoom. Home to reset. Enter to play."
             : "3D garage. Drag or use arrow keys to look around. Pinch or press plus or minus to zoom. Home resets the view. Tab to highlighted objects or open the menu for the project list.",
   );
-  scene?.select(page, recenter);
-  if (drive && scene) startGame(false);
+  if (drive) startGame(false);
+  else if (scene) scene.select(page, recenter);
+  else mountScene();
   if (note) notes.show(note);
 }
 
@@ -177,7 +182,6 @@ window.addEventListener("hashchange", () => {
   navigate(resetOnEntry);
   resetOnEntry = false;
 });
-navigate();
 
 const copy = $("#copy");
 const address = $('#contact a[href^="mailto:"]').textContent.trim();
@@ -249,7 +253,9 @@ function closeGame() {
 function play(hash = "#arcade/drive") {
   if (launching || !scene) return;
   history.pushState({ fromDrive: location.hash }, "", hash);
-  navigate();
+  // A failed module import can remain rejected for the lifetime of the page.
+  if (retryGame) location.reload();
+  else navigate();
 }
 function exitGame() {
   if (!launching) return;
@@ -257,23 +263,25 @@ function exitGame() {
   else location.replace(launching.endsWith("/300zx") ? "#driveway/300zx" : "#arcade");
 }
 async function startGame(fromCabinet) {
-  if (launching || !scene || !isDrive()) return;
+  if (launching || !isDrive()) return;
   const id = ++launchId;
   launching = location.hash;
+  inspecting = fromCabinet;
   const nissan = launching.endsWith("/300zx");
   launchButton.disabled = true;
   const wait = fromCabinet && !matchMedia("(prefers-reduced-motion: reduce)").matches ? 780 : 0;
   try {
     body.classList.add("launching");
     if (fromCabinet) scene.zoomIn();
+    else document.documentElement.classList.add("grid-entry");
     sound.pause(true);
     const [{ createGame }] = await Promise.all([
       import("./arcade/game.js"),
       new Promise((res) => setTimeout(res, wait)),
     ]);
     if (id !== launchId || launching !== location.hash) return;
-    game ??= createGame($("#game"), exitGame, scene.cabinet);
-    scene.suspend(true);
+    game ??= createGame($("#game"), exitGame, scene?.cabinet);
+    scene?.suspend(true);
     game.open(sound.muted, nissan);
     document.title = "Garage Seven · James Bruder";
     body.classList.add("playing");
@@ -282,6 +290,8 @@ async function startGame(fromCabinet) {
     console.warn("Could not start Garage Seven", error);
     closeGame();
     history.replaceState(null, "", "#arcade");
+    navigate();
+    retryGame = true;
     launchButton.lastChild.textContent = "Retry Garage Seven";
   }
 }
@@ -294,22 +304,32 @@ function fallback() {
   body.classList.add("static");
 }
 
-// The content, links and sound are usable independently of the 3D renderer.
-import("./scene.js")
-  .then(({ startScene }) => {
-    scene = startScene({
-      initial: page,
-      sound,
-      mixer,
-      fallback,
-      word: example,
-      play,
+// A race bookmark opens independently. Wait until the visitor backs out
+// before creating a second GL context or loading the physical cabinet.
+let mounting = false;
+function mountScene() {
+  if (mounting) return;
+  mounting = true;
+  import("./scene.js")
+    .then(({ startScene }) => {
+      if (isDrive()) {
+        mounting = false;
+        return;
+      }
+      scene = startScene({
+        initial: page,
+        sound,
+        mixer,
+        fallback,
+        word: example,
+        play,
+      });
+      if (!scene) fallback();
+      else if (stage) scene.write(example, stage);
+    })
+    .catch((error) => {
+      console.warn("Using the static workbench", error);
+      fallback();
     });
-    if (!scene) fallback();
-    else if (isDrive()) startGame(false);
-    else if (stage) scene.write(example, stage);
-  })
-  .catch((error) => {
-    console.warn("Using the static workbench", error);
-    fallback();
-  });
+}
+navigate();

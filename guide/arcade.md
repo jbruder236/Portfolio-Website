@@ -207,7 +207,10 @@ software, music or game assets are required.
 - [Game](../docs/portfolio/arcade/game.js) loads on demand. The garage stops
   rendering during a drive. [Cabinet view](../docs/portfolio/arcade/play-cabinet.js)
   renders the race into a texture on the monitor and applies steering
-  and shifts to the same control geometry.
+  and shifts to the same control geometry. When a visitor follows a
+  [race link](https://jamesbruder.com/#arcade/drive), the game can build
+  the front of the cabinet on its own. The workshop, case photographs and
+  occlusion maps wait until the visitor returns to the portfolio.
 - Each [circuit](../docs/portfolio/arcade/circuit.js) supplies one continuous road
   to the 3D mesh, cameras, minimap, opponents and replay. The
   [simulation](../docs/portfolio/arcade/simulation.js) runs in 1/60-second steps.

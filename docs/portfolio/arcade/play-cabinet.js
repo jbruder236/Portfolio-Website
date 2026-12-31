@@ -1,5 +1,5 @@
 import * as T from "../../web/vendor/three.module.min.js";
-import { operator } from "./cabinet.js";
+import { controlDeck, operator } from "./cabinet.js";
 import { luminous } from "./parts.js";
 
 // The fourth driving camera is looking at the physical monitor. Render the
@@ -7,12 +7,13 @@ import { luminous } from "./parts.js";
 export function cockpit(source, environment) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(44, 1, 0.01, 6);
-  const rig = source.clone();
+  const screen = new T.WebGLRenderTarget(960, 540, { colorSpace: T.SRGBColorSpace });
+  const rig = source ? source.clone() : controlDeck(screen.texture);
+  rig.visible = true;
   rig.position.set(0, 0, 0);
   rig.rotation.set(0, 0, 0);
   scene.add(rig);
   const move = operator(rig);
-  const screen = new T.WebGLRenderTarget(960, 540, { colorSpace: T.SRGBColorSpace });
   const display = luminous(0xffffff, { map: screen.texture });
   rig.traverse((o) => {
     if (!o.isMesh) return;
