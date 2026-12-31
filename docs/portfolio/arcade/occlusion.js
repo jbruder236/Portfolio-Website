@@ -37,6 +37,9 @@ export async function applyOcclusion(root, refresh) {
   const counts = new Uint32Array(data, 0, records.length);
   if (records.some((mesh, i) => mesh.geometry.index.count !== counts[i]))
     throw new Error("Rebake cabinet after geometry changes");
+  // Only the red component stores visibility. An R8 texture preserves
+  // the full resolution and mip levels on both GL devices.
+  image.format = T.RedFormat;
   image.channel = 1;
   image.flipY = false;
   image.anisotropy = 4;

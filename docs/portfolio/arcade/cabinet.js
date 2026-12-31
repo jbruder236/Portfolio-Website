@@ -1,6 +1,7 @@
 // Standing conversion. Dimensions are in millimetres, estimated from the
 // side elevation, front and reverse views in the owner's conversion album.
 import * as T from "../../web/vendor/three.module.min.js";
+import { parkScene } from "../../web/resources.js";
 import {
   group,
   box,
@@ -645,6 +646,10 @@ export function makeCabinet({ scene, renderer, software, refresh }) {
       fan.rotation.z = seconds * 1.02;
     },
     restore() {
+      shadowReady = false;
+    },
+    park() {
+      parkScene(root, key);
       shadowReady = false;
     },
   };

@@ -679,6 +679,7 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
     fallback();
   });
   canvas.addEventListener("webglcontextrestored", () => {
+    mixer.restore();
     room?.restore();
     for (const site of sites.values()) site.world?.restore();
     lost = false;
@@ -715,6 +716,14 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
     },
     suspend(value) {
       paused = value;
+      if (value) {
+        const site = sites.get(current);
+        if (site) site.world?.leave();
+        else {
+          room?.park();
+          inspector.park();
+        }
+      }
       if (!value && current === "arcade") inspector.show("controls", false);
       invalidate();
     },

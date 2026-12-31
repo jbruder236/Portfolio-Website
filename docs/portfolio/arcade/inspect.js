@@ -171,6 +171,7 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play, 
         console.warn("Cabinet ambient lighting", e),
       );
     }
+    if (cabinet?.root.visible && !visible) cabinet.park();
     if (cabinet) cabinet.root.visible = visible;
     pointers.clear();
     animation = null;
@@ -444,6 +445,9 @@ export function inspectCabinet({ canvas, active, reset, reduced, compact, play, 
   return {
     setup,
     select,
+    park() {
+      if (cabinet?.root.visible) cabinet.park();
+    },
     update,
     show,
     get software() {

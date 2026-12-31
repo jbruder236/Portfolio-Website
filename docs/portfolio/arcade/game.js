@@ -244,14 +244,27 @@ export function createGame(dialog, exit, cabinet) {
     recording = new Recording(session);
     ui.flash("");
     toastUntil = 0;
+    const loading = () => dialog.open && seq === ticket && state === "load";
+    // First-time shader compilation and shadow rendering can take several
+    // frames. Keep the track card up until the grid has reached the GPU.
+    function reveal() {
+      if (!loading()) return;
+      if (contextLost || !display.ready(1)) {
+        requestAnimationFrame(reveal);
+        return;
+      }
+      stateTo("drive");
+      ui.meter(session, countdown, bests[index]);
+      if (document.hidden) stateTo("pause");
+    }
     // Paint the loading state first, then upload the selected field.
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        if (!dialog.open || seq !== ticket || state !== "load") return;
+        if (!loading()) return;
         try {
           display.stage(session, ghost);
-          stateTo("drive");
-          if (document.hidden) stateTo("pause");
+          display.race(session, cameras[camera], countdown, ghost, reduce.matches);
+          requestAnimationFrame(reveal);
         } catch (err) {
           console.warn("Unable to load the circuit", err);
           choose();
@@ -768,6 +781,7 @@ export function createGame(dialog, exit, cabinet) {
       motor.quiet();
       cancel();
       if (dialog.open) dialog.close();
+      display.park();
     },
   };
 }

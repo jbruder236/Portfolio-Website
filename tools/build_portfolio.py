@@ -155,6 +155,7 @@ FILES = (
     "portfolio/fonts/space-grotesk.woff2",
     "portfolio/fonts/space-grotesk-LICENSE.txt",
     "web/garage.js",
+    "web/resources.js",
     "web/workshop.js",
     "web/bikes.js",
     "web/gs.js",

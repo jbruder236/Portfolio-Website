@@ -6,6 +6,7 @@ import { bodywork } from "../docs/portfolio/bodywork.js";
 import { sportTourer, gsFront } from "../docs/web/bikes.js";
 import { windscreen } from "../docs/web/tourer.js";
 import { visibleRuns } from "../docs/web/visible.js";
+import { parkScene } from "../docs/web/resources.js";
 import { buildWorkshop, route, heaterCenter } from "../docs/web/workshop.js";
 import { standingCabinet, placement } from "../docs/portfolio/arcade/upright.js";
 import { fitOut } from "../docs/portfolio/drafting.js";
@@ -23,10 +24,42 @@ import {
   Raycaster,
   Mesh,
   MeshBasicMaterial,
+  ShaderMaterial,
+  BoxGeometry,
+  DirectionalLight,
+  Texture,
+  WebGLRenderTarget,
+  InstancedMesh,
   DoubleSide,
 } from "../docs/web/vendor/three.module.min.js";
 
 const close = (a, b, tolerance = 1e-5) => assert.ok(Math.abs(a - b) <= tolerance, a + " differs from " + b);
+
+test("a parked scene drops each upload once without losing its source or disposing another pass", () => {
+  const stage = new Group();
+  const geo = new BoxGeometry();
+  const print = new Texture();
+  const labels = new MeshBasicMaterial({ map: print });
+  const monitor = new WebGLRenderTarget(64, 32);
+  const atlas = new Texture();
+  const shader = new ShaderMaterial({
+    uniforms: { paper: { value: atlas }, screen: { value: monitor.texture } },
+  });
+  const feet = new InstancedMesh(geo, labels, 4);
+  feet.visible = false;
+  const lamp = new DirectionalLight();
+  const shade = (lamp.shadow.map = new WebGLRenderTarget(32, 32));
+  stage.add(feet, new Mesh(geo, [labels, shader]), lamp);
+  const releases = new Map();
+  for (const resource of [geo, print, labels, monitor, monitor.texture, shader, feet, shade, atlas])
+    resource.addEventListener("dispose", () => releases.set(resource, 1 + (releases.get(resource) || 0)));
+  parkScene(stage, new Mesh(geo, labels));
+  for (const resource of [geo, print, feet, shade, atlas]) assert.equal(releases.get(resource), 1);
+  assert.equal(releases.size, 5);
+  assert.equal(lamp.shadow.map, null);
+  assert.equal(feet.geometry.attributes.position.count, 24);
+  assert.equal(shader.uniforms.paper.value, atlas);
+});
 
 test("garage has a connected bench-to-window run and finite indexed surfaces", () => {
   const [bench, up, across, turn, down] = route;

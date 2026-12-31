@@ -815,8 +815,21 @@ def race_bookmark(browser, url):
     page.goto(url + "#arcade/drive")
     state(page, "select")
     expect(page.locator("body")).not_to_have_class(re.compile(r"\bready\b"))
+    # The last showroom image used to stay on screen under the first
+    # countdown light. Check that we submit the track behind the load card.
+    page.evaluate("""() => {
+        const gl = document.querySelector("#game canvas.video").getContext("webgl2");
+        const fence = gl.fenceSync.bind(gl);
+        window.gridSubmitted = false;
+        gl.fenceSync = (...args) => {
+            if (document.querySelector("#game").dataset.state === "load")
+                window.gridSubmitted = true;
+            return fence(...args);
+        };
+    }""")
     click(page, "start")
     state(page, "drive")
+    assert page.evaluate("window.gridSubmitted")
     page.keyboard.press("v")
     expect(page.locator('[data-action="cabinet"]')).to_have_attribute(
         "aria-pressed", "true"
@@ -857,6 +870,7 @@ def race_bookmark(browser, url):
     page.goto(url + "#arcade")
     expect(page.locator("body.ready #play")).to_be_visible(timeout=25000)
     expect(page.locator("#game")).to_be_hidden()
+    expect(page.locator("#game .video")).to_have_attribute("width", "1")
     assert any(file.endswith("visibility.webp") for file in requests)
     assert not failures, failures
     page.close()

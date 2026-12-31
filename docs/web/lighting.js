@@ -1,5 +1,6 @@
 import * as T from "./vendor/three.module.min.js";
 import { visibleRuns } from "./visible.js";
+import { parkScene } from "./resources.js";
 import { discFinish, optic } from "./tourer.js";
 import { trees, lot } from "./street.js";
 import { paint, randomSequence } from "./model.js";
@@ -836,10 +837,14 @@ export function bakedRoom(renderer, model, atlas, software, upright, camera) {
     park() {
       screen.dispose();
       mask.dispose();
+      for (const { bake } of shadows) bake.dispose();
+      relight = true;
+      parkScene(room);
+      if (mesh.geometry !== geometry) geometry.dispose();
+      if (mesh.geometry !== draft) draft?.dispose();
     },
     release() {
       this.park();
-      for (const { bake } of shadows) bake.dispose();
     },
     restore: castShadows,
     bake(camera, cache, moving, pass, inspecting) {

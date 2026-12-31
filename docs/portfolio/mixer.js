@@ -362,5 +362,9 @@ export function createMixer(sound, invalidate) {
       boardOnly = true;
       preview();
     },
+    restore() {
+      boardOnly = false;
+      clearTimeout(timer);
+    },
   };
 }

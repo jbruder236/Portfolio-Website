@@ -1,5 +1,6 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { vec, lightRig } from "../arcade/parts.js";
+import { parkScene } from "../../web/resources.js";
 import { film } from "../outside/film.js";
 import { gesture } from "../outside/gesture.js";
 import { tripKey } from "./journal.js";
@@ -405,6 +406,7 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     if (!id) return;
     id = null;
     release();
+    parkScene(scene);
     body.classList.remove("outdoors", "seated", "camping", "looking");
   }
   place(tripKey() || "pass");

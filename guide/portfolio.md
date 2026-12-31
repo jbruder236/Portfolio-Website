@@ -37,6 +37,13 @@ Reduced motion removes camera transitions, momentum and animated lighting.
 Without WebGL 2, a rendered image replaces the scene and the list still works.
 Without JavaScript the page presents the sections in reading order.
 
+The garage, driveway and road share one WebGL context. When a visitor
+leaves a scene, [the renderer](../docs/web/resources.js) releases the mesh
+buffers and textures on the GPU. The browser keeps the geometry and artwork
+so it can draw them again without another download. Garage Seven has a
+separate context. Closing it releases the course, mirrors and cabinet screen
+and shrinks its hidden drawing buffer to one pixel.
+
 ### The card in the envelope
 
 On the contact page, tap the envelope to pull out a printed card. Scan it

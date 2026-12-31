@@ -54,6 +54,20 @@ function relight(target, strip, levels, depth, stereo) {
         vec4 cached=texture2D(base,at);
         vec4 a=texture2D(overhead,at), b=texture2D(bench,at);
         vec3 glow=reflectLight(a)+reflectLight(b)+reflectLight(texture2D(sill,at));
+        float vignette=1.-.235*smoothstep(.23,.771,length(at-.5));
+        if (inspect) {
+          // The exhibit sits in sharp focus. Defocus the room and ignore
+          // obstructions when the camera moves through furniture.
+          vec3 soft = vec3(0.);
+          for(int i=0;i<12;i++){
+            float angle=float(i)*2.4;
+            vec2 offset=vec2(cos(angle),sin(angle))*sqrt(float(i)+.5)*.00136;
+            soft+=texture2D(base,at+offset).rgb;
+          }
+          gl_FragColor=vec4((soft/12.+.34*glow)*.42*vignette+vec3(.027,.028,.049),1.);
+          gl_FragDepth=1.;
+          return;
+        }
         // Let the strip take over from the task lights in the listening
         // view. Retain the depth, surface detail and emissive screens.
         vec3 roomTone=cached.rgb;
@@ -122,22 +136,9 @@ function relight(target, strip, levels, depth, stereo) {
             }
           }
         }
-        float vignette=1.-.235*smoothstep(.23,.771,length(at-.5));
         vec3 contrast=mix(color,smoothstep(.0,1.,color),.224);
         gl_FragColor=vec4(contrast*1.11*vignette,1.);
         gl_FragDepth=depth;
-        if (inspect) {
-          // A shallow focus on a large exhibit. Suppress nearby obstructions
-          // when the virtual camera passes behind a wall or through furniture.
-          vec3 soft = vec3(0.);
-          for(int i=0;i<12;i++){
-            float angle=float(i)*2.4;
-            vec2 offset=vec2(cos(angle),sin(angle))*sqrt(float(i)+.5)*.00136;
-            soft+=texture2D(base,at+offset).rgb;
-          }
-          gl_FragColor.rgb=(soft/12.+.34*glow)*.42*vignette+vec3(.027,.028,.049);
-          gl_FragDepth=1.;
-        }
       }`,
   });
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), material);
@@ -573,8 +574,14 @@ export function createGarage(canvas, context, repaint, options = {}) {
         renderer.setSize(width, height, false);
         pass = 0;
       }
-      if (cache.width !== width || cache.height !== height) {
-        cache.setSize(width, height);
+      // Only the soft background goes through these seven attachments.
+      // Draw the cabinet itself at the full canvas resolution.
+      const limit = inspect ? (moving ? 291000 : 610000) : Infinity;
+      const ratio = Math.min(1, Math.sqrt(limit / (width * height)));
+      const columnsInCache = Math.max(1, Math.round(width * ratio));
+      const rowsInCache = Math.max(1, Math.round(height * ratio));
+      if (cache.width !== columnsInCache || cache.height !== rowsInCache) {
+        cache.setSize(columnsInCache, rowsInCache);
         pass = 0;
       }
       const key =
@@ -601,8 +608,8 @@ export function createGarage(canvas, context, repaint, options = {}) {
         // One sample per frame. Camera input immediately replaces any
         // in-progress refinement. Always read the newest LED commands.
         const [x, y] = samples[count === 1 ? samples.length - 1 : pass];
-        camera.projectionMatrix.elements[8] += (2 * x) / width;
-        camera.projectionMatrix.elements[9] += (2 * y) / height;
+        camera.projectionMatrix.elements[8] += (2 * x) / cache.width;
+        camera.projectionMatrix.elements[9] += (2 * y) / cache.height;
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
         room.bake(camera, cache, moving, pass, inspect);
         if (++pass < count) repaint();

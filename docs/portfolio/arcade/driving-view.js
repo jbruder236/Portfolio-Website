@@ -1,4 +1,5 @@
 import * as T from "../../web/vendor/three.module.min.js";
+import { parkScene } from "../../web/resources.js";
 import { box, group, shadow, ring, plane, drawing, lightRig, finish, luminous, half, turn } from "./parts.js";
 import { tyreEffects } from "./traces.js";
 import { support, tyres } from "./tyres.js";
@@ -247,12 +248,12 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
     reflection;
   let videoQuality = 1;
   const pending = [];
-  function ready() {
+  function ready(limit = 2) {
     while (pending.length) {
       if (gl.clientWaitSync(pending[0], 0, 0) === gl.TIMEOUT_EXPIRED) break;
       gl.deleteSync(pending.shift());
     }
-    return pending.length < 2;
+    return pending.length < limit;
   }
   function render(scene, monitor) {
     if (scene) renderer.render(scene, camera);
@@ -333,12 +334,17 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
     camera.updateMatrixWorld();
     render(showroom.scene);
   }
-  function stage(session, replay) {
-    const { circuit } = session;
+  function clearField() {
     ghost?.dispose();
-    for (const model of vehicles) model.holder.removeFromParent();
+    ghost = null;
     // Vehicles are shared between tracks and showroom. Detach them before
     // freeing the old course's textures, instance buffers and shadow map.
+    for (const model of vehicles) model.holder.removeFromParent();
+    vehicles = [];
+  }
+  function stage(session, replay) {
+    const { circuit } = session;
+    clearField();
     if (course?.circuit !== circuit) {
       course?.dispose();
       course = buildTrack(software, circuit);
@@ -459,6 +465,18 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
     software,
     quality(ratio) {
       videoQuality = clamp(ratio, 0.48, 1);
+    },
+    park() {
+      clearField();
+      course?.dispose();
+      cabin?.dispose();
+      course = traces = cabin = null;
+      controls?.park();
+      parkScene(showroom.scene, ...Array.from(cache.values(), (model) => model.holder));
+      for (const fence of pending) gl.deleteSync(fence);
+      pending.length = 0;
+      renderer.renderLists.dispose();
+      renderer.setSize(1, 1, false);
     },
     restore() {
       pending.length = 0;

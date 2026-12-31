@@ -1,4 +1,5 @@
 import * as T from "../../web/vendor/three.module.min.js";
+import { parkScene } from "../../web/resources.js";
 import { controlDeck, gripWheel, operator } from "./cabinet.js";
 import { box, finish, luminous } from "./parts.js";
 
@@ -60,6 +61,10 @@ export function cockpit(source, environment) {
     direction = 1;
   return {
     screen,
+    park() {
+      screen.dispose();
+      parkScene(rig);
+    },
     grip(canvas, event) {
       return gripWheel(wheel, camera, canvas, event);
     },
