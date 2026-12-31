@@ -30,11 +30,16 @@ function screen(u, v) {
 // The opaque room pass writes the depth of its nearest surface. The same
 // transparent screen can then be drawn over the dials in all three views.
 export function windscreen(parked = false) {
+  return clearScreen(screen, "ST4", parked);
+}
+
+export function clearScreen(profile, model, parked = false) {
   const m = createModel();
-  const shape = () => m.surface(22, 10, screen, 0xffffff, glass);
+  const shape = () => m.surface(22, 10, profile, 0xffffff, glass);
   if (parked) onStand(m, shape);
   else shape();
   const material = new T.ShaderMaterial({
+    uniforms: { visibility: { value: 1 } },
     side: T.DoubleSide,
     transparent: true,
     forceSinglePass: true,
@@ -49,6 +54,7 @@ export function windscreen(parked = false) {
      }`,
     fragmentShader: `
      varying vec3 point,axis;
+     uniform float visibility;
      void main(){
        vec3 n=normalize(axis), v=normalize(cameraPosition-point);
        vec3 r=reflect(-v,n);
@@ -58,13 +64,13 @@ export function windscreen(parked = false) {
        float sky=smoothstep(.08,.94,r.y);
        vec3 shade=mix(vec3(.045,.087,.128),vec3(.45,.60,.79),sky);
        vec3 tint=mix(shade,vec3(.91,.96,1.),rail*.42+glow*.49);
-       gl_FragColor=vec4(tint,min(.82,.31+.42*fresnel+.09*sky+glow*.194+rail*.128));
+       gl_FragColor=vec4(tint,visibility*min(.82,.31+.42*fresnel+.09*sky+glow*.194+rail*.128));
        #include <tonemapping_fragment>
        #include <colorspace_fragment>
      }`,
   });
   const shield = new T.Mesh(m.finish(), material);
-  shield.name = "ST4 windscreen";
+  shield.name = model + " windscreen";
   return shield;
 }
 

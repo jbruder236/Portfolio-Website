@@ -1,7 +1,9 @@
 // Optional pure JS tests. No network, audio device or browser is involved.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sportTourer } from "../docs/web/bikes.js";
+import { panels, gsScreen } from "../docs/web/gs.js";
+import { bodywork } from "../docs/portfolio/bodywork.js";
+import { sportTourer, gsFront } from "../docs/web/bikes.js";
 import { windscreen } from "../docs/web/tourer.js";
 import { visibleRuns } from "../docs/web/visible.js";
 import { buildWorkshop, route, heaterCenter } from "../docs/web/workshop.js";
@@ -96,6 +98,84 @@ test("the ST4 fairing leaves the full lamp open and the visor clear of the gauge
   assert.equal(screen.material.depthWrite, false);
   screen.geometry.dispose();
   screen.material.dispose();
+});
+
+test("the GS mudguard clears its front tire and the lens stays ahead of the cowl", () => {
+  const m = createModel();
+  for (const part of panels) part.build(m, 0x21447d);
+  const geometry = m.finish();
+  for (const attr of Object.values(geometry.attributes)) assert.ok(attr.array.every(Number.isFinite));
+  const object = new Mesh(geometry, new MeshBasicMaterial({ side: DoubleSide }));
+  for (const x of [-0.046, 0, 0.046])
+    for (const y of [0.878, 0.914, 0.954]) {
+      const ray = new Raycaster(new Vector3(x, y, 1.65), new Vector3(0, 0, -1));
+      const [first] = ray.intersectObject(object);
+      assert.ok(first.point.z > 0.818);
+      assert.ok([paint.reflector, paint.glass].includes(geometry.attributes.paint.getW(first.face.a)));
+    }
+  for (const angle of [-1, -0.6, 0, 0.33, 0.91]) {
+    const ray = new Raycaster(
+      new Vector3(0, gsFront, 0.751),
+      new Vector3(0, Math.cos(angle), Math.sin(angle)),
+    );
+    const [fender] = ray.intersectObject(object);
+    assert.ok(fender.distance > gsFront + 0.016 && fender.distance < gsFront + 0.067);
+  }
+  const screen = gsScreen();
+  assert.ok(screen.material.transparent && !screen.material.depthWrite);
+  screen.geometry.dispose();
+  screen.material.dispose();
+  object.material.dispose();
+  geometry.dispose();
+});
+
+test("the parked GS can reverse in motion and bakes shadows only after a real change", () => {
+  let shadows = 0,
+    latches = 0,
+    parts,
+    shield;
+  const room = {
+    mount(opaque, clear) {
+      parts = opaque;
+      shield = clear.children[0];
+      for (const part of parts) part.material = { uniforms: { coverage: { value: 1 } } };
+      return () => shadows++;
+    },
+  };
+  const bike = bodywork(room, {
+    mechanical() {},
+    latch() {
+      latches++;
+    },
+  });
+  assert.equal(parts.length, 7);
+  assert.ok(!shield.visible && parts.every((p) => !p.visible));
+  assert.equal(bike.throughDoor(), null);
+  bike.set(true);
+  bike.draw(performance.now() + 551, false);
+  assert.ok(parts.some((p) => p.visible) && parts.some((p) => !p.visible));
+  bike.set(false);
+  bike.draw(performance.now() + 1600, false);
+  assert.ok(!shield.visible && parts.every((p) => !p.visible));
+  assert.equal(shadows, 0);
+  assert.equal(latches, 1);
+  bike.set(true);
+  bike.draw(performance.now(), true);
+  assert.equal(shadows, 1);
+  assert.equal(latches, 1);
+  assert.ok(
+    shield.visible &&
+      parts.every((p) => p.visible && p.position.length() < 1e-7 && p.material.uniforms.coverage.value === 1),
+  );
+  const kit = bike.throughDoor();
+  assert.equal(kit, bike.throughDoor());
+  assert.ok(kit.geometry.index.count < 6000 * 3);
+  assert.equal(bike.draw(performance.now() + 2345, false), false);
+  bike.set(false);
+  bike.draw(performance.now() + 788, true, true);
+  assert.equal(shadows, 2);
+  assert.equal(latches, 1);
+  assert.equal(bike.throughDoor(), null);
 });
 
 test("each vehicle parked outside maps back through the same garage opening", () => {

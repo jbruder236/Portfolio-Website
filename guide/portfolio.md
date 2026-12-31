@@ -27,7 +27,7 @@ at the top of the screen.
 | Notebook on the green cutting mat | Enter up to nine letters. Sort the rotations, rank the bytes, pack them and decode the word. | `#compression` |
 | Open garage door or the tools next to the CRT | [Start the Volvo, raise the Z’s lights or explore the RV rebuild](driveway.md). | `#driveway` |
 | Three framed prints | [Take the loaded trail bike to the mountains, sandstone arch or falls](road.md). | `#road` |
-| Bikes | Read about James. | `#about` |
+| Bare Suzuki | Read about James, assemble the GS and ride it in Garage Seven. | `#about` |
 | Mail by the back door | Get in touch. | `#contact` |
 
 The menu has a direct list at `#projects`. With the scene focused, use arrow
@@ -36,6 +36,20 @@ the menu. Escape closes the menu, leaves a project or resets the garage.
 Reduced motion removes camera transitions, momentum and animated lighting.
 Without WebGL 2, a rendered image replaces the scene and the list still works.
 Without JavaScript the page presents the sections in reading order.
+
+### From the garage to the starting grid
+
+In About, tap the bike or **Fit bodywork**. Seven parts fit the exposed rails
+and four exhaust ports, including separate side panels and the front mudguard.
+Select **Show frame** to reverse the animation, even before it finishes.
+**Ride it** opens the same machine in Garage Seven. Back returns to the
+assembly. The fitted parts stay in the garage for the rest of this visit,
+including the view through the open door where 3D is available.
+
+I used [these GS1150ES photographs](https://bringatrailer.com/listing/1984-suzuki-gs1150es/)
+to check the proportions, fairing, controls and four-into-two exhaust. The
+blue paint, clear screen and all the geometry are built locally. The bare
+bike stays on view by default. No gallery photos are served by the site.
 
 ## Build notes
 

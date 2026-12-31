@@ -82,7 +82,7 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-export function throughDoor(scene, atlas, refresh) {
+export function throughDoor(scene, { atlas, bodywork }, refresh) {
   const room = group(scene, ...lot.garage);
   room.scale.set(...lot.scale);
   const geometry = buildWorkshop(true, null, fitOut, false);
@@ -105,5 +105,16 @@ export function throughDoor(scene, atlas, refresh) {
   cabinet.mesh.material = material;
   cabinet.mesh.onBeforeRender = inside.onBeforeRender;
   room.add(cabinet.mesh, windscreen(true));
+  let fitted;
+  room.userData.syncBike = () => {
+    const kit = bodywork();
+    if (kit && !fitted) {
+      fitted = group(room);
+      const added = mesh(fitted, material, kit.geometry);
+      added.onBeforeRender = inside.onBeforeRender;
+      fitted.add(kit.shield);
+    }
+    if (fitted) fitted.visible = !!kit;
+  };
   return room;
 }

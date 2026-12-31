@@ -449,7 +449,8 @@ export function createGarage(canvas, context, repaint, options = {}) {
   backdrop.material.uniforms.depthMap.value = room.depth;
   // Portfolio exhibits use the same camera, depth and WebGL context. Studio
   // supplies no exhibit and keeps its existing room and frame budget.
-  let revision = 0;
+  let revision = 0,
+    shield;
   const exhibit = options.exhibit?.({
     scene,
     renderer,
@@ -481,6 +482,11 @@ export function createGarage(canvas, context, repaint, options = {}) {
     );
   };
   return {
+    mount(parts, glass) {
+      shield = glass;
+      scene.add(shield);
+      return room.mount(parts);
+    },
     park() {
       // Free the screen-sized targets while a second scene uses this GPU.
       clearTimeout(settle);
@@ -511,6 +517,7 @@ export function createGarage(canvas, context, repaint, options = {}) {
       const inspect = !!exhibit?.inspecting();
       backdrop.material.uniforms.inspect.value = inspect;
       leds.visible = screen.visible = !inspect;
+      if (shield) shield.visible = !inspect;
       const budget = inspect
         ? moving
           ? software
@@ -553,7 +560,9 @@ export function createGarage(canvas, context, repaint, options = {}) {
         revision +
         "/" +
         solo +
-        (ink?.join("") ?? "") + "/" + listening;
+        (ink?.join("") ?? "") +
+        "/" +
+        listening;
       const count = moving || software ? 1 : samples.length;
       if (pass >= count && key === signature && !columns && !backdrop.material.uniforms.fine.value) return;
       if (pass < count) {

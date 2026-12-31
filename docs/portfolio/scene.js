@@ -1,5 +1,5 @@
 import { deviceCenter } from "./controller.js";
-import { createGarage, garageDevice, setOrbit, views } from "../web/garage.js";
+import { createGarage, garageDevice, setOrbit } from "../web/garage.js";
 import { Box3, Vector3, Raycaster, MathUtils } from "../web/vendor/three.module.min.js";
 import { buildWorkshop } from "../web/workshop.js";
 import { details } from "../web/details.js";
@@ -13,7 +13,7 @@ import { lookAround, eye, field } from "./look.js";
 
 const { clamp, lerp } = MathUtils;
 const presets = {
-  about: { ...views.bikes, focus: [-1.17, 0.72, 0.61], fov: 52 },
+  about: { focus: [-1.17, 0.72, 0.61], radius: 2.36, yaw: 1.821, pitch: 0.169, fov: 52 },
   contact: { focus: [0.73, 1.283, 4.073], yaw: Math.PI - 0.39, pitch: 0.13, radius: 0.951, fov: 48 },
   board: { focus: deviceCenter, yaw: -1.366, pitch: 1.11, radius: 0.317, fov: 48 },
   lights: { focus: [1.95, 1.48, 0.53], yaw: -1.39, pitch: 0.05, radius: 1.02, fov: 54 },
@@ -89,6 +89,69 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
   let previous, transition, lastPose;
   const angle = document.querySelector("#rig-view");
   const desk = document.querySelector("#lights");
+  const about = document.querySelector("#about");
+  const fit = document.querySelector("#bodywork"),
+    ride = document.querySelector("#ride-gs");
+  let assembly,
+    loading,
+    fitted = false,
+    bikeBox;
+  function prepareBike() {
+    if (assembly || loading) return;
+    loading = import("./bodywork.js")
+      .then(({ bodywork }) => {
+        assembly = bodywork(room, sound);
+        fit.hidden = false;
+        invalidate();
+      })
+      .catch((error) => {
+        loading = null;
+        console.warn("Bodywork unavailable", error);
+      });
+  }
+  fit.onclick = () => {
+    if (current !== "about" || !assembly) return;
+    fitted = !fitted;
+    assembly.set(fitted);
+    const label = fitted ? "Show frame" : "Fit bodywork";
+    fit.querySelector("span").textContent = label;
+    fit.setAttribute(
+      "aria-label",
+      fitted ? "Show frame of the Suzuki GS1150ES" : "Fit bodywork to the Suzuki GS1150ES",
+    );
+    ride.hidden = !fitted;
+    invalidate();
+  };
+  function overBike(e) {
+    return (
+      current === "about" &&
+      assembly &&
+      bikeBox &&
+      e.clientX >= bikeBox.left &&
+      e.clientX <= bikeBox.right &&
+      e.clientY >= bikeBox.top &&
+      e.clientY <= bikeBox.bottom
+    );
+  }
+  // A touch that opens About from the garage also produces a click on the
+  // canvas. Only act on a tap that both began and ended on this view.
+  let press;
+  canvas.addEventListener("pointerdown", (e) => {
+    press = e.isPrimary && e.button === 0 && overBike(e) ? e : null;
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    if (
+      press?.pointerId === e.pointerId &&
+      overBike(e) &&
+      Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) < 9
+    )
+      fit.click();
+    press = null;
+  });
+  canvas.addEventListener("pointercancel", () => (press = null));
+  canvas.addEventListener("pointermove", (e) => {
+    if (current === "about") canvas.style.cursor = overBike(e) ? "pointer" : "";
+  });
   let showBoard = true;
   let fullRoom = initial === "lights" && body.classList.contains("light-room");
   function frameRig(board) {
@@ -154,6 +217,29 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
         y: compact.matches ? 0.225 : 0,
       };
       if (current === "contact" && !compact.matches) next.x = aspect > 1.56 ? -0.25 : -0.22;
+      if (current === "about") {
+        // Fit the tire contact patches, mirrors and stand in the open space.
+        // Bounds from the parked model at the fixed lens above are in units
+        // of one film height. Keep both states on the same marks.
+        const panel = about.getBoundingClientRect();
+        const w = canvas.clientWidth,
+          h = canvas.clientHeight;
+        const left = compact.matches ? 0.044 : panel.right / w + 0.012;
+        const right = 0.957;
+        const top = (document.querySelector("header").getBoundingClientRect().bottom + 4) / h;
+        const bottom = compact.matches ? Math.max(top + 0.132, panel.top / h - 0.004) : 1 - 0.66 * top;
+        const zoom = (next.zoom = Math.min(1.225, (aspect * (right - left)) / 0.815, (bottom - top) / 0.619));
+        next.x = 0.5 - (left + right) / 2 - (0.0365 * zoom) / aspect;
+        next.y = 0.5 - (top + bottom) / 2 + 0.0575 * zoom;
+        const cx = ((left + right) * w) / 2,
+          cy = ((top + bottom) * h) / 2;
+        bikeBox = {
+          left: cx - 0.408 * zoom * h,
+          right: cx + 0.408 * zoom * h,
+          top: cy - 0.31 * zoom * h,
+          bottom: cy + 0.31 * zoom * h,
+        };
+      }
       if (rig) {
         // The control panel changes height with type size and browser chrome.
         // Fit the complete object in the part of the canvas left for it.
@@ -319,6 +405,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
     const site = sites.get(current);
     if (!site) {
       if (!room) enterRoom();
+      if (current === "about") prepareBike();
       inspector.select(fullRoom ? "home" : current);
       return;
     }
@@ -334,7 +421,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
       .then(async ({ outdoors }) => {
         const world = outdoors({
           ...device,
-          roomAtlas,
+          roomAtlas: () => ({ atlas: roomAtlas(), bodywork: () => assembly?.throughDoor() }),
           canvas,
           request,
           reduce,
@@ -390,6 +477,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
       }
       body.classList.remove("outdoors");
       if (transition) invalidate();
+      if (assembly?.draw(time, reduce.matches || current !== "about", current !== "about")) invalidate();
       const still = reduce.matches || (current === "arcade" && inspector.software);
       const seconds = still ? 0 : time / 1000;
       inspector.update(seconds);
@@ -417,6 +505,8 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
 
   function select(name, recenter = false) {
     look.stop();
+    press = null;
+    if (current === "about") canvas.style.cursor = "";
     const wasWide = fullRoom;
     fullRoom = name === "lights" && body.classList.contains("light-room");
     look.room(fullRoom);
@@ -469,6 +559,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
   });
   resize.observe(canvas);
   resize.observe(desk);
+  resize.observe(about);
   request();
   return {
     select,

@@ -19,7 +19,12 @@ let page,
   inspecting = false,
   retryGame = false,
   launchId = 0;
-const isDrive = (hash = location.hash) => hash === "#arcade/drive" || hash === "#arcade/drive/300zx";
+const drives = new Map([
+  ["#arcade/drive", { back: "#arcade" }],
+  ["#arcade/drive/300zx", { back: "#driveway/300zx", vehicle: "z31" }],
+  ["#arcade/drive/gs", { back: "#about", vehicle: "gs" }],
+]);
+const isDrive = (hash = location.hash) => drives.has(hash);
 
 const notes = fieldNotes();
 const mixer = createMixer(sound, () => scene?.light());
@@ -131,9 +136,11 @@ function navigate(recenter = false) {
         ? "On the road. Drag or use arrows to look around, double-tap empty space or press Home to reset. Select the motorcycle to take a seat. Select the place name for the overlook. At Pine Ridge, select the tent to look out from camp."
         : page === "driveway"
           ? "Driveway. Drag or use arrow keys to orbit. Pinch or use plus and minus to zoom. Home resets the view. Tab to explore a vehicle."
-          : page === "arcade"
-            ? "3D arcade cabinet. Drag or use arrows to orbit. Shift and drag to pan. Plus and minus to zoom. Home to reset. Enter to play."
-            : "3D garage. Drag or use arrow keys to look around. Pinch or press plus or minus to zoom. Home resets the view. Tab to highlighted objects or open the menu for the project list.",
+          : page === "about"
+            ? "Suzuki GS1150ES in the workshop. Select the bike to fit or remove its bodywork."
+            : page === "arcade"
+              ? "3D arcade cabinet. Drag or use arrows to orbit. Shift and drag to pan. Plus and minus to zoom. Home to reset. Enter to play."
+              : "3D garage. Drag or use arrow keys to look around. Pinch or press plus or minus to zoom. Home resets the view. Tab to highlighted objects or open the menu for the project list.",
   );
   if (drive) startGame(false);
   else if (scene) scene.select(page, recenter);
@@ -260,14 +267,14 @@ function play(hash = "#arcade/drive") {
 function exitGame() {
   if (!launching) return;
   if (history.state?.fromDrive) history.back();
-  else location.replace(launching.endsWith("/300zx") ? "#driveway/300zx" : "#arcade");
+  else location.replace(drives.get(launching).back);
 }
 async function startGame(fromCabinet) {
   if (launching || !isDrive()) return;
   const id = ++launchId;
   launching = location.hash;
   inspecting = fromCabinet;
-  const nissan = launching.endsWith("/300zx");
+  const { vehicle } = drives.get(launching);
   launchButton.disabled = true;
   const wait = fromCabinet && !matchMedia("(prefers-reduced-motion: reduce)").matches ? 780 : 0;
   try {
@@ -282,7 +289,7 @@ async function startGame(fromCabinet) {
     if (id !== launchId || launching !== location.hash) return;
     game ??= createGame($("#game"), exitGame, scene?.cabinet);
     scene?.suspend(true);
-    game.open(sound.muted, nissan);
+    game.open(sound.muted, vehicle);
     document.title = "Garage Seven · James Bruder";
     body.classList.add("playing");
   } catch (error) {

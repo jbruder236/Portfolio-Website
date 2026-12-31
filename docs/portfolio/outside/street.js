@@ -583,6 +583,9 @@ function workshop(scene, refresh, software, roomAtlas, lights) {
       workshop = throughDoor(scene, roomAtlas(), refresh);
       poster.visible = false;
     }
-    if (workshop) workshop.visible = visible;
+    if (workshop) {
+      workshop.visible = visible;
+      if (visible) workshop.userData.syncBike();
+    }
   };
 }

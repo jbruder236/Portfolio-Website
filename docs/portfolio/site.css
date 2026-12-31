@@ -999,9 +999,6 @@ body.detail:not([data-page="arcade"]) canvas {
   #part-story {
     min-height: 0;
   }
-  .arcade-next {
-    margin-top: 6px;
-  }
   .demo {
     margin-top: 14px;
   }
@@ -1110,9 +1107,6 @@ body.detail:not([data-page="arcade"]) canvas {
   #arcade .actions {
     margin-top: 8px;
   }
-  #arcade .arcade-next {
-    display: none;
-  }
   #part-story {
     min-height: 0;
   }
@@ -1147,7 +1141,6 @@ body.detail:not([data-page="arcade"]) canvas {
   }
   #arcade .stack,
   #arcade h2 br,
-  .arcade-next,
   #center span {
     display: none;
   }
@@ -2356,4 +2349,65 @@ body.ready.light-room.explored .room-tools span {
       transform: translateY(15px);
     }
   }
+}
+/* Keep page-to-page navigation next to the route back to the garage.
+   The bottom row remains for actions on the object in view. */
+.project-nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 3vw, 18px);
+}
+.project-nav .return { margin-right: auto; }
+.project-nav .arcade-next,
+#about :is(#bodywork,#ride-gs) {
+  margin-top: 0;
+  min-height: 42px;
+  font-size: 14px;
+  font-weight: 590;
+  gap: 7px;
+  text-shadow: 0 1px 4px #070811;
+}
+#about :is(#bodywork,#ride-gs) svg {
+  width: 17px;
+  height: 17px;
+  color: var(--accent);
+}
+#about :is(#bodywork,#ride-gs):hover, .project-nav .arcade-next:hover {
+  color: var(--accent);
+}
+@media (max-aspect-ratio:1/1) {
+  body[data-page="about"].ready main #about:not(#home) {
+    max-height: min(62dvh, calc(100dvh - var(--rail) - 166px));
+  }
+  body.ready[data-page="about"] .shade {
+    background: linear-gradient(#05060c99, transparent 16%, transparent 34%, #0608106e 46%, #070812f7 69%);
+  }
+}
+@media (max-width:369px),(max-height:470px) {
+  #about :is(#bodywork,#ride-gs), .project-nav .arcade-next {
+    min-height: 36px;
+    font-size: 13px;
+    gap: 5px;
+  }
+}
+@media (orientation: landscape) and (max-height: 445px) {
+  body[data-page="about"]:not(.detail) main #about:not(#home) {
+    width: min(54vw, 490px);
+    padding-top: 0;
+    max-height: calc(100dvh - 70px);
+  }
+  body[data-page="about"].ready .shade {
+    background: linear-gradient(90deg, #070913fa, #070913dc 46%, transparent 74%);
+  }
+}
+@media (orientation:portrait) and (max-height:620px) {
+  body[data-page="about"].ready main #about:not(#home) {
+    max-height: 66dvh;
+    padding-bottom: max(10px,env(safe-area-inset-bottom));
+    padding-top: 0;
+  }
+  #about h2 { margin-top: 0; }
+  #about p:first-of-type { display: none; }
+  #about .actions { gap: 3vw; }
+  #about .primary { padding-inline:14px; gap:9px; }
 }

@@ -3,6 +3,7 @@ import { createModel, paint } from "../../web/model.js";
 import { inlineFour, sportTourer } from "../../web/bikes.js";
 import { group, mesh, finish, turn, half, plane, drawing } from "./parts.js";
 import { discFinish, optic, windscreen, tourerMark } from "../../web/tourer.js";
+import { panels, gsScreen } from "../../web/gs.js";
 import { outfit } from "./rider.js";
 import { badge } from "./cars.js";
 
@@ -73,132 +74,6 @@ function geometry(m) {
   }
   g.setAttribute("color", tint);
   return g;
-}
-
-function suzuki(m, color, fork) {
-  const { shell, box, oval, rod, pipe } = m;
-  shell(
-    [
-      [-0.138, 0.813, 0.03, 0.02],
-      [-0.048, 0.839, 0.133, 0.072],
-      [0.138, 0.914, 0.197, 0.13, 0.158],
-      [0.354, 0.94, 0.187, 0.119, 0.217],
-      [0.438, 0.926, 0.08, 0.092, 0.115],
-      [0.467, 0.912, 0.01, 0.02],
-    ],
-    white,
-  );
-  shell(
-    [
-      [-1.001, 0.891, 0.04, 0.015],
-      [-0.823, 0.916, 0.15, 0.049],
-      [-0.477, 0.852, 0.162, 0.071],
-      [-0.289, 0.816, 0.156, 0.061],
-      [-0.093, 0.827, 0.126, 0.047],
-      [-0.028, 0.843, 0.07, 0.019],
-    ],
-    black,
-    leather,
-    0.61,
-  );
-  rod([0, 1.044, 0.231], [0, 1.055, 0.231], 0.058, alloy, metal, 24);
-  for (const s of [-1, 1]) {
-    const x = s * 0.169;
-    shellPanel(
-      m,
-      s,
-      [
-        [-0.907, 0.873],
-        [-0.48, 0.706],
-        [0.028, 0.672],
-        [0.054, 0.807],
-        [-0.31, 0.81],
-        [-0.739, 0.899],
-      ],
-      0.142,
-      color,
-    );
-    pipe(
-      [
-        [x * 0.85, 0.813, 0.008],
-        [x * 1.16, 0.909, 0.141],
-        [x * 1.14, 0.95, 0.331],
-        [x * 0.75, 0.958, 0.422],
-      ],
-      0.023,
-      color,
-      lacquer,
-    );
-    pipe(
-      [
-        [x * 0.85, 0.776, 0.008],
-        [x * 1.16, 0.87, 0.141],
-        [x * 1.14, 0.91, 0.331],
-        [x * 0.75, 0.918, 0.422],
-      ],
-      0.008,
-      0xd31f27,
-      lacquer,
-    );
-    for (const path of [0.052, 0.148]) {
-      const a = s * path;
-      pipe(
-        [
-          [a, 0.632, 0.399],
-          [a, 0.62, 0.459],
-          [a * 0.95, 0.46, 0.47],
-          [a * 0.96, 0.27, 0.396],
-          [a * 1.146, 0.202, 0.254],
-          [x, 0.201, 0.091],
-        ],
-        0.022,
-        chrome,
-        metal,
-      );
-    }
-    pipe(
-      [
-        [x, 0.201, 0.132],
-        [x, 0.203, 0.032],
-        [x, 0.225, -0.168],
-      ],
-      0.044,
-      chrome,
-      metal,
-    );
-    rod([s * 0.203, 0.306, -0.528], [s * 0.158, 0.746, -0.415], 0.018, alloy, metal);
-    rod([x, 0.225, -0.144], [s * 0.235, 0.399, -0.978], 0.071, chrome);
-    rod([s * 0.235, 0.399, -0.978], [s * 0.236, 0.4, -0.984], 0.058, black);
-    rod([s * 0.236, 0.4, -0.984], [s * 0.237, 0.404, -1.006], 0.032, iron);
-    rod([x, 0.74, 0.573], [s * 0.216, 0.949, 0.637], 0.043, color, lacquer);
-    box(s * 0.21, 0.846, 0.748, 0.122, 0.065, 0.063, 0xf99613, reflector, [], 0.018);
-    rod([s * 0.173, 1.026, 0.68], [s * 0.336, 1.17, 0.619], 0.012, black);
-    oval(s * 0.357, 1.182, 0.602, 0.078, 0.05, 0.034, black);
-  }
-  shell(
-    [
-      [0.407, 0.895, 0.061, 0.042],
-      [0.503, 0.947, 0.248, 0.127, 0.251],
-      [0.695, 0.927, 0.216, 0.119, 0.141],
-      [0.786, 0.93, 0.184, 0.095, 0.114],
-    ],
-    color,
-  );
-  box(0, 0.919, 0.78, 0.357, 0.189, 0.068, black, rubber, [], 0.023);
-  box(0, 0.921, 0.816, 0.312, 0.149, 0.02, 0xe8e7d8, reflector, [], 0.009);
-  box(0, 1.12, 0.615, 0.357, 0.292, 0.031, 0x293445, glass, [-0.692, 0, 0], 0.012);
-  fork.surface(
-    14,
-    20,
-    (u, v) => {
-      const a = -0.76 + v * 2.26,
-        b = (u - 0.5) * 2,
-        r = 0.376 - 0.036 * b * b;
-      return [b * 0.088, 0.339 + r * Math.cos(a), 0.751 - r * Math.sin(a)];
-    },
-    color,
-    lacquer,
-  );
 }
 
 function shellPanel(m, s, p, x, col) {
@@ -781,7 +656,8 @@ export function bike(spec) {
     body.add(windscreen());
   } else if (spec.id === "gs") {
     inlineFour(m, rolling, fork);
-    suzuki(m, spec.color, fork);
+    for (const { build, steers } of panels) build(steers ? fork : m, spec.color);
+    body.add(gsScreen());
   } else trailBike(m, spec, rolling, fork);
   mesh(body, mat, geometry(m));
   for (const wheel of wheels) {
@@ -790,7 +666,7 @@ export function bike(spec) {
   }
   const front = wheels.find((w) => w.front);
   mesh(front.hub, mat, geometry(fork), 0, -front.radius, -front.hub.position.z);
-  front.axis = new T.Vector3(0, 1, spec.trail ? -0.471 : spec.id === "gs" ? -0.483 : -0.455).normalize();
+  front.axis = new T.Vector3(0, 1, spec.trail ? -0.471 : spec.id === "gs" ? -0.449 : -0.455).normalize();
   const plate = spec.trail
     ? [0.81, -1.002, 0.316]
     : spec.id === "gs"
@@ -812,9 +688,6 @@ export function bike(spec) {
     const ink = finish(0xffffff, 0.34, 0.12, { map: drawing(512, 512, tourerMark), alphaTest: 0.32 });
     for (const s of [-1, 1])
       plane(body, ink, s * 0.259, 0.638, 0.542, 0.181, 0.089).rotation.set(0.168, s * half, 0);
-  } else if (spec.id === "gs") {
-    for (const s of [-1, 1])
-      badge(body, s * 0.2, 0.888, 0.199, 0.167, 0.046, "SUZUKI", "#163977", "#eee").rotation.y = s * half;
   }
   if (spec.trail && !spec.packed) {
     const klr = spec.id === "klr";

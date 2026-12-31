@@ -733,19 +733,19 @@ export function createGame(dialog, exit, cabinet) {
   if (read("mute") === true) motor.toggle(false);
   ui.sound(motor.on);
   return {
-    open(muted = false, nissan = false) {
+    open(muted = false, vehicle = null) {
       const audible = !muted && read("mute") !== true;
       if (motor.on !== audible) motor.toggle(false);
       ui.sound(motor.on);
       dialog.showModal();
       dialog.tabIndex = -1;
       dialog.focus({ preventScroll: true });
-      const destination = nissan ? "Driveway" : "Cabinet";
+      const destination = vehicle === "z31" ? "Driveway" : vehicle === "gs" ? "About" : "Cabinet";
       dialog.querySelector(".leave span").textContent = destination;
       dialog.querySelector('.choices [data-action="exit"]').textContent = destination;
       for (const link of dialog.querySelectorAll('[data-action="exit"]'))
         link.setAttribute("aria-label", (link.title = "Back to " + destination.toLowerCase()));
-      choose(nissan ? fleet.findIndex((spec) => spec.id === "z31") : remembered, false);
+      choose(vehicle ? fleet.findIndex((spec) => spec.id === vehicle) : remembered, false);
     },
     close() {
       ticket++;

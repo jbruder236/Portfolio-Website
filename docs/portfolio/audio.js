@@ -487,7 +487,7 @@ export function setupSound(button) {
   document.addEventListener("click", (e) => {
     if (e.target.closest("#sound,#game")) return;
     const el = e.target.closest("a,button");
-    if (!el || el.matches("#popups,#seat,#tent,#night,#lookout") || (e.defaultPrevented && el.matches(".pin,#road .return")))
+    if (!el || el.matches("#popups,#seat,#tent,#night,#lookout,#bodywork") || (e.defaultPrevented && el.matches(".pin,#road .return")))
       return;
     const hash = el.hash;
     if (el.id === "panel-test" || el.dataset.part) return void action("push");
@@ -505,6 +505,7 @@ export function setupSound(button) {
     engine,
     headlights: (raised) => action(raised ? "headUp" : "headDown"),
     mechanical: () => action("push"),
+    latch: () => click(2),
     trail: action,
     visit,
     solo,

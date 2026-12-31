@@ -21,7 +21,9 @@ const vertex = `
     axis=normal;
     ink=vec4(paint.rgb/255.,paint.a);
     tile=uv;
-    gl_Position=projectionMatrix * viewMatrix * vec4(position,1.);
+    // The workshop is authored in world space. Removable parts use the
+    // same rest coordinates and translate along their installation path.
+    gl_Position=projectionMatrix * modelViewMatrix * vec4(position,1.);
   }`;
 // Store only the nearest visible surface per pixel. Complex shading and
 // shadow filtering run once at that pixel, even through rails and spokes.
@@ -31,8 +33,16 @@ const surfaces = `
   varying vec3 axis;
   varying vec2 tile;
   uniform sampler2D atlas, tree, plates;
+  #ifdef LOOSE
+    uniform float coverage;
+  #endif
   ${discFinish}
   void main(){
+    #ifdef LOOSE
+      // A screen door fade keeps depth, IDs and occlusion intact while
+      // detached parts appear. Discard nothing on the installed mesh.
+      if(coverage<1. && coverage<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;
+    #endif
     vec3 n=normalize(axis+1e-7);
     n/=dot(abs(n),vec3(1.));
     if(n.z<.0)n.xy=(1.-abs(n.yx))*mix(vec2(-1.),vec2(1.),step(.0,n.xy));
@@ -463,6 +473,19 @@ const fragment = `
           vec3 rim=vec3(-.862,2.26,3.74)-p;
           soft+=vec3(.543,.734,1.)*nearRack*(.183+.447*max(.0,dot(n,normalize(rim))))/(.323+dot(rim,rim));
         }
+        // A narrow work lamp fills the window-side bike. Shape its
+        // reflection with the same length and tilt as the physical diffuser.
+        if(x<.4 && z>-.97 && z<2.85 && y<2.2){
+          vec3 source=vec3(-.797,2.185,clamp(z,.568,1.254))-p;
+          float into=max(0.,dot(normalize(source),vec3(.321,.947,0.)));
+          float key=smoothstep(.57,.952,into)*smoothstep(-.97,-.1,z)*(1.-smoothstep(1.86,2.85,z));
+          key*=(1.-smoothstep(2.,2.168,y))*(1.-smoothstep(.0,.4,x));
+          vec3 lightTint=vec3(1.,.889,.724);
+          soft+=lightTint*key*(.348+1.27*max(0.,dot(n,normalize(source))))/(.313+dot(source,source));
+          float projected=dot(source.xy,r.xy)/max(.001,dot(r.xy,r.xy));
+          source.z=clamp(z+projected*r.z,.568,1.254)-z;
+          soft+=lightTint*key*spec*.91*pow(max(0.,dot(r,normalize(source))),112.);
+        }
         vec3 boards=vec3(-1.82,1.94,2.91)-p;
         soft+=vec3(.59,.82,1.)*.38/(.12+dot(boards,boards));
       }
@@ -763,20 +786,41 @@ export function bakedRoom(renderer, model, atlas, software, upright, camera) {
   uniforms.tree.value = trees();
   const visible = visibleRuns(geometry);
   const preview = draft && visibleRuns(draft);
+  let relight = false;
   function castShadows() {
+    relight = false;
     mesh.geometry = geometry;
     mesh.material = depth;
     if (prop) {
       prop.material = depth;
       prop.visible = true;
     }
+    room.overrideMaterial = depth;
     for (const { render } of shadows) render();
+    room.overrideMaterial = null;
     if (prop) prop.material = surfaceMaterials[0];
     mesh.material = surfaceMaterials;
   }
   castShadows();
   return {
     depth: screen.depthTexture,
+    mount(parts) {
+      for (const part of parts) {
+        part.material = new T.ShaderMaterial({
+          defines: { ...materials, LOOSE: 1 },
+          vertexShader: vertex,
+          fragmentShader: surfaces,
+          uniforms: { ...uniforms, coverage: { value: 1 } },
+          side: T.DoubleSide,
+        });
+        room.add(part);
+      }
+      // Rebuild the shadows once the pieces are at rest, including after
+      // an interrupted animation. Do the work on the next accepted frame.
+      return () => {
+        relight = true;
+      };
+    },
     park() {
       screen.dispose();
       mask.dispose();
@@ -787,6 +831,7 @@ export function bakedRoom(renderer, model, atlas, software, upright, camera) {
     },
     restore: castShadows,
     bake(camera, cache, moving, pass, inspecting) {
+      if (relight) castShadows();
       if (prop) prop.visible = !inspecting;
       mesh.geometry = moving && draft ? draft : geometry;
       camera.updateMatrixWorld();

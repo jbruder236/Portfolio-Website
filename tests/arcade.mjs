@@ -170,7 +170,7 @@ test("gloves stay on the grips as forks, body and elbows move independently", ()
     const [r, z, k] = spec.trail
       ? [0.353, 0.74, -0.471]
       : spec.id === "gs"
-        ? [0.339, 0.751, -0.483]
+        ? [0.302, 0.751, -0.449]
         : [0.306, 0.722, -0.455];
     hub.position.set(0, r, z);
     const material = new MeshLambertMaterial();
