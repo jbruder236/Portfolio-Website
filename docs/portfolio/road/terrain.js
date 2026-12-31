@@ -286,7 +286,9 @@ export function slope(x, z) {
   const verge = clamp((-z - 1.35) * 1.27, 0, 1);
   const shoulder = Math.max(-3.4, (b - 0.149) * ease(t) + 0.089 * verge - 0.052 * pow(max(0, r - 3.42), 2));
   const shelf =
-    ease(clamp((9 - r) / 2.2, 0, 1)) * ease(clamp((x - 1.439) / 1.68, 0, 1)) * ease(clamp(z + 0.25, 0, 1));
+    ease(clamp((9.31 - r) / 1.16, 0, 1)) *
+    ease(clamp((x - 1.26) / 1.96, 0, 1)) *
+    ease(clamp((z + 0.49) / 1.06, 0, 1));
   const base = lerp(shoulder, (b - 0.149) * 0.076 - 0.031, shelf);
   const west = ease(clamp((-x - 1.25) / 4.75, 0, 1));
   const dz = z - trail(x);

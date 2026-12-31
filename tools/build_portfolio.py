@@ -34,6 +34,7 @@ FILES = (
     "portfolio/road/sky.js",
     "portfolio/road/falls.mp3",
     "portfolio/road/ridge.mp3",
+    "portfolio/road/trail.mp3",
     "portfolio/road/brush.js",
     "portfolio/road/camp.js",
     "portfolio/road/ridge.js",

@@ -94,7 +94,7 @@ function navigate(recenter = false) {
   canvas.setAttribute(
     "aria-label",
     page === "road"
-      ? "On the road. Drag or use arrows to look around, double-tap empty space or press Home to reset. Select the motorcycle to take a seat."
+      ? "On the road. Drag or use arrows to look around, double-tap empty space or press Home to reset. Select the motorcycle to take a seat. At Pine Ridge, select the tent to look out from camp."
       : page === "driveway"
         ? "Driveway. Drag or use arrow keys to orbit. Pinch or use plus and minus to zoom. Home resets the view. Tab to explore a vehicle."
         : page === "arcade"
@@ -124,7 +124,7 @@ document.addEventListener("click", (event) => {
 window.addEventListener("keydown", (e) => {
   if (launching || menu.open || e.key !== "Escape") return;
   if (body.classList.contains("full")) $("#inspect-full").click();
-  else if (page === "road" && body.classList.contains("seated")) $("#seat").click();
+  else if (page === "road" && body.matches(".seated,.camping")) $("#road .return").click();
   else if (page === "driveway") location.hash = $("#driveway .return").hash;
   else if (page !== "home") location.hash = "home";
   else scene?.select("home", true);

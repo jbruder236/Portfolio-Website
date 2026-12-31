@@ -10,6 +10,7 @@ export function setupSound(button) {
     context,
     master,
     filters,
+    windbreak,
     dry,
     soloChannels,
     track,
@@ -20,6 +21,7 @@ export function setupSound(button) {
   const spectrum = new Float32Array(72);
   let room = "home",
     bearing = 1,
+    sheltered = false,
     sleeping,
     clips,
     requested,
@@ -58,10 +60,11 @@ export function setupSound(button) {
       loop(music, "./workbench.mp3", music.feed);
     }
   }
-  function orient(page, angle) {
+  function orient(page, angle, insideTent = false) {
     const changed = room !== page;
     room = page;
     bearing = angle;
+    sheltered = insideTent;
     if (!context) {
       if (changed && ambience && active()) sync();
       return;
@@ -69,9 +72,14 @@ export function setupSound(button) {
     if (changed) layers();
     const forest = page === "pines";
     const road = traveling();
-    automate(ridge.gain.gain, forest ? 0.085 : road ? 0.199 : 0, 0.361);
-    automate(falls.gain.gain, forest ? 0.198 + 0.063 * Math.cos(angle) : 0, 0.298);
-    automate(falls.pan?.pan, forest ? -0.59 * Math.sin(angle) : 0);
+    // Behind the fly the wind drops and the water has less high end.
+    // Looking back through the opening brings the top end back gradually.
+    const facingFalls = Math.cos(angle);
+    const exposure = sheltered ? 0.5 + 0.5 * facingFalls : 1;
+    automate(windbreak.frequency, sheltered ? 1330 + 2640 * exposure : 18000, 0.163);
+    automate(ridge.gain.gain, sheltered ? 0.032 : forest ? 0.085 : road ? 0.199 : 0, 0.361);
+    automate(falls.gain.gain, forest ? (sheltered ? 0.108 : 0.198) + 0.063 * facingFalls : 0, 0.298);
+    automate(falls.pan?.pan, forest ? -0.59 * Math.sin(angle) * (sheltered ? 0.738 : 1) : 0);
     if (road) {
       automate(music.gain.gain, 0, 0.23);
       automate(air.gain.gain, 0, 0.28);
@@ -126,12 +134,12 @@ export function setupSound(button) {
     node.connect(output);
     return node;
   }
-  function channel(bus) {
+  function channel(bus, output = master) {
     bus.gain = context.createGain();
     bus.gain.gain.value = 0;
     bus.pan = context.createStereoPanner?.();
-    if (bus.pan) bus.gain.connect(bus.pan).connect(master);
-    else bus.gain.connect(master);
+    if (bus.pan) bus.gain.connect(bus.pan).connect(output);
+    else bus.gain.connect(output);
   }
   async function loop(bus, file, target) {
     if (bus.started) return;
@@ -145,10 +153,10 @@ export function setupSound(button) {
       bus.started = false;
     }
   }
-  // One small on-demand sound sheet. Stop any previous movement when
+  // Small on-demand sound sheets. Stop any previous movement when
   // someone skips directly through the build or navigates back quickly.
-  let movement,
-    movementSource,
+  const movements = new Map();
+  let movementSource,
     stop,
     sequence = 0;
   const actions = {
@@ -157,6 +165,11 @@ export function setupSound(button) {
     hinge: [2.5, 3.4, 0.145, 1.28],
     coin: [5.9, 0.82, 0.31, 1],
     push: [6.72, 0.72, 0.2, 1.04],
+    standUp: [0, 0.65, 0.214, 1.09, "trail"],
+    standDown: [0.65, 0.64, 0.219, 0.974, "trail"],
+    enterTent: [1.29, 1.87, 0.163, 1.07, "trail"],
+    leaveTent: [3.16, 1.53, 0.177, 1.1, "trail"],
+    lantern: [4.69, 0.57, 0.128, 0.96, "trail"],
   };
   function endMovement() {
     sequence++;
@@ -170,11 +183,12 @@ export function setupSound(button) {
     if (!context || !active()) return;
     endMovement();
     const id = sequence;
+    const [start, length, level, rate, sheet] = actions[key];
+    const file = sheet === "trail" ? "./road/trail.mp3" : "./movement.mp3";
     try {
-      movement ??= buffer("./movement.mp3");
-      const data = await movement;
+      if (!movements.has(file)) movements.set(file, buffer(file));
+      const data = await movements.get(file);
       if (id !== sequence || !active()) return;
-      const [start, length, level, rate] = actions[key];
       const gain = context.createGain();
       gain.gain.value = level;
       gain.connect(master);
@@ -187,7 +201,7 @@ export function setupSound(button) {
       movementSource = { node, gain };
       node.start(0, start, length);
     } catch {
-      movement = null;
+      movements.delete(file);
     }
   }
   function visit(next) {
@@ -334,8 +348,13 @@ export function setupSound(button) {
     master = context.createGain();
     master.gain.value = 0;
     master.connect(context.destination);
-    channel(ridge);
-    channel(falls);
+    windbreak = context.createBiquadFilter();
+    windbreak.type = "lowpass";
+    windbreak.frequency.value = 18000;
+    windbreak.Q.value = -1.25;
+    windbreak.connect(master);
+    channel(ridge, windbreak);
+    channel(falls, windbreak);
     channel(air);
     channel(music);
     filters = context.createBiquadFilter();
@@ -348,7 +367,7 @@ export function setupSound(button) {
     samples = new Float32Array(analyser.fftSize);
     meter = measureBands(context.sampleRate, analyser.frequencyBinCount);
     listeningPaths();
-    orient(room, bearing);
+    orient(room, bearing, sheltered);
   }
   function sync() {
     clearTimeout(sleeping);
@@ -446,7 +465,8 @@ export function setupSound(button) {
   document.addEventListener("click", (e) => {
     if (e.target.closest("#sound,#game")) return;
     const el = e.target.closest("a,button");
-    if (!el || (e.defaultPrevented && el.matches(".pin"))) return;
+    if (!el || el.matches("#seat,#tent,#night") || (e.defaultPrevented && el.matches(".pin,#road .return")))
+      return;
     const hash = el.hash;
     if (el.id === "panel-test" || el.dataset.part) return void action("push");
     if (
@@ -462,6 +482,7 @@ export function setupSound(button) {
   return {
     engine,
     mechanical: () => action("push"),
+    trail: action,
     visit,
     solo,
     useTrack,

@@ -117,6 +117,12 @@ def ride(browser, url):
     page.wait_for_selector("body.seated")
     page.wait_for_timeout(370)
     page.screenshot(path=RESULTS / "road-camp.png")
+    page.tap("#tent")
+    page.wait_for_selector("body.camping")
+    expect(page.locator("#road .return")).to_have_text("Leave tent")
+    expect(page.locator("#seat")).to_be_hidden()
+    expect(page.locator("#tent")).to_be_hidden()
+    page.screenshot(path=RESULTS / "road-tent.png")
     page.tap("#road .return")
     stop(page, "pines")
     expect(page.locator("#seat")).to_be_visible()
@@ -178,6 +184,52 @@ def gallery(browser, url):
         page.tap("#road .return")
         expect(pin).to_be_visible(timeout=20000)
         expect(pin).to_have_attribute("style", original)
+    assert not errors, errors
+    page.close()
+
+
+def quiet_camp(browser, url):
+    page = browser.new_page(**PHONE)
+    errors, requests = listen(page)
+    page.add_init_script("""{
+        localStorage.setItem('workbench.muted', 'yes');
+        const {start, stop} = AudioBufferSourceNode.prototype;
+        window.trailCues = [];
+        AudioBufferSourceNode.prototype.start = function(...args) {
+            if (Math.abs(this.buffer?.duration - 5.26) < 0.08) {
+                this.action = {offset: args[1], stopped: false};
+                trailCues.push(this.action);
+            }
+            return start.apply(this, args);
+        };
+        AudioBufferSourceNode.prototype.stop = function(...args) {
+            if (this.action) this.action.stopped = true;
+            return stop.apply(this, args);
+        };
+    }""")
+    page.goto(url + "#road/pines")
+    stop(page, "pines")
+    page.tap("#seat")
+    page.tap("#tent")
+    page.wait_for_selector("body.camping")
+    page.tap("#night")
+    stop(page, "pines")
+    assert not any(r.endswith(".mp3") for r in requests)
+    page.tap("#sound")
+    expect(page.locator("#sound")).to_have_attribute("aria-pressed", "true")
+    page.tap("#road .return")
+    page.wait_for_function("() => trailCues.length === 1")
+    page.tap("#seat")
+    page.wait_for_function("() => trailCues.length === 2")
+    page.tap("#tent")
+    page.wait_for_function("() => trailCues.length === 3")
+    page.tap("#sound")
+    cues = page.evaluate("trailCues")
+    assert [cue["offset"] for cue in cues] == [3.16, 0, 1.29], cues
+    assert all(cue["stopped"] for cue in cues), cues
+    assert sum(r.endswith("/trail.mp3") for r in requests) == 1
+    page.keyboard.press("Escape")
+    expect(page.locator("#seat")).to_be_visible()
     assert not errors, errors
     page.close()
 
@@ -313,6 +365,8 @@ def main():
                     ride(browser, url)
                     print("PASS: tank map, seat, sound and day/night presentation", flush=True)
                     if not webkit:
+                        quiet_camp(browser, url)
+                        print("PASS: quiet campsite, sound cue cancellation and tent exit", flush=True)
                         gallery(browser, url)
                         print("PASS: touch on all three prints, pinch, orbit and return", flush=True)
                         sizes(browser, url)

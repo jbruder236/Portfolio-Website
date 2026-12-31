@@ -268,7 +268,7 @@ function meadow(root, slow) {
     const x = (rand() - 0.5) * 14,
       z = (rand() - 0.57) * 13;
     if (abs(z - trail(x)) < 1.45 + noise(x * 1.85, z * 1.9) * 0.48 || Math.hypot(x, z) > 7.46) continue;
-    if (x > 2.94 && z > 1.47 && x < 6.53 && z < 5.74) continue;
+    if (x > 2.56 && z > 0.82 && x < 7.42 && z < 5.49) continue;
     const f = noise(x * 1.76, z * 1.47);
     if (f < 0.21) continue;
     if (drifts.some(([a, b, w, d]) => Math.hypot((x - a) / w, (z - b) / d) < 0.811)) continue;
@@ -355,7 +355,7 @@ function gravel(root, slow) {
       z = (rand() - 0.555) * 11.51;
     if (west && abs(z - trail(x)) > 4.51) continue;
     const edge = abs(z - trail(x));
-    const boulder = edge > 1.92 && rand() > 0.82 && !(x > 2.94 && z > 1.47 && x < 6.53 && z < 5.74);
+    const boulder = edge > 1.92 && rand() > 0.82 && !(x > 2.56 && z > 0.82 && x < 7.42 && z < 5.49);
     const w = boulder ? 0.076 + rand() ** 2 * (west ? 0.734 : 0.337) : 0.0056 + rand() ** 4 * 0.035;
     if (edge < 1.26 && rand() < 0.34) continue;
     const h = w * (0.293 + rand() * 0.594);

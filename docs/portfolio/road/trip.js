@@ -20,7 +20,7 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
   const air = atmosphere(scene);
   const land = country(scene, air, renderer, software);
   const woods = nature(scene, software, air);
-  let rock, ridge, flow, lantern;
+  let rock, ridge, flow, site;
   const { root: bike, frame: chassis, mirrors, roadmap, mount } = packedBike(scene);
   const rear = rearView(renderer, scene, chassis, mirrors);
   const stage = film(renderer, software);
@@ -44,9 +44,10 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
   const inside = new T.PointLight(0xffbf63, 0, 3.31);
   scene.add(sky, sun, sun.target, rim, glow, lamp, inside);
   const night = $("#night"),
-    seat = $("#seat");
+    seat = $("#seat"),
+    tent = $("#tent");
   let id,
-    sitting = false,
+    view = "orbit",
     dark = false,
     animating = false,
     from = 0,
@@ -66,12 +67,19 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     reflected = new T.Matrix4();
   let hinted = false,
     hint;
+  function direction() {
+    return (view === "tent" ? site.camp.rotation.y : bike.rotation.y) - yaw;
+  }
   function listen() {
-    if (id) sound.orient(id, sitting ? Math.PI - bike.rotation.y + yaw : -yaw);
+    if (!id) return;
+    const shelter = view === "tent";
+    const angle = view === "orbit" ? -yaw : Math.PI - direction();
+    // The falls sit off to the right of the tent door.
+    sound.orient(id, angle + (shelter ? 0.249 : 0), shelter);
   }
   function reset() {
     yaw = 0;
-    pitch = sitting ? 0.192 : id === "rock" ? 0.022 : 0.083;
+    pitch = view === "tent" ? 0.046 : view === "saddle" ? 0.192 : id === "rock" ? 0.022 : 0.083;
     zoom = 1;
     panX = 0;
     panY = 0;
@@ -82,18 +90,19 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     const step = clamp(2.05 / Math.min(w, h), 0.0019, 0.006) / Math.sqrt(zoom);
-    if (pan && !sitting) {
+    const looking = view !== "orbit";
+    if (pan && !looking) {
       panX = clamp(panX - dx / w, -0.275, 0.275);
       panY = clamp(panY - dy / h, -0.289, 0.288);
     } else {
       yaw += dx * step;
       pitch = clamp(
-        pitch + (sitting ? -dy : dy) * step * 0.756,
-        sitting ? -0.899 : -0.116,
-        sitting ? 0.954 : 1.34,
+        pitch + (looking ? -dy : dy) * step * 0.756,
+        looking ? -0.899 : -0.116,
+        looking ? 0.954 : 1.34,
       );
     }
-    zoom = clamp(zoom * factor, 0.755, sitting ? 2.06 : 3.36);
+    zoom = clamp(zoom * factor, 0.755, looking ? 2.06 : 3.36);
     listen();
     dragging = true;
     clearTimeout(timer);
@@ -105,7 +114,7 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
   }
   function frame(w, h) {
     const a = w / h;
-    if (!sitting) {
+    if (view === "orbit") {
       const span = Math.max(3.33, 3.079 / a);
       const d = 3.821;
       const r = d * Math.cos(pitch);
@@ -120,8 +129,12 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
       // clips them on 19.5:9 screens, particularly with the browser UI hidden.
       const upright = Math.max(107, radToDeg(2 * Math.atan(0.703 / a)));
       lens.fov = clamp(radToDeg(2 * Math.atan(0.938 / a)), 62, Math.min(115, upright));
-      const anchor = chassis.localToWorld(vec(0, 1.631, -0.357));
-      const heading = bike.rotation.y - yaw;
+      if (view === "tent") lens.fov = clamp(radToDeg(2 * Math.atan(0.578 / a)), 65, 109);
+      const anchor =
+        view === "tent"
+          ? site.camp.localToWorld(vec(0, 0.513, 0.433))
+          : chassis.localToWorld(vec(0, 1.631, -0.357));
+      const heading = direction();
       lens.position.copy(anchor);
       lens.lookAt(
         anchor
@@ -134,14 +147,32 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     lens.zoom = zoom;
     lens.updateProjectionMatrix();
     lens.updateMatrixWorld();
-    if (!sitting) {
-      const at = chassis.localToWorld(vec(0.026, 1.061, 0.113)).project(lens);
-      const x = w * (1 + at.x) * 0.5,
-        y = h * (1 - at.y) * 0.5;
-      seat.style.setProperty("--shift", clamp(0, 83 - x, w - x - 83) + "px");
-      seat.style.transform =
-        "translate(" + clamp(x, 29, w - 29) + "px," + clamp(y, 96, h - 98) + "px) translate(-50%,-50%)";
+    const at = chassis.localToWorld(vec(0.026, 1.061, 0.113)).project(lens);
+    const x = w * (1 + at.x) * 0.5,
+      y = h * (1 - at.y) * 0.5;
+    if (view === "orbit") {
+      marker(seat, clamp(x, 29, w - 29), clamp(y, 96, h - 98), w);
     }
+    if (id === "pines" && view !== "tent") {
+      const entry = site.camp.localToWorld(vec(0, 0.653, 0.907));
+      const pos = entry.clone().project(lens);
+      const tx = w * (1 + pos.x) * 0.5,
+        ty = h * (1 - pos.y) * 0.5;
+      const free =
+        pos.z > 0 &&
+        pos.z < 1 &&
+        tx > 34 &&
+        tx < w - 34 &&
+        ty > 96 &&
+        ty < h - 112 &&
+        (view === "saddle" || Math.hypot(tx - x, ty - y) > 82);
+      tent.hidden = !free;
+      if (free) marker(tent, tx, ty, w);
+    } else tent.hidden = true;
+  }
+  function marker(button, x, y, w) {
+    button.style.setProperty("--shift", clamp(0, 83 - x, w - x - 83) + "px");
+    button.style.transform = "translate(" + x + "px," + y + "px) translate(-50%,-50%)";
   }
   function pick(e) {
     const rect = canvas.getBoundingClientRect();
@@ -152,43 +183,75 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     const hit = caster
       .intersectObject(bike, true)
       .find((hit) => hit.object.visible && !hit.object.material.transparent);
+    if (view === "tent") {
+      const near = caster.intersectObject(site.body, true)[0];
+      if (near && near.distance < (hit?.distance ?? Infinity)) {
+        if (near.object.material === site.light) return () => night.click();
+        return;
+      }
+    }
+    if (id === "pines" && view !== "tent") {
+      const closest = hit?.distance ?? Infinity;
+      const canopy = caster.intersectObject(site.body, true)[0];
+      if (canopy && canopy.distance < closest) return () => tent.click();
+      const table = caster.intersectObject(site.picnic, true)[0];
+      if (table && table.distance < closest) return () => night.click();
+    }
     if (!hit) {
-      if (caster.intersectObject(woods.sign, true).length) return () => $("#next-print").click();
+      if (view !== "tent" && caster.intersectObject(woods.sign, true).length)
+        return () => $("#next-print").click();
       return;
     }
-    if (sitting && hit.object.material.map?.userData.mapPocket) return () => $("#next-print").click();
-    if (!sitting) return () => seat.click();
+    if (view === "saddle" && hit.object.material.map?.userData.mapPocket)
+      return () => $("#next-print").click();
+    if (view === "tent") return () => setView("orbit");
+    if (view === "orbit") return () => seat.click();
   }
   const move = gesture({ canvas, pinBox: $("#road-pins"), active, adjust, pick, reset });
-  function setSeat(on) {
-    sitting = on;
-    mount(on);
+  function setView(next, play = true) {
+    if (play && next !== view) {
+      const cue =
+        next === "saddle"
+          ? "standUp"
+          : next === "tent"
+            ? "enterTent"
+            : view === "tent"
+              ? "leaveTent"
+              : "standDown";
+      sound.trail(cue);
+    }
+    view = next;
+    const seated = view === "saddle",
+      sheltered = view === "tent";
+    mount(seated);
     dirty = true;
     light(air.night.value);
-    if (on) {
+    if (view !== "orbit") {
       hinted = true;
       seat.classList.remove("aim");
     }
-    body.classList.toggle("seated", on);
-    $("#road .return span").textContent = sitting ? "Step off" : "Garage";
-    seat.hidden = sitting;
-    const label = sitting ? "Step off" : "Take a seat";
-    seat.setAttribute("aria-label", label);
-    seat.querySelector("span").textContent = label;
+    body.classList.toggle("seated", seated);
+    body.classList.toggle("camping", sheltered);
+    $("#road .return span").textContent = seated ? "Step off" : sheltered ? "Leave tent" : "Garage";
+    seat.hidden = view !== "orbit";
+    tent.hidden = true;
     reset();
   }
   seat.onclick = (e) => {
-    if (!e.detail) setSeat(!sitting);
+    if (!e.detail && active()) setView("saddle");
+  };
+  tent.onclick = (e) => {
+    if (!e.detail && active() && id === "pines") setView("tent");
   };
   $("#road .return").onclick = (e) => {
-    if (sitting && active()) {
+    if (view !== "orbit" && active()) {
       e.preventDefault();
-      setSeat(false);
+      setView("orbit");
     }
   };
   function light(t) {
     air.night.value = t;
-    lantern?.(ridge.visible ? t : 0);
+    site?.illuminate(ridge.visible ? t : 0);
 
     sky.intensity = lerp(1.69, 0.517, t);
     sun.intensity = lerp(3.71, 0.86, t);
@@ -199,6 +262,7 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     glow.intensity = t * 4.25;
   }
   night.onclick = () => {
+    sound.trail("lantern");
     from = air.night.value;
     dark = !dark;
     night.setAttribute("aria-pressed", String(dark));
@@ -217,7 +281,7 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     if (rock) rock.visible = id === "rock";
     if (id === "pines" && !ridge) {
       ridge = waterfall(scene, air, software);
-      lantern = campsite(ridge, lamp, inside);
+      site = campsite(ridge, lamp, inside);
     }
     if (ridge) ridge.visible = id === "pines";
     air.sun.value.copy(id === "pines" ? vec(-0.656, 0.822, -0.89) : vec(-0.211, 0.207, -1)).normalize();
@@ -228,7 +292,7 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
   function enter() {
     id = tripKey();
     move.stop();
-    setSeat(false);
+    setView("orbit", false);
     place(id);
     roadmap($("#next-print span").textContent);
 
@@ -274,7 +338,8 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     return !fast && !flowing;
   }
   function release() {
-    if (sitting) setSeat(false);
+    if (view !== "orbit") setView("orbit", false);
+    tent.hidden = true;
     clearTimeout(timer);
     clearTimeout(flow);
     clearTimeout(hint);
@@ -289,7 +354,7 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     if (!id) return;
     id = null;
     release();
-    body.classList.remove("outdoors", "seated");
+    body.classList.remove("outdoors", "seated", "camping");
   }
   place(tripKey() || "pass");
   return {
