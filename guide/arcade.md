@@ -245,6 +245,12 @@ from 5:09 pm on the race timer. The [instruments](../docs/portfolio/arcade/car-d
 use the recorded speed, distance, gear and revs. The small temperature,
 fuel, oil and voltage gauges are decorative.
 
+The [driver's gloves](../docs/portfolio/arcade/gloves.js) wrap the rim just
+above the spokes. The curved fingers, seams and long cuffs draw on
+[race glove construction](https://www.alpinestars.com/collections/auto/products/tech-1-race-v4-gloves).
+The forearms pivot at the wrists. Steering input and front wheel angle
+set the pose in the live view and at any point in a replay.
+
 ## What runs in the browser
 
 - [Upright](../docs/portfolio/arcade/upright.js) puts a 7,136-triangle

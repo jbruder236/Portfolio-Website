@@ -14,6 +14,7 @@ import {
   rod,
   turn,
 } from "./parts.js";
+import { driverGloves } from "./gloves.js";
 import { carDash } from "./car-dash.js";
 
 function panel(base, tint, m, truck, z) {
@@ -302,10 +303,11 @@ export function carInterior(base, moving, m, spec, rpm) {
   }
   wheelPad(wheel, m, spec, deep, nissan);
 
+  const hands = driverGloves(column, wheel, m, spec);
   batch(wheel);
   return (p, time, units) => {
     dials(p, time, units);
     clock?.(time);
-    wheel.rotation.z = -p.steer * 1.14 - p.wheel * 1.68;
+    hands(p);
   };
 }

@@ -1,6 +1,7 @@
 import test from "node:test";
 import { speedScale } from "../docs/portfolio/arcade/readouts.js";
 import { mirrorU } from "../docs/portfolio/arcade/instruments.js";
+import { driverGloves } from "../docs/portfolio/arcade/gloves.js";
 import { outfit } from "../docs/portfolio/arcade/rider.js";
 import { gripWheel } from "../docs/portfolio/arcade/cabinet.js";
 import { terrainGrid, terrainRuns } from "../docs/portfolio/arcade/scenery.js";
@@ -162,6 +163,45 @@ test("rear views flip once and the pods show the correct sides of the track", ()
     assert.ok(Math.abs(mirrorU(1, u) + mirrorU(-1, 1 - u) - 1) < 1e-6);
     assert.ok(mirrorU(-1, u) > mirrorU(1, u));
     if (u > 0) for (const s of [-1, 1]) assert.ok(mirrorU(s, u) < mirrorU(s, u - 0.1));
+  }
+});
+
+test("both car cuffs stay attached to the rim through full lock and backwards seeks", () => {
+  for (const i of [0, 1, 2]) {
+    const session = new Session(i, "trial", true, ridge),
+      player = session.player;
+    const recording = new Recording(session, 12);
+    const wheel = new Group(),
+      column = new Group(),
+      rubber = new MeshLambertMaterial();
+    const move = driverGloves(column, wheel, { rubber, charcoal: rubber }, player.spec);
+    assert.equal(column.children.length, 2);
+    const grip = () => {
+      const inverse = wheel.quaternion.clone().invert();
+      return column.children.map((arm) => arm.position.clone().applyQuaternion(inverse));
+    };
+    move(player);
+    const atRest = grip(),
+      angles = [];
+    for (let j = 0; j <= 240; j++) {
+      session.time = j / 20;
+      player.steer = Math.sin((j * Math.PI) / 40);
+      player.wheel = (j < 160 ? 0.55 : 0.082) * player.steer;
+      recording.record(session);
+      move(player);
+      angles.push(wheel.rotation.z);
+    }
+    assert.ok(angles[20] < -1.98 && angles[60] > 1.98);
+    assert.ok(Math.abs(angles[180]) < 1.1);
+    for (let j = 240; j >= 0; j--) {
+      move(recording.at(j / 20).player);
+      assert.ok(Math.abs(wheel.rotation.z - angles[j]) < 1e-6);
+      for (const [n, v] of grip().entries()) {
+        assert.ok(v.distanceTo(atRest[n]) < 1e-6);
+        assert.ok(Math.abs(Math.hypot(v.x, v.y) - 0.192) < 0.012);
+        assert.ok(Math.abs(column.children[n].quaternion.length() - 1) < 1e-6);
+      }
+    }
   }
 });
 
