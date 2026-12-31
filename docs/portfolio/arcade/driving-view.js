@@ -1,18 +1,6 @@
 import * as T from "../../web/vendor/three.module.min.js";
-import {
-  box,
-  group,
-  shadow,
-  ring,
-  plane,
-  drawing,
-  lightRig,
-  finish,
-  luminous,
-  half,
-  turn,
-  seed,
-} from "./parts.js";
+import { box, group, shadow, ring, plane, drawing, lightRig, finish, luminous, half, turn } from "./parts.js";
+import { tyreEffects } from "./traces.js";
 import { support, tyres } from "./tyres.js";
 import { fleet } from "./simulation.js";
 import { angle, raceGap, RAIL } from "./circuit.js";
@@ -183,67 +171,6 @@ function place(model, p, circuit, player = false) {
   if (rider) model.pose(p);
 }
 
-// A small ring buffer leaves tyre dust on loose shoulders. Position and
-// lifetime are advanced by the simulation clock, including after a pause.
-function dustCloud(scene, road) {
-  const count = 68;
-  const pos = new T.BufferAttribute(new Float32Array(count * 3), 3);
-  const colors = new T.BufferAttribute(new Float32Array(count * 3), 3);
-  const g = new T.BufferGeometry();
-  g.setAttribute("position", pos);
-  g.setAttribute("color", colors);
-  const puff = drawing(32, 32, (c) => {
-    const fade = c.createRadialGradient(16, 16, 0, 16, 16, 16);
-    fade.addColorStop(0, "#fffa");
-    fade.addColorStop(1, "#fff0");
-    c.fillStyle = fade;
-    c.fillRect(0, 0, 32, 32);
-  });
-  const dust = new T.Points(
-    g,
-    new T.PointsMaterial({
-      size: 1.32,
-      vertexColors: true,
-      map: puff,
-      transparent: true,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-    }),
-  );
-  dust.frustumCulled = false;
-  dust.renderOrder = 5;
-  scene.add(dust);
-  const stamps = Array.from({ length: count }, () => ({ t: -2 })),
-    rnd = seed(111);
-  let next = 0,
-    previous = 0;
-  return (p, t) => {
-    if (t <= previous || t - previous > 0.26) for (const stamp of stamps) stamp.t = -2;
-    previous = t;
-    if ((p.gravel || p.slip > 0.66 || p.impact > 0.2) && p.speed > 6) {
-      const w = p.bike ? 0.09 : 0.77;
-      for (const s of [-1, 1]) {
-        const back = p.bike ? 0.71 : 1.28;
-        const at = road(p.s - back * Math.cos(p.heading), p.offset - back * Math.sin(p.heading) + w * s);
-        stamps[next] = { ...at, t, r: rnd() - 0.5, soil: p.gravel };
-        next = (next + 1) % count;
-      }
-    }
-    stamps.forEach(({ x, y, z, t: birth, r, soil }, i) => {
-      const age = t - birth;
-      if (age < 0 || age > 0.73) {
-        pos.setXYZ(i, 0, -99, 0);
-        colors.setXYZ(i, 0, 0, 0);
-        return;
-      }
-      const shine = (1 - age / 0.73) * (soil ? 0.051 : 0.044);
-      pos.setXYZ(i, x + r * age * 2, y + 0.07 + age * (1.1 + r), z + age * r);
-      colors.setXYZ(i, shine, shine * (soil ? 0.6 : 0.95), shine * (soil ? 0.29 : 1));
-    });
-    pos.needsUpdate = colors.needsUpdate = true;
-  };
-}
-
 // Project the end of the boom onto the curved road. When backing against
 // the Armco or spinning beside the pits, lift the camera and aim back at
 // the vehicle instead of passing through the buildings outside the rail.
@@ -314,7 +241,7 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
     cabin,
     course,
     vehicles = [],
-    dust,
+    traces,
     ghost,
     selected,
     reflection;
@@ -416,9 +343,10 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
       course?.dispose();
       course = buildTrack(software, circuit);
       course.surface?.prepare(renderer);
-      dust = dustCloud(course.scene, circuit.road);
+      traces = tyreEffects(course.scene, circuit);
       renderer.shadowMap.needsUpdate = true;
     }
+    traces.reset(session.player.spec);
     vehicles = [session.player, ...session.rivals].map((p, i) => {
       const model = get(p.spec);
       if (software || touch.matches)
@@ -500,7 +428,7 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
     course.sky.position.copy(camera.position);
     course.shade(vehicles);
     course.surface?.draw(renderer, camera, reduce ? 0 : session.time);
-    dust(p, session.time);
+    traces.draw(session.time);
     if (inCabinet) {
       const width = software ? 416 : Math.min(1600, Math.max(640, canvas.width));
       controls.screen.setSize(width, Math.round((width * 9) / 16));
@@ -522,6 +450,7 @@ export function drivingView(canvas, cabinet, units = speedScale(false)) {
     ready,
     choose,
     stage,
+    sample: (session) => traces.capture(session),
     race,
     showcase,
     grip(event) {

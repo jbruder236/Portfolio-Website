@@ -278,7 +278,7 @@ export function createGame(dialog, exit, cabinet) {
     const clean = session.clean;
     if (!session.time) recording.record(session);
     session.tick(input);
-    recording.record(session);
+    if (recording.record(session)) display.sample(session);
     if (clean && !session.clean) flash("Track limits · No record");
     if (session.replay) {
       const lap = session.replay;

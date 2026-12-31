@@ -319,6 +319,12 @@ fuel, oil and voltage gauges are decorative.
   under it. A motorcycle rolls onto the rounded shoulders of its tyres.
   Wheel rotation and scrub are visual and audio approximations recorded
   separately for each wheel.
+- [Tyre traces](../docs/portfolio/arcade/traces.js) add rubber to the
+  asphalt under a sliding tread. Loose ground throws dust, including
+  when only one side of the car runs wide. The clock drives each puff
+  and section of rubber, so you can pause and seek through a slide.
+  The two effects use bounded buffers of 4,096 strips and 8,192 particles.
+  Old marks can drop out on a long run. Restarting clears both.
 - The [engine](../docs/portfolio/arcade/engine.js) mixes pulses over two
   crank revolutions, intake, tyre scrub, passing engines and shift linkage.
   Four short loops cut from generated engine effects supply mechanical

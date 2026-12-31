@@ -12,6 +12,7 @@ import {
   PerspectiveCamera,
   MeshLambertMaterial,
 } from "../docs/web/vendor/three.module.min.js";
+import { tyreEffects } from "../docs/portfolio/arcade/traces.js";
 import { contact, tyres, treadHeight, support, ribbonSteps } from "../docs/portfolio/arcade/tyres.js";
 import { Recording, trackside } from "../docs/portfolio/arcade/replay.js";
 import { times, referenceClock } from "../docs/portfolio/arcade/timing.js";
@@ -740,6 +741,52 @@ test("analog wheel has a neutral zone and the pedals can swap", () => {
   }
   assert.ok(half.speed > 0 && half.speed < full.speed);
   assert.ok(half.steer > 0 && half.steer < full.steer);
+});
+
+test("only slipping treads mark the road, with no bridge dust or trails across resets", () => {
+  const scene = new Scene();
+  const fx = tyreEffects(scene, meridian);
+  const [rubber, dust] = scene.children;
+  const s = new Session(0, "trial", true, meridian);
+  const p = s.player;
+  const record = (position, offset, t) => {
+    Object.assign(p, { s: position, offset, speed: 36 });
+    s.time = t;
+    fx.capture(s);
+    fx.draw(t);
+  };
+  fx.reset(p.spec);
+  record(0, 0, 0);
+  record(1.8, 0, 0.05);
+  assert.ok(!rubber.visible && !dust.visible);
+  p.tyres[2].scrub = 1;
+  record(3.6, 0, 0.1);
+  record(5.4, 0, 0.15);
+  assert.ok(rubber.visible && dust.visible);
+  assert.equal(rubber.geometry.drawRange.count, 6);
+  assert.ok(dust.geometry.drawRange.count >= 4);
+  const samples = dust.geometry.attributes.deposit;
+  for (let i = 0; i < dust.geometry.drawRange.count; i++) assert.equal(samples.getY(i), 0);
+  fx.draw(0.01);
+  assert.ok(!rubber.visible && !dust.visible);
+  fx.draw(1.2);
+  assert.ok(rubber.visible && !dust.visible);
+  fx.draw(0.15);
+  assert.ok(rubber.visible && dust.visible);
+  s.recovery = 1.8;
+  record(6, 0, 0.2);
+  s.recovery = 0;
+  record(7.8, -2, 0.25);
+  assert.equal(rubber.geometry.drawRange.count, 6);
+  fx.reset(p.spec);
+  p.tyres[2].scrub = 0;
+  record(1889, 7.4, 0);
+  assert.ok(!dust.visible && !rubber.visible);
+  record(188, 7.4, 1);
+  assert.ok(dust.visible && !rubber.visible);
+  assert.equal(dust.geometry.drawRange.count, 2);
+  assert.ok(samples.getY(0) > 0.9 && samples.getY(1) > 0.9);
+  assert.ok([rubber, dust].every((item) => item.geometry.attributes.position.array.every(Number.isFinite)));
 });
 
 test("one pair on loose ground brakes asymmetrically, with opposite yaw on the other side", () => {

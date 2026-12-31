@@ -71,6 +71,7 @@ export class Recording {
       this.data[pos++] = w.travel;
       this.data[pos++] = w.scrub;
     }
+    return true;
   }
   at(time) {
     if (this.last < 0) return this.frame;
