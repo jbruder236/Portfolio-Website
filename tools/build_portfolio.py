@@ -66,6 +66,14 @@ FILES = (
     "portfolio/outside/evening.webp",
     "portfolio/outside/evening-tall.webp",
     "portfolio/outside/looking-in.webp",
+    *(
+        f"portfolio/outside/views/{stop}{suffix}.webp"
+        for stop in (
+            "volvo", "spark", "intake", "cooling", "rv", "before", "frame", "skin",
+            "house", "aisle", "galley", "power", "battery", "inverter", "breakers", "monitor",
+        )
+        for suffix in ("", "-tall")
+    ),
     "portfolio/evening.mp3",
     "portfolio/switches.mp3",
     "portfolio/movement.mp3",

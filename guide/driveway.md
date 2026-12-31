@@ -111,8 +111,20 @@ The exterior returns screen-sized buffers when you leave. The engine, framing
 and interior assemblies are built on demand.
 
 The [static exporter](../tools/build_portfolio.py) includes the outdoor modules
-and preview images. On devices without WebGL 2, the preview image, descriptions and navigation still work. The controls that depend on the
-renderer stay hidden.
+and preview images. On devices without WebGL 2, each stop has its own
+portrait and landscape render. The **Before**, **Frame** and **Skin** buttons
+work without a 3D renderer. Controls that need live geometry stay hidden.
+
+After changing the lighting or models, regenerate the stills with Playwright.
+The generator renders the real cameras, keeps HTML out of the images and
+stages all views in a temporary folder before replacing any public file.
+
+```sh
+python tools/render_views.py driveway details
+```
+
+Use `--channel chrome` to render with installed Chrome. The other groups
+are `garage` and `road`.
 
 Run these after [setting up the browser tests](../README.md#browser-tests).
 The optional WebKit check needs the Playwright WebKit browser as well.

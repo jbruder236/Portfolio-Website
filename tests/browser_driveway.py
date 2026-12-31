@@ -306,8 +306,17 @@ def flat(browser, url):
     page.click("#next-vehicle")
     expect(page.locator("#driveway h2")).to_contain_text("Freedom")
     page.click("#next-stop")
-    expect(page.locator("#cladding")).to_be_hidden()
+    expect(page.locator("#cladding")).to_be_visible()
     expect(page.locator("#driveway h2")).to_contain_text("Above the cab")
+    for layer in ("before", "skin", "frame"):
+        button = page.locator(f'#repair [data-layer="{layer}"]')
+        button.click()
+        expect(button).to_have_attribute("aria-pressed", "true")
+        backdrop = page.locator(".stage").evaluate("el => getComputedStyle(el).backgroundImage")
+        assert "/views/" + layer + "-tall.webp" in backdrop
+    page.set_viewport_size({"width": 1100, "height": 680})
+    backdrop = page.locator(".stage").evaluate("el => getComputedStyle(el).backgroundImage")
+    assert "/views/frame.webp" in backdrop
     page.click(".brand")
     expect(page.locator("#home .flat")).to_be_visible()
     assert not errors, errors

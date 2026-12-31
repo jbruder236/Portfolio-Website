@@ -59,11 +59,25 @@ const stops = {
     "I wrapped the dark green tile around the corner of the sink. Try the light switch and watch the reflection change in the steel and glass.",
   ],
 };
-export const frameStory = {
+// Some browsers can display renders of the model but cannot
+// turn it or operate its switches. Keep each stop useful in that case.
+const captions = {
+  driveway: "Under the hood of my Volvo 240 and inside the Coachmen I rebuilt.",
+  volvo: "The B230F is a four-cylinder redblock. Its intake runners curve along one side of the valve cover, and the exhaust manifold sits on the other.",
+  rv: "Above the windshield of my Coachmen, the plywood follows a tight curve. I had to rebuild the structure beneath the skin.",
+  aisle: "My drawing of the replacement cab-over sits on the dinette table. The battery and inverter fit under the benches.",
+  power: "The dinette hides a run of cables. One crosses the aisle, passes through the panel and climbs the wall to the ceiling light.",
+  inverter: "The Victron Phoenix 12/1200 converts the house battery’s DC power to AC. It fits under the opposite bench.",
+  breakers: "Six breakers share the enclosure with two rows of screw terminals. The wiring comes in along the bottom edge.",
+  monitor: "The switch labels line up with the contacts on the green board. Four LEDs serve as a gauge for every tank and the battery.",
+  galley: "I wrapped the dark green tile around the sink. Under the window, the pattern carries from the stove to the steel basin.",
+};
+
+const frameStory = {
   before:
     "Water got behind the skin. The plywood separated at the curved ends and the underside came apart in strips.",
   frame: stops.frame[1],
-  skin: "The trim follows the rebuilt curve. Look under the window to see where the new lower rail disappears behind the skin.",
+  skin: "The skin wraps around the new plywood ends. The thin strip of trim follows that curve all the way under the overhang.",
 };
 export const equipment = ["battery", "inverter", "breakers", "monitor"];
 const walk = {
@@ -80,6 +94,26 @@ export function outsideKey(hash = location.hash) {
   if (!/^#driveway(?:$|\/)/.test(hash)) return "";
   const key = hash.split("/").pop();
   return Object.hasOwn(stops, key) && hash === route(key) ? key : "driveway";
+}
+// Only the loading screen and the WebGL fallback use these URLs. Setting
+// a custom property alone does not fetch the picture during a live visit.
+function preview(key) {
+  const name = key === "driveway" ? "evening" : "views/" + key;
+  for (const size of ["", "-tall"]) {
+    const url = new URL("./" + name + size + ".webp", import.meta.url);
+    document.body.style.setProperty("--outside" + size, 'url("' + url.href + '")');
+  }
+}
+function frameComparison(section, note) {
+  const steps = section.querySelectorAll("#repair button");
+  function select(stage) {
+    for (const button of steps) button.setAttribute("aria-pressed", String(button.dataset.layer === stage));
+    note.textContent = frameStory[stage];
+    section.dataset.layer = stage;
+    preview(stage);
+  }
+  for (const button of steps) button.onclick = () => select(button.dataset.layer);
+  select("frame");
 }
 export function describe(section) {
   const key = outsideKey(),
@@ -99,7 +133,20 @@ export function describe(section) {
   section
     .querySelector("h2")
     .replaceChildren(title, Object.assign(document.createElement("span"), { textContent: "." }));
-  section.querySelector("p").textContent = story;
+  const note = section.querySelector("p");
+  note.setAttribute("aria-live", ["monitor", "frame"].includes(key) ? "polite" : "off");
+  if (key === "frame") frameComparison(section, note);
+  else {
+    delete section.dataset.layer;
+    preview(key);
+    note.textContent = story;
+    if (captions[key]) {
+      note.replaceChildren(
+        Object.assign(document.createElement("span"), { className: "live-note", textContent: story }),
+        Object.assign(document.createElement("span"), { className: "still-note", textContent: captions[key] }),
+      );
+    }
+  }
   const cycle = walk[type] || walk.volvo;
   const next = cycle[(cycle.indexOf(key) + 1) % cycle.length];
   const link = section.querySelector("#next-stop");

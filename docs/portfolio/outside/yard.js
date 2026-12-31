@@ -1,7 +1,7 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { park } from "../../web/street.js";
 import { vec } from "../arcade/parts.js";
-import { route, outsideKey, vehicle, equipment, frameStory } from "./notes.js";
+import { route, outsideKey, vehicle, equipment } from "./notes.js";
 import { street, reflections } from "./street.js";
 import { volvo240 } from "./volvo.js";
 import { coachmen, coachPoint, coachWidth } from "./coach.js";
@@ -101,19 +101,18 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
   $("#panel-test").onclick = () => {
     sample = (sample + 1) % readings.length;
     rv.test(sample);
-    const p = copy.querySelector("p");
+    const p = copy.querySelector(".live-note");
     p.textContent = "Sample " + (sample + 1) + " of 5. " + readings[sample];
     request();
   };
-  const layers = copy.querySelectorAll("#repair button");
   function cover(stage) {
-    for (const button of layers) button.setAttribute("aria-pressed", String(button.dataset.layer === stage));
-    copy.querySelector("p").textContent = frameStory[stage];
     rv.cover(stage);
     lightDirty = true;
     request();
   }
-  for (const button of layers) button.onclick = () => cover(button.dataset.layer);
+  for (const button of copy.querySelectorAll("#repair button")) {
+    button.addEventListener("click", () => cover(button.dataset.layer));
+  }
   cabin.onclick = () => {
     lit = !lit;
     cabin.setAttribute("aria-pressed", String(lit));
@@ -378,7 +377,6 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
     if (prev && pins.length) bearings.set(prev, { ...cameraState });
     key = outsideKey();
     sample = -1;
-    copy.querySelector("p").setAttribute("aria-live", ["monitor", "frame"].includes(key) ? "polite" : "off");
     type = vehicle(key);
     model = models[type];
     gestures.stop();
@@ -414,7 +412,7 @@ export function outdoors({ roomAtlas, canvas, renderer, software, sound, reduce,
     if (engine && type !== "volvo") motor(false);
     volvo.select(key, animating);
     rv.select(key, animating);
-    if (key === "frame") cover("frame");
+    if (key === "frame") cover(copy.dataset.layer || "frame");
     coupe.visible = type !== "rv";
     volvo.root.visible = type !== "rv";
     rv.root.visible = type !== "volvo" || animating;
