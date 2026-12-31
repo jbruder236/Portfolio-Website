@@ -1,3 +1,4 @@
+import { benchKit } from "./supplies.js";
 import { controller, printBoards } from "./controller.js";
 import { diecast } from "../web/street.js";
 import { PI, TAU, paint, randomSequence } from "../web/model.js";
@@ -155,6 +156,7 @@ function stonecrop(m) {
 }
 export function fitOut(m) {
   controller(m);
+  benchKit(m);
   diecast(m);
   stonecrop(m);
   const { box, rod, ring, pipe, group, oval, panel, surface } = m;

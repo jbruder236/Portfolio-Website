@@ -126,7 +126,7 @@ export function createModel(draft = false) {
 
   function group(at, rotation, build, scale = 1) {
     const parent = world;
-    const size = typeof scale === "number" ? vec(scale,scale,scale) : pos(scale);
+    const size = typeof scale === "number" ? vec(scale, scale, scale) : pos(scale);
     world = new T.Matrix4().compose(pos(at), q(rotation), size).premultiply(parent);
     build();
     world = parent;

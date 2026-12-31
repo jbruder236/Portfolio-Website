@@ -209,6 +209,19 @@ def phone(browser, url):
     expect(door).to_be_visible(timeout=20000)
     expect(door).to_have_attribute("style", inside)
 
+    # The pair of drivers and the label printer share a shortcut to the
+    # wiring under the dinette. No extra marker floats above the worktop.
+    page.locator("#garage").press("Home")
+    finger("Start", (92, 402))
+    finger("Move", (141, 395))
+    finger("Move", (191, 387))
+    finger("End")
+    page.screenshot(path=RESULTS / "driveway-tools.png")
+    page.touchscreen.tap(186, 395)
+    stop(page, "power")
+    page.go_back()
+    expect(page.locator("#home")).to_be_visible()
+
     # Turn to the car on the sill. A drag that starts on the miniature
     # must keep exploring. A deliberate tap goes straight to the engine.
     page.locator("#garage").press("Home")

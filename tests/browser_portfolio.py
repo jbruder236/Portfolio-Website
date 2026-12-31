@@ -324,6 +324,12 @@ def touch(browser, url):
     page.touchscreen.tap(200, 657)
     expect(sound).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#home")).to_be_visible()
+    # Tap the physical Pi, well below the portrait monitor marker.
+    page.touchscreen.tap(198, 487)
+    expect(page.locator("#lights")).to_be_visible()
+    expect(page.locator("#rig-view")).to_have_text("See monitor")
+    page.locator("#lights .return").tap()
+    expect(page.locator("#home")).to_be_visible()
     send("Start", (100, 300), (260, 300))
     send("Move", (60, 300), (300, 300))
     send("End")

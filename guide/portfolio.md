@@ -25,7 +25,7 @@ at the top of the screen.
 | Portrait monitor or Pi | Tap a band to hear it in isolation and watch its color take over the bench. | `#lights` |
 | Upright in the aisle or little CRT | [Inspect the conversion and drive Garage Seven](arcade.md). | `#arcade` |
 | Notebook on the green cutting mat | Enter up to nine letters. Sort the rotations, rank the bytes, pack them and decode the word. | `#compression` |
-| Open garage door | [Explore the Volvo and the RV rebuild](driveway.md). | `#driveway` |
+| Open garage door or the tools next to the CRT | [Explore the Volvo and the RV rebuild](driveway.md). | `#driveway` |
 | Three framed prints | [Take the loaded trail bike to the mountains, sandstone arch or falls](road.md). | `#road` |
 | Bikes | Read about James. | `#about` |
 | Mail by the back door | Get in touch. | `#contact` |

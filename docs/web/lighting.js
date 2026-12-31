@@ -427,6 +427,8 @@ const fragment = `
         soft+=vec3(1.,.63,.305)*(.13+.49*cone)*(.47+.68*max(0.,dot(n,normalize(lamp))))/(.085+dot(lamp,lamp));
         vec3 porch=vec3(.747,2.16,3.966)-p;
         soft+=vec3(1.,.59,.24)*.32/(.12+dot(porch,porch));
+        vec3 handTools=vec3(1.65,1.636,-1.142)-p;
+        soft+=vec3(.985,.78,.55)*(.11+.19*max(.0,dot(n,normalize(handTools))))/(.13+dot(handTools,handTools));
         vec3 boards=vec3(-1.82,1.94,2.91)-p;
         soft+=vec3(.59,.82,1.)*.38/(.12+dot(boards,boards));
       }
@@ -526,6 +528,17 @@ const fragment = `
         direct=(direct+vec3(.047,.086,.123)*base*worktop)*factor/(1.-.27*worktop);
         desk*=factor;
         beam*=factor;
+      }
+      if(furnished && kind==MAT_TIMBER && y>.92 && y<.938 && x>1.46 && z<-.174){
+        vec2 v=p.xz;
+        float matte=contact(v, vec3(1.759,-1.316,.418), vec2(.058,.086));
+        matte*=contact(v,vec3(1.779,-1.026,.544),vec2(.036,.047));
+        matte*=contact(v,vec3(1.687,-1.556,.391),vec2(.091,.128));
+        matte*=contact(v,vec3(1.588,-1.13,0.),vec2(.034,.164));
+        matte*=contact(v,vec3(1.689,-.486,.451),vec2(.146,.194));
+        direct*=matte;
+        beam*=matte;
+        desk*=matte;
       }
       if(kind==MAT_MAT) {
         direct*=.55+.45*vis;

@@ -55,6 +55,7 @@ const targets = {
 };
 // Small copies of the three prints are pinned above the notebook.
 const postcards = new Box3(new Vector3(2.02, 1.483, 2.739), new Vector3(2.08, 1.805, 3.641));
+const tools = new Box3(new Vector3(1.563, 0.928, -1.604), new Vector3(1.906, 1.168, -0.876));
 const controller = new Box3(new Vector3(1.68, 0.918, 0.403), new Vector3(1.856, 0.973, 0.667));
 // Retain the little CRT as a second way to find the cabinet on the far side.
 const headphones = new Box3(new Vector3(0.647, 0.827, 1.116), new Vector3(0.964, 1.068, 1.317));
@@ -266,6 +267,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
       if (note.z < 3.039) return document.querySelector('[data-project="road"]');
       return document.querySelector(note.z < 3.341 ? "#print-rock" : "#print-pines");
     }
+    if (raycaster.ray.intersectsBox(tools)) return document.querySelector("#rv-wiring");
     if (raycaster.ray.intersectsBox(controller)) return document.querySelector('[data-project="lights"]');
     if (raycaster.ray.intersectsBox(headphones)) return document.querySelector("#sound");
     if (raycaster.ray.intersectsBox(diecast)) return document.querySelector("#model-240");
