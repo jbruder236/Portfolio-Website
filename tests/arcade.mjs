@@ -671,6 +671,15 @@ test("lap-by-lap splits compare to the incoming best, even if the last lap is in
   assert.equal(result.match(/data-improved/g).length, 3);
 });
 
+test("the finish sheet names the leader or the next vehicle and gives a gap", () => {
+  const s = new Session(0, "race", true, ridge);
+  s.player.finished = s.time = 230;
+  s.rivals[0].s = 2 * ridge.length - 17.6;
+  assert.match(times(s), /17.6 m ahead of <strong>Volvo 240/);
+  s.rivals[0].finished = 229.862;
+  assert.match(times(s), /0.138 s behind <strong>Volvo 240/);
+});
+
 test("both arcade firmware mappings use one edge per button press", () => {
   for (const [profile, start, view, down, up] of [
     ["menu", 0, 1, 12, 13],

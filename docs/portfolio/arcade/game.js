@@ -742,6 +742,7 @@ export function createGame(dialog, exit, cabinet) {
       dialog.focus({ preventScroll: true });
       const destination = nissan ? "Driveway" : "Cabinet";
       dialog.querySelector(".leave span").textContent = destination;
+      dialog.querySelector('.choices [data-action="exit"]').textContent = destination;
       for (const link of dialog.querySelectorAll('[data-action="exit"]'))
         link.setAttribute("aria-label", (link.title = "Back to " + destination.toLowerCase()));
       choose(nissan ? fleet.findIndex((spec) => spec.id === "z31") : remembered, false);

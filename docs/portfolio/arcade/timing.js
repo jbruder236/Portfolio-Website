@@ -64,6 +64,33 @@ export function times(session, best, reference) {
     "</span>" +
     (race ? "<b>Total &nbsp;" + stopwatch(session.time) + "</b>" : "") +
     "</div>";
+  const first = session.rivals
+    .filter((p) => p.finished && p.finished < session.time)
+    .sort((a, b) => a.finished - b.finished)[0];
+  if (race && first) {
+    html +=
+      '<div class="race-margin">+' +
+      (session.time - first.finished).toFixed(3) +
+      " s behind <strong>" +
+      first.spec.make +
+      " " +
+      first.spec.name +
+      "</strong></div>";
+  } else if (race && session.player.finished && session.rivals.length) {
+    const second = session.rivals.reduce((a, b) => (a.s > b.s ? a : b));
+    const metres = Math.max(0, session.circuit.length * session.laps - second.s);
+    const lead = second.finished
+      ? (second.finished - session.time).toFixed(3) + " s"
+      : metres.toFixed(1) + " m";
+    html +=
+      '<div class="race-margin">' +
+      lead +
+      " ahead of <strong>" +
+      second.spec.make +
+      " " +
+      second.spec.name +
+      "</strong></div>";
+  }
   session.lapHistory.forEach((lap, n) => {
     const record = lap.clean && best?.time === lap.time && (!reference || lap.time < reference.time);
     const delta = lap.clean && reference;

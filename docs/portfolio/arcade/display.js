@@ -82,7 +82,7 @@ export function buildDisplay(dialog, units) {
          ${tiltSwitch()}
        </div>
        <div>
-       ${button("start", "Start race", icon("drive") + "Start race <kbd>SPACE</kbd>", "race-start")}
+       ${button("start", "Start race", icon("drive") + "<span>Start race</span><kbd>SPACE</kbd>", "race-start")}
        </div>
        <div class="record" aria-live="polite"></div>
      </div>
@@ -136,6 +136,8 @@ export function buildDisplay(dialog, units) {
      <div class="sheet" role="group" aria-labelledby="sheet-title">
        <div class="garage-kicker venue"></div>
        <h2 id="sheet-title" tabindex="-1"></h2>
+       <canvas class="pause-map" width="456" height="400" aria-label="Race positions on the circuit"></canvas>
+       <div class="pause-status"><strong></strong><em></em><b></b></div>
        <div class="result"></div>
        <div class="track-list">
          ${circuits
@@ -171,10 +173,10 @@ export function buildDisplay(dialog, units) {
        </div>
        <div class="choices">
          ${button("resume", "Resume race", "Resume", "race-start")}
+         ${button("restart", "Restart race", "Restart")}
          ${button("recover", "Recover vehicle", "Recover")}
-         ${button("restart", "Restart race", "Race again")}
          ${button("review", "Watch replay", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8Z"/></svg>Replay', "review-choice")}
-         ${button("select", "Choose vehicle", "My garage")}
+         ${button("select", "Choose vehicle", "Vehicles")}
          ${button("closeHelp", "Back to selection", "Got it", "race-start")}
          ${button("exit", "Return to cabinet", "Exit")}
        </div>
@@ -208,8 +210,7 @@ export function buildDisplay(dialog, units) {
       keys(lever, "Shift − / +") +
       keys(view, "View") +
       keys(start, "Pause");
-    $(".pad-info output").textContent =
-      "Controller connected. " + throttle + " accelerates. " + brake + " brakes. Use " + lever + " to shift.";
+    $(".pad-info output").textContent = throttle + " gas · " + brake + " brake · " + lever + " shift";
     $(".pad-info button").setAttribute("aria-pressed", String(swap));
   }
   function showUnits() {
@@ -221,11 +222,16 @@ export function buildDisplay(dialog, units) {
   }
   showUnits();
   const drawMap = courseMap($(".course-map canvas"));
+  const drawPauseMap = courseMap($(".pause-map"));
   function venue(track) {
     $(".venue").innerHTML = track.name + " <i></i> " + distance(track);
   }
   function select(i, mode, auto, best, track) {
     venue(track);
+    const action = $('.driver [data-action="start"]');
+    const caption = mode === "trial" ? "Start time trial" : "Start race";
+    action.title = action.querySelector("span").textContent = caption;
+    action.setAttribute("aria-label", caption);
     const v = fleet[i];
     $(".preparing > div").innerHTML =
       routeIcon(track) +
@@ -318,9 +324,29 @@ export function buildDisplay(dialog, units) {
                 ? "Lap complete"
                 : session.place === 1
                   ? "First place"
-                  : "Finished " + ["", "1st", "2nd", "3rd", "4th"][session.place];
-    $('.choices [data-action="recover"]').hidden = state !== "pause" || !session?.time || !!session.recovery;
-    $(".review-choice").hidden = !session || session.time < 0.5;
+                  : ["", "1st", "2nd", "3rd", "4th"][session.place] + " place";
+    const recover = $('.choices [data-action="recover"]');
+    const noReset = state !== "pause" || !session?.time || !!session.recovery;
+    recover.hidden = noReset;
+    const noFilm = !session || session.time < 0.5;
+    $(".review-choice").hidden = noFilm;
+    $(".choices").classList.toggle("no-reset", noReset);
+    $(".choices").classList.toggle("no-film", noFilm);
+    if (state === "pause" || state === "finish") {
+      const trial = session.mode === "trial";
+      const retry = $('.choices [data-action="restart"]');
+      retry.textContent = state === "pause" ? "Restart" : trial ? "Another lap" : "Race again";
+      retry.setAttribute("aria-label", (retry.title = trial ? "Restart time trial" : "Restart race"));
+    }
+    if (state === "pause") {
+      drawPauseMap(session);
+      const { player, time, lapStart, place, laps, splits, clean } = session;
+      $(".pause-status strong").textContent = player.spec.name;
+      $(".pause-status em").textContent =
+        laps > 1 ? "P" + place + " · Lap " + (splits.length + 1) + "/" + laps : "Time trial";
+      $(".pause-status b").textContent = stopwatch(time - lapStart);
+      $(".pause-status b").classList.toggle("invalid", !clean);
+    }
     if (state === "finish") $(".result").innerHTML = times(session, best, reference);
     if (state === "tracks") $(".venue").textContent = "Garage Seven";
     $(".overlay").scrollTop = 0;

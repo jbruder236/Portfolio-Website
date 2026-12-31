@@ -393,6 +393,7 @@ def mobile(browser, url):
     page.locator('[data-mode="trial"]').tap()
     page.wait_for_timeout(430)
     shot(page, "phone-picker")
+    expect(page.locator(".driver .race-start")).to_contain_text("Start time trial")
     click(page, "start")
     state(page, "drive")
     expect(page.locator(".rank")).to_be_hidden()
@@ -450,6 +451,9 @@ def mobile(browser, url):
     shot(page, "phone-driver")
     click(page, "pause")
     state(page, "pause")
+    expect(page.locator(".pause-map")).to_be_visible()
+    expect(page.locator(".pause-status")).to_contain_text("ST4")
+    expect(page.locator(".pause-status")).to_contain_text("Time trial")
     original = page.locator(".speedometer small").text_content()
     click(page, "units")
     updated = "mph" if original == "km/h" else "km/h"

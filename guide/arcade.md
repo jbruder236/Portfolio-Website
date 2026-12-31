@@ -33,7 +33,7 @@ Select **Play Garage Seven**. Drag the vehicle to rotate it. Tap a name in the
 strip, scroll sideways to the bikes, or use ← and → or the number keys 1–7.
 Tap the circuit name or press L to see the routes. Choose **Circuit race** for
 two laps or **Time trial** for a standing lap against your best ghost. Select
-**Start race** or press Space.
+**Start race** or **Start time trial**, or press Space.
 
 The 300ZX and motorcycles start in manual. The Volvo and Ranger start in
 automatic. Select **Shifts** to change the gearbox for this vehicle. In
@@ -84,6 +84,10 @@ The two bars show gas and brake pressure.
   Start plays or pauses. The shift controls skip through the recording
   and the view button returns to the timing sheet or pause menu.
 - With reduced motion enabled, the replay opens paused in chase view.
+
+The pause map shows the field when you stopped. **Vehicles** takes you
+back to the turntable. **Driveway** or **Cabinet** returns to where you
+entered the game.
 
 At the flag the timing sheet includes each lap and its three sector times
 in seconds. With an existing best, the signed number below each sector

@@ -2515,14 +2515,6 @@ body.launching {
 #game[data-state="pause"] .how .phone-help + .phone-help {
   display: none;
 }
-#game[data-state="pause"] .choices {
-  column-gap: min(3.45vw, 20px);
-}
-#game[data-state="pause"] .overlay,
-#game[data-state="finish"] .overlay {
-  background: linear-gradient(107deg, #06070cf5 20%, #06070cc9 64%, #06070c8a);
-  backdrop-filter: blur(9px);
-}
 #game[data-state="finish"] .wash,
 #game[data-state="pause"] .wash {
   background: #06070c25;
@@ -2836,4 +2828,160 @@ body.launching {
   #game.cabinet-view:not(.tilting) :is(.speedometer, .course-map) {
     bottom: calc(max(14px, 3vh, env(safe-area-inset-bottom)) + clamp(55px, 16vw, 91px) + clamp(40px, 9vw, 64px) + 14px);
   }
+}
+
+/* Use the paused scene as the background. Keep the current field and lap
+   beside the controls, with the route set clear of the timing text. */
+#game:not([data-state="pause"]) :is(.pause-map,.pause-status) {display:none}
+#game:is([data-state="pause"],[data-state="finish"]) .sheet {
+  width:min(90vw,560px);
+  position:relative;
+}
+#game:is([data-state="pause"],[data-state="finish"]) .overlay {
+  background:linear-gradient(103deg,#080910fa 3%,#080911eb 42%,#0809119c 69%,#08091142);
+  backdrop-filter:blur(4px);
+}
+#game .pause-map {
+  position:absolute;
+  width:min(22%,12vh);
+  right:0;
+  top:0;
+  height:auto;
+  pointer-events:none;
+}
+#game .pause-status {
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  column-gap:1em;
+  padding-block:.81em;
+  font:650 clamp(14px,2.05vw,18px)/1.4 DM,sans-serif;
+  border-block:1px solid #fff3;
+  margin-bottom:1.15em;
+}
+#game .pause-status b {
+  font:700 1.16em/1.4 Space,sans-serif;
+  letter-spacing:-.035em;
+  font-variant-numeric:tabular-nums;
+}
+#game .pause-status em {
+  font-style:normal;
+  color:#d6d6dd;
+  white-space:nowrap;
+}
+#game .pause-status .invalid {text-decoration:line-through #ff783b 2px}
+#game[data-state="pause"] .how .preferences {
+  justify-content:space-between;
+  gap:6px;
+  margin-top:clamp(8px,2vh,20px);
+  font-size:15px;
+}
+#game[data-state="pause"] .preferences .unit-pref { min-height:42px; }
+#game .how p.pad-info {font-size:14px;line-height:1.38;margin-top:7px}
+#game .pad-info output {font:inherit;}
+#game .pad-info button {margin-left:7px}
+#game[data-state="pause"] .how .phone-help { margin-top:0; }
+#game[data-state="pause"].tilting .how .phone-help {display:none;}
+#game[data-state="pause"].tilting .how .phone-help+.phone-help {display:block;}
+#game:is([data-state="pause"],[data-state="finish"]) .choices {
+  display:grid;
+  grid-template-columns:repeat(12,minmax(0,1fr));
+  gap:6px 10px;
+  margin-top:clamp(14px,3.2vh,30px);
+}
+#game:is([data-state="pause"],[data-state="finish"]) .choices button {
+  padding:0 3px;
+  min-height:46px;
+  grid-column:span 3;
+  font-size:clamp(13px,3.65vw,16px);
+}
+#game:is([data-state="pause"],[data-state="finish"]) .choices button[hidden] {display:none}
+#game[data-state="pause"] .choices.no-reset button {grid-column:span 4}
+#game[data-state="finish"] .choices button,
+#game[data-state="pause"] .choices button:is(.race-start,.review-choice) {grid-column:span 6}
+#game[data-state="pause"] .choices.no-film button.race-start {grid-column:1 / -1}
+#game .choices .review-choice {
+  order:-1;
+  color:white;
+  border:1px solid #fff5;
+  border-radius:28px;
+  background:#101018a3;
+}
+#game .choices .review-choice:hover { border-color:var(--accent) }
+#game[data-state="finish"] .choices button[data-action="restart"] { order:-2 }
+#game[data-state="finish"] #sheet-title {font-size:clamp(35px,min(11.4vw,7.6vh),72px)}
+#game .result-heading {align-items:center}
+#game .race-margin {
+  color:#f0c796;
+  margin-top:.66em;
+  font:620 clamp(13px,1.55vw,16px) DM,sans-serif;
+}
+#game .race-margin strong {color:#fffaf1}
+@media (min-width:1010px){
+  #game:is([data-state="pause"],[data-state="finish"]) .sheet {
+    margin-left:5vw;
+    width:min(50vw,600px);
+  }
+}
+@media (max-height:720px){
+  #game[data-state="pause"] #sheet-title {font-size:clamp(29px,7.8vh,48px);margin:6px 0 10px;}
+  #game .pause-status {padding-block:.4em;margin-bottom:.5em;font-size:14px}
+  #game[data-state="pause"] .how .preferences {margin-top:6px}
+  #game:is([data-state="pause"],[data-state="finish"]) .choices {margin-top:11px;row-gap:3px;}
+  #game:is([data-state="pause"],[data-state="finish"]) .choices button {min-height:41px;}
+}
+@media (max-width: 760px) {
+  #game:is([data-state="pause"],[data-state="finish"]) .overlay {
+    background:linear-gradient(0deg,#090a11f5 10%,#090a11de 66%,#090a1178);
+  }
+  #game .pause-map {top:10px}
+  #game .pause-status {column-gap:.5em}
+}
+@media (max-width:360px) {
+  #game .pause-status {font-size:13px}
+  #game:is([data-state="pause"],[data-state="finish"]) .choices {column-gap:5px}
+  #game .pause-map {top:21px;}
+}
+@media (max-height:480px){
+  #game[data-state="pause"] .sheet{width:min(100%,588px)}
+  #game[data-state="pause"] .how .phone-help,
+  #game[data-state="pause"].tilting .how .phone-help+.phone-help {display:none}
+  #game[data-state="pause"] .pause-map {width:64px;top:-7px}
+  #game[data-state="pause"] #sheet-title {margin:2px 0 6px}
+  #game:is([data-state="pause"],[data-state="finish"]) .choices button {min-height:37px}
+  #game .race-margin {margin-top:3px}
+}
+@media (max-height:530px) and (orientation:landscape) {
+  #game[data-state="finish"] .sheet {
+    display:grid;
+    width:min(100%,808px);
+    grid-template-columns:minmax(172px, .9fr) minmax(263px, 1.35fr);
+    grid-template-rows: auto auto auto;
+    column-gap:min(6vw,48px);
+    align-items:center;
+  }
+  #game[data-state="finish"] .result {
+    grid-area:1 / 2 / 4 / 3;
+    align-self:center;
+    padding-left:2.8vw;
+    border-left:1px solid #fff4;
+  }
+  #game[data-state="finish"] #sheet-title {
+    align-self:start;
+    font-size:clamp(25px,min(5.8vw,11vh),48px);
+    margin:6px 0 0;
+  }
+  #game[data-state="finish"] .venue { align-self:end; }
+  #game[data-state="finish"] .choices {align-self:end;column-gap:6px}
+  #game[data-state="finish"] .choices button {font-size:clamp(12px,2vw,16px);}
+  #game[data-state="finish"] .result-heading {font-size:clamp(12px,1.9vw,16px)}
+  #game[data-state="finish"] .lap-heading {font-size:clamp(14px,2.1vw,18px)}
+  #game[data-state="finish"] .sector-results {font-size:clamp(11px,1.67vw,14px)}
+  #game[data-state="finish"] .reference-time {font-size:13px}
+  #game[data-state="finish"] .lap-entry {margin-top:9px;padding-top:8px}
+}
+@media (max-height:530px) and (max-width:615px) and (orientation:landscape) {
+  #game[data-state="finish"] .sheet {column-gap:3.3vw}
+  #game[data-state="finish"] .sheet .venue {letter-spacing:0;font-size:9px}
+  #game[data-state="finish"] .sheet .venue i {width:12px}
 }
