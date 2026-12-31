@@ -49,9 +49,9 @@ kerb. Start feeding in throttle as you open the steering. If you run wide,
 back off and use less lock so the front tyres can grip again. A hard turn
 under power can break the rear loose.
 
-Try **Driver view** with C or the camera button. The tachometer and
-speedometer follow engine and wheel speed. The car mirror shows the track
-behind you. On the bikes, use landscape mode to see the two mirrors.
+Try **Driver view** with C or the camera button. Watch the speedometer
+and the shift lights through the wheel. Check behind you in the centre
+mirror or, on a motorcycle, in the pair above the grips.
 
 The three marks under the clock show your sectors at the overhead gates. Green beats your
 previous best at that split. Orange means you have time to find. A struck
@@ -214,6 +214,17 @@ The Ducati's two gauges sit at different heights. The KTM gets a
 Additional shift lights and readouts are game instruments. The analog
 bikes use mph and the KTM uses km/h. Both rear-view pods sample one
 rear camera, with a small overlap directly behind the bike.
+
+The [car interiors](../docs/portfolio/arcade/car-interior.js) take their
+shapes from period examples. The [1991 Volvo 240](https://bringatrailer.com/listing/1991-volvo-240-27/)
+has a quartz clock on the left. The [1986 300ZX](https://bringatrailer.com/listing/1986-nissan-300zx-25/)
+inspired the green digital dash and rising tachometer. A column shifter
+and four small gauges frame the speedometer in the
+[1999 Ranger](https://bringatrailer.com/listing/1999-ford-ranger-17/).
+Trim and switches are interpretations for the game. The clocks advance
+from 5:09 pm on the race timer. The [instruments](../docs/portfolio/arcade/car-dash.js)
+use the recorded speed, distance, gear and revs. The small temperature,
+fuel, oil and voltage gauges are decorative.
 
 ## What runs in the browser
 

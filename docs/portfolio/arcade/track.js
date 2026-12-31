@@ -794,6 +794,7 @@ export function buildTrack(software, circuit) {
   return {
     scene,
     sky,
+    sun,
     bulbs,
     shade: shadows.pose,
     surface,

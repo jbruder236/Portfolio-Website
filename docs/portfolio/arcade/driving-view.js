@@ -514,7 +514,7 @@ export function drivingView(canvas, cabinet) {
         cabin = instruments(p.spec, environment, software);
       }
       cabin.rear(renderer, course, at, yaw, pitch, session.time, camera.aspect);
-      render(course.scene, () => cabin.draw(renderer, p, size, reduce));
+      render(course.scene, () => cabin.draw(renderer, p, size, reduce, session.time, course.sun, camera));
     } else render(course.scene);
     return listener;
   }
