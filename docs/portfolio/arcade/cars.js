@@ -1,4 +1,5 @@
 import * as T from "../../web/vendor/three.module.min.js";
+import { wheel, wheelHouse } from "./wheels.js";
 import {
   group,
   box,
@@ -7,12 +8,10 @@ import {
   ring,
   rod,
   hose,
-  lathe,
   extrude,
   plane,
   mesh,
   batch,
-  turn,
   half,
   finish,
   drawing,
@@ -177,90 +176,6 @@ export function badge(parent, x, y, z, w, h, title, fg, bg, back = false) {
   const panel = plane(parent, finish(0xffffff, 0.36, 0.15, { map }), x, y, z, w, h);
   if (back) panel.rotation.y = Math.PI;
   return panel;
-}
-
-function wheel(m, r, type) {
-  const w = group(),
-    rubber = group(w);
-  const rim = type === "pickup" ? 0.205 : 0.19;
-  lathe(
-    rubber,
-    m.rubber,
-    0,
-    0,
-    0,
-    [
-      [rim - 0.01, -0.09],
-      [r - 0.056, -0.114],
-      [r - 0.021, -0.105],
-      [r - 0.005, -0.09],
-      [r, -0.063],
-      [r, 0.063],
-      [r - 0.005, 0.09],
-      [r - 0.021, 0.105],
-      [r - 0.056, 0.114],
-      [rim - 0.01, 0.09],
-      [rim - 0.01, -0.09],
-    ],
-    40,
-  );
-  rubber.rotation.x = half;
-  for (const s of [-1, 1]) {
-    ring(w, m.trim, 0, 0, 0.111 * s, rim + 0.05, 0.0035, 40, 5);
-    ring(w, m.rubber, 0, 0, 0.102 * s, rim + 0.018, 0.013, 40, 6);
-  }
-  for (let i = -1; i <= 1; i++) ring(w, m.black, 0, 0, i * 0.042, r, 0.0028, 40, 4);
-  disc(w, m.black, 0, 0, 0, rim, 0.172, 40);
-  disc(w, m.rotor, 0, 0, 0.088, rim - 0.027, 0.007, 40);
-  ring(w, m.chrome, 0, 0, 0.105, rim, 0.011, 40);
-  if (type !== "coupe") ring(w, m.rim, 0, 0, 0.097, rim - 0.014, 0.018, 40);
-  disc(w, m.rim, 0, 0, 0.121, 0.054, 0.043, 24);
-  if (type === "coupe") {
-    // Flat, turned face with a dozen rectangular vents and five lug pockets.
-    disc(w, m.black, 0, 0, 0.096, 0.177, 0.006, 48);
-    ring(w, m.rim, 0, 0, 0.114, 0.183, 0.009, 48, 6);
-    disc(w, m.rim, 0, 0, 0.108, 0.148, 0.024, 48);
-    ring(w, m.chrome, 0, 0, 0.122, 0.147, 0.004, 48, 6);
-    for (let i = 0; i < 12; i++) {
-      const slot = group(w);
-      slot.rotation.z = (i * turn) / 12;
-      box(slot, m.rim, 0, 0.164, 0.109, 0.012, 0.048, 0.024);
-    }
-    for (let i = 0; i < 5; i++) {
-      const pocket = group(w);
-      pocket.rotation.z = (i * turn) / 5;
-      disc(pocket, m.rotor, 0, 0.079, 0.121, 0.038, 0.009, 10);
-      disc(pocket, m.rubber, 0, 0.081, 0.127, 0.033, 0.004, 10);
-    }
-    disc(w, m.black, 0, 0, 0.142, 0.029, 0.007, 24);
-  }
-  const count = type === "coupe" ? 0 : type === "sedan" ? 14 : 5;
-  for (let i = 0; i < count; i++) {
-    const a = group(w);
-    a.rotation.z = (i * turn) / count;
-    const spoke = box(a, m.rim, 0, 0.106, 0.117, type === "pickup" ? 0.063 : 0.027, 0.146, 0.021);
-    spoke.rotation.x = -0.095;
-    if (type === "pickup") {
-      box(a, m.rotor, 0, 0.133, 0.124, 0.024, 0.072, 0.008);
-      box(a, m.chrome, 0.023, 0.117, 0.128, 0.008, 0.119, 0.007);
-    }
-  }
-  if (type === "sedan") disc(w, m.rim, 0, 0, 0.124, 0.109, 0.016, 32, 0.091);
-  for (let i = 0; i < 5; i++) {
-    const a = (turn * i) / 5;
-    disc(
-      w,
-      type === "coupe" ? m.chrome : m.black,
-      Math.cos(a) * 0.04,
-      Math.sin(a) * 0.04,
-      0.142,
-      0.008,
-      0.008,
-      6,
-    );
-  }
-  disc(w, m.trim, 0, 0, 0.144, 0.023, 0.01, 24);
-  return batch(w);
 }
 
 // Keep painted panels, rubber seals, the lamp housings and chrome on the
@@ -533,8 +448,7 @@ function lower(parent, m, d) {
         return [s * (w + 0.002), r + (well + 0.009) * Math.sin(a), z - (well + 0.009) * Math.cos(a)];
       });
       hose(parent, truck ? m.trim : m.body, points, truck ? 0.024 : 0.012, false, 28);
-      rod(parent, m.black, [s * (w - 0.295), r, z], [s * (w - 0.255), r, z], well + 0.014, 36);
-      box(parent, m.rubber, s * (w - 0.086), r - 0.101, z - well - 0.033, 0.181, 0.239, 0.023, 0.007);
+      wheelHouse(parent, m, d, s, z, base, well);
     }
     for (const [from, to] of [
       [-l, -axle - well],

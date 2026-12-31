@@ -220,6 +220,14 @@ ratios, handling, opponents and synthesized motor sounds are creative choices
 for play. The vehicle list reflects the owner's garage. No commercial game
 software, music or game assets are required.
 
+The [wheel models](../docs/portfolio/arcade/wheels.js) use turned sections
+and open vents. The [1986 non-turbo Z31](https://www.xenonzcar.com/z31/z31donotuse/Wheels.html)
+has twelve slots around a five-point centre cap. The [Volvo covers](https://hubcapmike.com/89-93-volvo-240-series-hubcaps-14-inch/)
+have a domed centre. The Ranger wears the silver steel wheels shown on
+[page 18 of Ford's brochure](https://www.therangerstation.com/resources/pdf_documents/1999_ford_ranger_brochure.pdf#page=18).
+The tread and tyre lettering are drawn onto the sidewalls and shoulders
+in code. The wheelhouses stop above the road, even in the floor reflection.
+
 The [ST4 bodywork](../docs/web/tourer.js) is shared across the garage,
 showroom and track. The [2001 ST4 gallery](https://bringatrailer.com/listing/2001-ducati-st4-4/)
 helped shape the shoulder vents, scalloped tank and offset projector.

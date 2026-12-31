@@ -60,6 +60,34 @@ def shot(page, name):
     page.screenshot(path=RESULTS / f"arcade-{name}.png")
 
 
+def car_clearance(page):
+    # Use real canvas textures and the same geometry that goes to the GPU.
+    # The reflection makes even a small extension below the floor visible.
+    reports = page.evaluate("""async () => {
+        const { Box3 } = await import("./web/vendor/three.module.min.js");
+        const { car } = await import("./portfolio/arcade/cars.js");
+        const { fleet } = await import("./portfolio/arcade/simulation.js");
+        const { tyres } = await import("./portfolio/arcade/tyres.js");
+        const lowest = obj => new Box3().setFromObject(obj, true).min.y;
+        return fleet.filter(spec => spec.kind !== "bike").map(spec => {
+          const {body, wheels} = car(spec);
+          const contact = tyres(spec);
+          const errors = wheels.map(({hub,rotor,front}, i) => {
+            const patch = contact[i];
+            hub.rotation.y = front ? 0.48 : 0;
+            rotor.rotation.x = 0.325;
+            return Math.max(Math.abs(hub.position.x + patch.across),
+              Math.abs(hub.position.z - patch.forward), Math.abs(lowest(hub)));
+          });
+          return {name: spec.name, floor: lowest(body), errors};
+        });
+    }""")
+    assert len(reports) == 3
+    for item in reports:
+        assert item["floor"] > 0.05, item
+        assert len(item["errors"]) == 4 and max(item["errors"]) < 0.001, item
+
+
 def desktop(browser, url):
     page, errors = capture(browser, url, False)
     garage = page.locator("#garage")
@@ -260,6 +288,7 @@ def desktop(browser, url):
     assert page.evaluate(
         'Array.from(document.querySelectorAll("#garage, .video")).every(el => el.getContext("webgl2").getError() === 0)'
     )
+    car_clearance(page)
     assert not errors, errors
     page.close()
 
