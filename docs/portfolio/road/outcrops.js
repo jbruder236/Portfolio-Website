@@ -102,8 +102,16 @@ export function strata(u) {
         float varnish=smoothstep(.527,.819,patina+.14*ripple)*smoothstep(.68,.93,1.-n.y);
         red*=1.-.68*varnish;
         red*=.864+.23*smoothstep(.269,.72,detail);
-        vec3 shale=mix(vec3(.031,.04,.05),vec3(.25,.22,.172),smoothstep(.21,.82,erosion));
+        // Fresh wet edges, fissures and alternating courses of dark slate.
+        float joint=noise2(vec2(pos.x*.67+pos.z*.72+patina*.102,shelf*2.764));
+        float fissure=1.-smoothstep(.009,.097,abs(fract(shelf*3.447+joint*.763)-.5));
+        float wet=smoothstep(.73,1.16,.611*patina+.47*detail+.45*(1.-abs(n.y)));
+        vec3 shale=mix(vec3(.014,.021,.026),vec3(.236,.194,.146),smoothstep(.129,.83,joint));
+        shale*=.579+.597*erosion+.257*seams;
+        shale*=1.-.421*wet-.247*fissure;
         shale=mix(shale,vec3(.078,.13,.033),smoothstep(.46,.88,n.y)*smoothstep(.37,.74,patina));
+        vec3 face=normalize(cross(dFdx(pos),dFdy(pos)));
+        n=normalize(mix(n,face,forest*.59));
         vec3 base=mix(red,shale,forest);
         base*=.409+.501*seams+.39*bands+.429*detail;
         n=normalize(n+vec3(.39*(ripple-.46),.89*(bands-.49),.38*(detail-.51)));
@@ -114,7 +122,8 @@ export function strata(u) {
         vec3 indirect=mix(vec3(.425,.392,.518),vec3(.523,.692,.797),forest);
         vec3 color=base*(indirect*sky+lit*vec3(1.884,1.258,.76));
         color+=vec3(1.,.526,.255)*toward*(.043+.41*edge);
-        color+=mix(vec3(.023,.011,.034),vec3(.005,.019,.024),forest)*(1.-lit);
+        color+=mix(vec3(.023,.011,.034),vec3(.004,.006,.009),forest)*(1.-lit);
+        color+=forest*wet*smoothstep(.063,.799,n.y)*vec3(.023,.047,.076);
         vec3 moon=base*(sky*vec3(.061,.126,.291)+lit*vec3(.235,.381,.587))+
           vec3(.009,.017,.045)*(1.+edge*toward);
         color=mix(color,moon,night);

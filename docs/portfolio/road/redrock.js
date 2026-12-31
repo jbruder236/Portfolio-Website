@@ -1,5 +1,6 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { batch, group, seed, vec } from "../arcade/parts.js";
+import { sections } from "./terrain.js";
 import { dryland } from "./brush.js";
 import { noise } from "./terrain.js";
 import { ledge, pillar, sculpt, strata } from "./outcrops.js";
@@ -190,6 +191,7 @@ export function sandstone(scene, u, slow) {
   }
   batch(stone, "red rock");
   stone.traverse((obj) => obj.layers.enable(2));
+  for (const side of [...stone.children]) sections(scene, side, 18);
   dryland(root);
   return root;
 }

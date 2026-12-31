@@ -133,6 +133,67 @@ const rockFragment =
     gl_FragColor=vec4(col,1.);
   }
 `;
+// The ridge surrounds the camera. A single bounding sphere always encloses
+// the viewer, even when most of its triangles are behind them. Keep the
+// shared vertex buffers, including continuous normals at each join. Cull
+// angular sections using smaller radial bounds for every camera pass.
+const regions = new WeakMap();
+function landscape(scene) {
+  if (!regions.has(scene)) {
+    const parts = [];
+    regions.set(scene, parts);
+    const frustum = new T.Frustum(),
+      vp = new T.Matrix4(),
+      box = new T.Box3();
+    scene.onBeforeRender = (_renderer, _scene, camera) => {
+      frustum.setFromProjectionMatrix(
+        vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      );
+      for (const { section, bounds } of parts) {
+        if (!section.layers.test(camera.layers)) continue;
+        section.visible = bounds.some((b) =>
+          frustum.intersectsBox(box.copy(b).applyMatrix4(section.matrixWorld)),
+        );
+      }
+    };
+  }
+  return regions.get(scene);
+}
+export function sections(scene, source, count) {
+  const geometry = source.geometry;
+  const positions = geometry.attributes.position,
+    indices = geometry.index.array;
+  const bins = Array.from({ length: count }, () => ({ ids: [], boxes: new Map() }));
+  const point = new T.Vector3();
+  for (let i = 0; i < indices.length; i += 3) {
+    point.fromBufferAttribute(positions, indices[i]);
+    const a = Math.atan2(point.x, -point.z) / turn + 0.5;
+    const bin = bins[Math.min(count - 1, Math.floor(a * count))];
+    const range = Math.floor(Math.log2(1 + Math.hypot(point.x, point.z)) * 1.75);
+    let volume = bin.boxes.get(range);
+    if (!volume) bin.boxes.set(range, (volume = new T.Box3()));
+    for (let j = i; j < i + 3; j++) {
+      const v = indices[j];
+      bin.ids.push(v);
+      volume.expandByPoint(point.fromBufferAttribute(positions, v));
+    }
+  }
+  const parts = landscape(scene);
+  for (const bin of bins) {
+    if (!bin.ids.length) continue;
+    const piece = new T.BufferGeometry();
+    for (const [name, attribute] of Object.entries(geometry.attributes)) piece.setAttribute(name, attribute);
+    piece.setIndex(bin.ids);
+    const section = source.clone(false);
+    section.geometry = piece;
+    section.frustumCulled = false;
+    source.parent.add(section);
+    parts.push({ section, bounds: Array.from(bin.boxes.values()) });
+  }
+  source.removeFromParent();
+  geometry.dispose();
+}
+
 function distant(root, u, slow) {
   const sides = slow ? 297 : 508,
     rings = slow ? 56 : 83;
@@ -414,10 +475,13 @@ function apron(root) {
 
 export function country(scene, uniforms, renderer, software) {
   const root = group(scene);
-  const wall = distant(root, uniforms, software);
-  wall.layers.enable(2);
+  const wall = group(root),
+    peaks = distant(wall, uniforms, software);
+  peaks.layers.enable(2);
+  sections(scene, peaks, 18);
   const reflections = lake(root, uniforms, renderer, software);
   const path = apron(root);
+  sections(scene, path, 8);
   return {
     reflect: reflections.draw,
     release: reflections.release,

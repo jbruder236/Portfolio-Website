@@ -182,24 +182,36 @@ function tent(camp, fly, grey, trim, rim, web) {
       web,
       path((t) => dome((t - 0.5) * PI, (t * 2 - 1) * s, 0.007)),
       0.014,
+      false,
+      36,
+      6,
     );
     hose(
       body,
       rim,
       path((t) => dome((t - 0.5) * PI, (t * 2 - 1) * s, 0.017)),
       0.008,
+      false,
+      36,
+      6,
     );
     hose(
       body,
       web,
       path((t) => dome((t - 0.5) * PI, s, 0.009)),
       0.011,
+      false,
+      36,
+      6,
     );
     hose(
       body,
       web,
       path((t) => dome(s * half, t * 2 - 1, 0.007)),
       0.012,
+      false,
+      36,
+      6,
     );
     // Rolled door and the grey reveal sewn along the entrance.
     const jamb = (a, t) => {
@@ -214,6 +226,9 @@ function tent(camp, fly, grey, trim, rim, web) {
       trim,
       path((t) => jamb(t, 0)),
       0.017,
+      false,
+      36,
+      6,
     );
     hose(
       body,
