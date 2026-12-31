@@ -119,6 +119,7 @@ FILES = (
     "web/details.js",
     "web/lighting.js",
     "web/model.js",
+    "web/storage.js",
     "web/street.js",
     "web/vendor/three.module.min.js",
     "web/vendor/three.core.min.js",

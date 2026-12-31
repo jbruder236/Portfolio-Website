@@ -136,7 +136,7 @@ test("heater stays level across its joist and both ladder feet sit on the slab",
 });
 
 test("orbit limits clear nearby objects, including the coupe in the driveway", () => {
-  const model = buildWorkshop();
+  const model = buildWorkshop(false, null, fitOut);
   const triangle = new Triangle();
   const {
     index,
@@ -145,8 +145,8 @@ test("orbit limits clear nearby objects, including the coupe in the driveway", (
   const probes = [],
     nearest = new Vector3();
   for (const view of Object.values(views)) {
-    for (const dx of [-view.arc, 0, view.arc])
-      for (const pitch of [view.low, view.pitch, view.high]) {
+    for (const dx of [-view.arc, -view.arc / 2, 0, view.arc / 2, view.arc])
+      for (const pitch of [view.low, (view.low + view.pitch) / 2, view.pitch, view.high]) {
         probes.push(setOrbit(new Vector3(), view, view.yaw + dx, pitch));
       }
   }

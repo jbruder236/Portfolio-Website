@@ -112,6 +112,61 @@ export function prints(atlas) {
   g.fillStyle = paper;
   g.fillText("M A I L", 256, 149, 404);
   g.restore();
+  // Folded back of an airmail envelope. One tile in the controller row.
+  g.save();
+  g.translate(1536, 2048);
+  fill("#f8edcf", 0, 0, 512, 512);
+  for (let i = 0; i < 3100; i++) fill(i % 2 ? "#96583c22" : "#ffffff99", rng() * 512, rng() * 512, 2.2, 1.8);
+  for (let i = 0; i < 28; i++) {
+    const x = 20 * i;
+    for (const y of [0, 486])
+      path(i % 2 ? "#c34a35" : "#305579", [
+        [x, y],
+        [x + 11, y],
+        [x + 4, y + 26],
+        [x - 7, y + 26],
+      ]);
+  }
+  path("#b9a989", [
+    [0, 49],
+    [256, 344],
+    [512, 49],
+    [512, 43],
+    [0, 43],
+  ]);
+  path("#d4be9a", [
+    [0, 478],
+    [242, 196],
+    [512, 478],
+    [512, 482],
+    [0, 482],
+  ]);
+  path("#ffefd1", [
+    [0, 478],
+    [242, 204],
+    [512, 478],
+  ]);
+  path("#fff6db", [
+    [0, 33],
+    [256, 326],
+    [512, 33],
+  ]);
+  g.translate(257, 302);
+  g.scale(1, 2.23);
+  g.beginPath();
+  g.arc(0, 0, 40, 0, TAU);
+  g.fillStyle = "#a62b1d";
+  g.fill();
+  g.beginPath();
+  g.arc(0, 0, 33, 0, TAU);
+  g.strokeStyle = "#ed9971";
+  g.lineWidth = 2;
+  g.stroke();
+  g.textAlign = "center";
+  g.fillStyle = "#ffe9c8";
+  g.font = "italic 900 33px Arial";
+  g.fillText("JB.", 0, 11);
+  g.restore();
   printBoards(g);
   atlas.needsUpdate = true;
 }
@@ -254,10 +309,29 @@ export function fitOut(m) {
       panel(-0.234 + 0.212 * i, 1.362, -0.31, 0.19, 0.144, paint.note, [0, 0, (i - 1) * 0.076]);
   });
   group([0.734, 1.35, 4.129], [0, PI, 0], () => {
+    box(0, -0.053, -0.036, 0.409, 0.297, 0.021, 0x3b2720, metal, [], 0.009);
     box(0, 0, 0, 0.391, 0.157, 0.061, brass, metal, [], 0.011);
     panel(0, 0, 0.034, 0.35, 0.123, paint.post);
-    box(0, -0.122, 0, 0.37, 0.064, 0.098, brass, metal, [], 0.012);
-    box(0, -0.124, 0.05, 0.326, 0.029, 0.003, black);
+    for (const s of [-1, 1]) {
+      for (const y of [-0.045, 0.045]) {
+        const x = s * 0.184;
+        rod([x, y, 0.029], [x, y, 0.034], 0.0049, 0xf6c183, metal, 11);
+        box(x, y, 0.0345, 0.007, 0.001, 0.001, black, plain, [0, 0, s * 0.44]);
+      }
+      box(s * 0.173, -0.127, 0.011, 0.023, 0.069, 0.082, brass, metal, [], 0.004);
+      box(s * 0.138, -0.111, 0.058, 0.044, 0.025, 0.031, 0x967445, metal, [], 0.006);
+      rod([s * 0.154, -0.109, 0.058], [s * 0.174, -0.109, 0.058], 0.007, white, metal, 12);
+    }
+    for (const y of [-0.154, -0.1]) box(0, y, 0.006, 0.365, 0.018, 0.093, brass, metal, [], 0.005);
+    box(0, -0.127, 0.025, 0.327, 0.041, 0.013, black, plain);
+    // The letter lifts the sprung brass flap and catches at the lower lip.
+    rod([-0.148, -0.104, 0.059], [0.148, -0.104, 0.059], 0.0081, brass, metal, 17);
+    box(0, -0.111, 0.081, 0.286, 0.008, 0.049, 0xc59957, metal, [0.264, 0, 0], 0.0032);
+    group([0.008, -0.123, 0.072], [-0.337, 0.03, -0.044], () => {
+      box(0, 0.003, -0.018, 0.22, 0.004, 0.041, 0xe7dabb, paper);
+      box(0, -0.055, 0, 0.22, 0.114, 0.005, 0xd2c19b, paper, [], 0.0019);
+      panel(0, -0.055, 0.0026, 0.219, 0.112, paint.envelope);
+    });
     box(0, 0.838, 0.08, 0.48, 0.052, 0.22, black, metal, [], 0.016);
     rod([0, 0.801, 0.08], [0, 0.809, 0.08], 0.085, white, light);
   });

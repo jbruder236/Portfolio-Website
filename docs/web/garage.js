@@ -226,10 +226,10 @@ export function fillStrip(data, colors, master = 0) {
 export const views = {
   aisle: {
     focus: [0, 1.115, -0.5],
-    radius: 4.363,
+    radius: 4.03,
     yaw: -0.018,
     pitch: 0.1,
-    arc: 0.355,
+    arc: 0.315,
     low: -0.144,
     high: 0.19,
     width: 1.047,

@@ -145,20 +145,21 @@ function pi(m) {
   chip(-32.38, 14.63, 6.78, 6.79, 1.21);
   chip(-25.44, 18.68, 3.67, 4.76, 1.87);
   const rand = randomSequence(267);
-  for (const [x, z, n] of [
-    [-32.1, 5, 12],
-    [-17.1, 6.94, 16],
-    [0.08, 10.13, 8],
-    [19, 10.61, 10],
-    [11.55, -12.36, 5],
-  ]) {
-    for (let j = 0; j < n; j++) {
-      const u = x + ((j % 4) - 1.5) * 2.17,
-        v = z + Math.floor(j / 4) * 1.467;
-      box(u, 0.315, v, 1.51, 0.48, 0.846, steel, metal);
-      box(u, 0.396, v, 0.961, 0.521, 0.848, rand() > 0.45 ? black : 0x9f7444);
+  if (!m.draft)
+    for (const [x, z, n] of [
+      [-32.1, 5, 12],
+      [-17.1, 6.94, 16],
+      [0.08, 10.13, 8],
+      [19, 10.61, 10],
+      [11.55, -12.36, 5],
+    ]) {
+      for (let j = 0; j < n; j++) {
+        const u = x + ((j % 4) - 1.5) * 2.17,
+          v = z + Math.floor(j / 4) * 1.467;
+        box(u, 0.315, v, 1.51, 0.48, 0.846, steel, metal);
+        box(u, 0.396, v, 0.961, 0.521, 0.848, rand() > 0.45 ? black : 0x9f7444);
+      }
     }
-  }
   for (const [x, z] of [
     [-39, 0],
     [4.412, 14.95],
@@ -168,12 +169,13 @@ function pi(m) {
   }
   // Pin header and short connector boot.
   box(-13.5, 1.37, -24.5, 50.79, 2.54, 5.07, black);
-  for (let i = 0; i < 20; i++)
-    for (const v of [-1, 1]) {
-      const x = -37.63 + 2.54 * i,
-        z = -24.5 + v * 1.27;
-      box(x, 5.61, z, 0.651, 6.2, 0.647, brass, metal);
-    }
+  if (!m.draft)
+    for (let i = 0; i < 20; i++)
+      for (const v of [-1, 1]) {
+        const x = -37.63 + 2.54 * i,
+          z = -24.5 + v * 1.27;
+        box(x, 5.61, z, 0.651, 6.2, 0.647, brass, metal);
+      }
   box(2.91, 7.136, -23.23, 8.19, 9.147, 2.64, black);
   for (const [x, w, h] of [
     [-34.8, 9.86, 3.35],

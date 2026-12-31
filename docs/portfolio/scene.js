@@ -13,7 +13,7 @@ import { lookAround, eye, field } from "./look.js";
 const { clamp, lerp } = MathUtils;
 const presets = {
   about: { ...views.bikes, focus: [-1.17, 0.72, 0.61], fov: 52 },
-  contact: { focus: [0.65, 1.32, 4.13], yaw: Math.PI - 0.29, pitch: 0.05, radius: 1.79, fov: 52 },
+  contact: { focus: [0.73, 1.283, 4.073], yaw: Math.PI - 0.39, pitch: 0.13, radius: 0.951, fov: 48 },
   board: { focus: deviceCenter, yaw: -1.366, pitch: 1.11, radius: 0.317, fov: 48 },
   lights: { focus: [1.95, 1.48, 0.53], yaw: -1.39, pitch: 0.05, radius: 1.02, fov: 54 },
   compression: { focus: [1.747, 0.935, 3.19], yaw: -1.58, pitch: 1.19, radius: 0.51, fov: 47 },
@@ -25,7 +25,7 @@ const points = {
   arcade: [1.015, 1.26, -2.43],
   compression: [1.747, 0.936, 3.19],
   about: [-1.22, 0.76, 0.78],
-  contact: [0.734, 1.35, 4.12],
+  contact: [0.72, 1.174, 4.064],
 };
 const targets = {
   road: [
@@ -149,6 +149,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
         x: compact.matches ? 0 : -0.197,
         y: compact.matches ? 0.225 : 0,
       };
+      if (current === "contact" && !compact.matches) next.x = aspect > 1.56 ? -0.25 : -0.22;
       if (rig) {
         // The control panel changes height with type size and browser chrome.
         // Fit the complete object in the part of the canvas left for it.

@@ -229,6 +229,17 @@ p + p {
   padding-block: 1em;
   gap: 12px;
 }
+#copy::before {
+  content: "";
+  width: 10px;
+  height: 12px;
+  border: 1.75px solid currentColor;
+  border-radius: 3px;
+  box-shadow:
+    -3px -3px #14141a,
+    -4px -4px var(--accent);
+  margin-left: 5px;
+}
 #copy {
   font-size: 14px;
   margin-top: 1em;
@@ -1197,6 +1208,13 @@ body.detail:not([data-page="arcade"]) canvas {
     font-size: 14px;
     height: 38px;
   }
+  body[data-page="contact"]:not(.detail) main section:not(#home) {
+    width: min(54vw, 410px);
+    margin-top: 40px;
+  }
+  body[data-page="contact"]:not(.detail):not([data-page="home"]) .shade {
+    background: linear-gradient(90deg, #070913fc, #070913e8 31%, #07091375 51%, transparent 68%);
+  }
   #contact .list {
     max-width: 380px;
   }
@@ -1266,6 +1284,23 @@ body.detail:not([data-page="arcade"]) canvas {
   }
 }
 @media (max-height: 350px) and (orientation: landscape) {
+  #contact .list {
+    margin-top: 7px;
+  }
+  #contact .list a {
+    font-size: 17px;
+    padding-block: 7px;
+  }
+  #contact #copy {
+    margin-top: 0;
+    min-height: 37px;
+  }
+  #contact p {
+    font-size: 13px;
+  }
+  #contact .return {
+    min-height: 28px;
+  }
   .detail .actions,
   #arcade .actions {
     margin-top: 5px;

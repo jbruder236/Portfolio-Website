@@ -1,4 +1,5 @@
 import { createModel, paint, PI, TAU, randomSequence } from "./model.js";
+import { rearStorage, inspectionLight } from "./storage.js";
 import { bikes } from "./bikes.js";
 import { neighborhood } from "./street.js";
 
@@ -278,47 +279,7 @@ function rearWall(m) {
       box(-1.665, y + 0.289, 0.256, 0.398, 0.036, 0.329, iron);
       box(-1.634, y + 0.159, 0.407, 0.133, 0.047, 0.004, 0x9b9486);
     }
-    // Spare rim, hanging cover and a coiled lead on the open stud bays.
-    box(1.074, 1.219, 0.129, 0.625, 1.054, 0.026, 0x937e6b, paint.ply);
-    ring(0.346, 1.856, 0.209, 0.272, 0.068, black, rubber);
-    ring(0.346, 1.856, 0.206, 0.211, 0.015, iron, metal);
-    for (let i = 0; i < 5; i++)
-      rod(
-        [0.346, 1.856, 0.201],
-        [0.346 + 0.211 * Math.cos((i * TAU) / 5), 1.856 + 0.211 * Math.sin((i * TAU) / 5), 0.201],
-        0.018,
-        iron,
-      );
-    rod([0.346, 1.856, 0.187], [0.346, 1.856, 0.271], 0.044, steel);
-    for (let i = 0; i < 4; i++)
-      ring(0.582, 1.194, 0.182 + i * 0.013, 0.158 - 0.008 * i, 0.009, black, rubber);
-    for (const x of [0.139, 1.56]) {
-      pipe(
-        [
-          [x - 0.13, 1.697, 0.137],
-          [x, 1.86, 0.143],
-          [x + 0.202, 1.696, 0.161],
-        ],
-        0.016,
-        iron,
-      );
-      m.surface(
-        20,
-        16,
-        (u, v) => {
-          const a = u * TAU,
-            s = 0.1 + 0.109 * Math.sin(v * 2.456) + 0.029 * Math.sin(a * 5 + v * 2.5);
-          return [
-            x + s * Math.cos(a),
-            1.771 - v * 1.286 + 0.072 * Math.cos(a * 3.5),
-            0.177 + 0.758 * s * Math.sin(a),
-          ];
-        },
-        x > 1 ? 0x333138 : 0x332e2f,
-        cloth,
-      );
-    }
-    panel(1.096, 1.323, 0.146, 0.425, 0.544, paint.poster);
+    rearStorage(m);
   });
   m.group([wallOffset, 0, 0], [], () => {
     // Extra return wall is visible past the edge of the electronics bench.
@@ -340,30 +301,6 @@ function rearWall(m) {
       9,
     );
     oval(1.84, 1.451, 2.456, 0.007, 0.022, 0.007, stud, timber);
-    pipe(
-      [
-        [1.913, 1.902, 1.559],
-        [1.844, 1.967, 1.58],
-        [1.782, 1.879, 1.579],
-      ],
-      0.009,
-      steel,
-    );
-    m.surface(
-      30,
-      24,
-      (u, v) => {
-        const a = TAU * u,
-          radius = 0.061 + 0.087 * Math.sin(v * 2.592) + 0.009 * Math.sin(7 * a + v * 5);
-        return [
-          1.822 + radius * 0.673 * Math.sin(a),
-          1.903 - v + 0.047 * Math.cos(a * 3),
-          1.585 + radius * Math.cos(a),
-        ];
-      },
-      0x23242b,
-      cloth,
-    );
   });
 }
 
@@ -543,9 +480,16 @@ function bench(m, drawNotes) {
     }
     chest(-0.988, 1.526, 0.592, false);
     chest(0.594, 1.525, 0.601, true);
+    inspectionLight(m);
     // Second bench's high shelf, backboard, tools and cans.
     box(-0.731, 1.316, 0.061, 1.071, 0.705, 0.052, 0x242529, paint.peg);
     box(-0.72, 1.556, 0.169, 1.098, 0.056, 0.276, black, metal);
+    box(-0.746, 1.516, 0.228, 0.903, 0.026, 0.055, 0x20232b, metal, [], 0.006);
+    box(-0.746, 1.499, 0.232, 0.858, 0.009, 0.047, 0xffd79e, paint.light);
+    for (const x of [-1.233, -0.234]) {
+      box(x, 1.471, 0.114, 0.027, 0.141, 0.037, iron, metal);
+      rod([x, 1.416, 0.121], [x, 1.533, 0.277], 0.009, iron, metal, 7);
+    }
     for (let i = 0; i < 11; i++) {
       const x = -1.183 + i * 0.09,
         r = 0.023 + rand() * 0.013;

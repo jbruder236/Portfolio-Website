@@ -39,7 +39,7 @@ const surfaces = `
       vec4 leaf=texture2D(tree,vec2(tile.x,1.-tile.y));
       if(leaf.a<.36) discard;
       color=leaf.rgb;
-    } else if((kind>=MAT_STICKERS && kind<MAT_SKY) || (kind>=MAT_PASS && kind<=MAT_SOC)){
+    } else if((kind>=MAT_STICKERS && kind<MAT_SKY) || (kind>=MAT_PASS && kind<=MAT_ENVELOPE)){
       float id=float(kind>=MAT_PASS ? kind-MAT_PASS+12 : kind-MAT_STICKERS);
       vec2 st=vec2(mod(id,4.),floor(id/4.));
       vec2 grid=vec2(textureSize(atlas,0))/512.;
@@ -427,8 +427,22 @@ const fragment = `
         soft+=vec3(1.,.63,.305)*(.13+.49*cone)*(.47+.68*max(0.,dot(n,normalize(lamp))))/(.085+dot(lamp,lamp));
         vec3 porch=vec3(.747,2.16,3.966)-p;
         soft+=vec3(1.,.59,.24)*.32/(.12+dot(porch,porch));
-        vec3 handTools=vec3(1.65,1.636,-1.142)-p;
+        vec3 slot=vec3(.633,1.764,3.638)-p;
+        soft+=vec3(.818,.592,.371)*(.081+.316*max(0.,dot(n,normalize(slot))))/(.164+dot(slot,slot));
+        vec3 drop=vec3(1.798,1.643,1.53)-p;
+        soft+=vec3(1.,.664,.352)*(.071+.266*max(0.,dot(n,normalize(drop))))/(.057+dot(drop,drop));
+        vec3 handTools=vec3(1.81,1.465,-1.011)-p;
         soft+=vec3(.985,.78,.55)*(.11+.19*max(.0,dot(n,normalize(handTools))))/(.13+dot(handTools,handTools));
+        // A warm batten below the steel shelf, cool light spilling onto
+        // the front wheel from the adjacent row of framed photographs.
+        if (z>2.18 && x<1.07){
+          float nearRack=smoothstep(2.18,3.138,z)*(1.-smoothstep(.0,1.07,x));
+          vec3 shop=vec3(clamp(x,-1.769,-.923),1.25,3.875)-p;
+          soft+=vec3(1.,.767,.482)*(.083+.297*max(.0,dot(n,normalize(shop))))*
+            nearRack*(.16+.84*(1.-smoothstep(1.273,1.335,y)))/(.111+dot(shop,shop));
+          vec3 rim=vec3(-.862,2.26,3.74)-p;
+          soft+=vec3(.543,.734,1.)*nearRack*(.183+.447*max(.0,dot(n,normalize(rim))))/(.323+dot(rim,rim));
+        }
         vec3 boards=vec3(-1.82,1.94,2.91)-p;
         soft+=vec3(.59,.82,1.)*.38/(.12+dot(boards,boards));
       }
@@ -500,6 +514,8 @@ const fragment = `
         shade*=1.-.81*blob(v-vec2(.961+wallOffset,1.221),vec2(.448,.528));
         shade*=1.-.81*blob(v-vec2(1.74+wallOffset,-.143),vec2(.45,2.036));
         shade*=1.-.79*blob(v-vec2(-1.856-wallOffset,-.719),vec2(.34,1.266));
+        shade*=contact(v,vec3(-1.35,4.024,.0),vec2(.668,.342));
+        shade*=contact(v,vec3(-.288,4.026,.063),vec2(.354,.249));
         vec2 ladder=vec2(x+1.461+wallOffset,abs(z+2.175)-.215);
         shade*=1.-.79*blob(ladder,vec2(.082,.064));
         shade*=1.-.84*blob(v-vec2(-1.567-wallOffset,-1.724),vec2(.196,.207));

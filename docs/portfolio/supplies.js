@@ -176,7 +176,7 @@ function printer(m) {
   box(-26, 54, -58, 7, 0.7, 1, 0x364c55);
   box(0, 47, 36, 83, 3, 107, 0xdb5721);
   for (let row = 0; row < 8; row++) {
-    const cols = row === 0 ? 5 : 9,
+    const cols = draft ? 3 : row === 0 ? 5 : 9,
       step = 79 / cols;
     for (let i = 0; i < cols; i++) {
       const x = (i - (cols - 1) * 0.5) * step,
