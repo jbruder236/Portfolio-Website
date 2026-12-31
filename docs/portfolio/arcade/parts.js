@@ -27,18 +27,24 @@ export function mesh(parent, material, geometry, x = 0, y = 0, z = 0) {
 
 // Project vertices on the edges of a subdivided cuboid onto a rolling
 // sphere. Flat faces keep their own UVs and blend smoothly into the fillet.
-function rounded(w, h, d, r, steps) {
+function rounded(w, h, d, r, steps, across, along) {
   r = Math.min(r, w / 2, h / 2, d / 2);
-  const n = steps * 2 + 1;
-  const g = new T.BoxGeometry(2, 2, 2, n, n, n);
+  const n = new T.Vector3(across, 1, along);
+  const scale = n.clone().addScalar(steps * 2);
+  const g = new T.BoxGeometry(2, 2, 2, scale.x, scale.y, scale.z);
   const { position, normal } = g.attributes;
   const center = vec(),
     v = vec();
   const extents = vec(w / 2 - r, h / 2 - r, d / 2 - r);
   for (let i = 0; i < position.count; ++i) {
-    v.fromBufferAttribute(position, i);
-    center.copy(v).set(Math.sign(v.x), Math.sign(v.y), Math.sign(v.z));
-    v.sub(center.clone().multiplyScalar(1 / n)).normalize();
+    v.fromBufferAttribute(position, i).multiply(scale);
+    center.copy(v).divide(n).clampScalar(-1, 1);
+    // Each fillet step is one interval regardless of the subdivision
+    // count on the flat portion of that axis.
+    v.x -= center.x * n.x;
+    v.y -= center.y * n.y;
+    v.z -= center.z * n.z;
+    v.normalize();
     normal.setXYZ(i, v.x, v.y, v.z);
     v.multiplyScalar(r).add(center.multiply(extents));
     position.setXYZ(i, v.x, v.y, v.z);
@@ -46,8 +52,11 @@ function rounded(w, h, d, r, steps) {
   return g;
 }
 
-export function box(parent, m, x, y, z, w, h, d, r = 0, steps = 2) {
-  return mesh(parent, m, r ? rounded(w, h, d, r, steps) : new T.BoxGeometry(w, h, d), x, y, z);
+export function box(parent, m, x, y, z, w, h, d, r = 0, steps = 2, spacing = 0) {
+  const across = spacing ? Math.max(1, Math.ceil((w - 2 * r) / spacing)) : 1;
+  const along = spacing ? Math.max(1, Math.ceil((d - 2 * r) / spacing)) : 1;
+  const shape = r ? rounded(w, h, d, r, steps, across, along) : new T.BoxGeometry(w, h, d, across, 1, along);
+  return mesh(parent, m, shape, x, y, z);
 }
 export function cylinder(parent, m, x, y, z, r, length, sides = 32, top = r) {
   return mesh(parent, m, new T.CylinderGeometry(top, r, length, sides), x, y, z);
