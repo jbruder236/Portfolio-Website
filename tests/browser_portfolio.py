@@ -37,6 +37,11 @@ def check_mixer(browser, url):
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("request", lambda r: uploads.append(r.url) if r.method not in ("GET", "HEAD") else None)
     page.add_init_script("""if (window.AudioNode) {
+        const upload = WebGL2RenderingContext.prototype.uniform1fv;
+        WebGL2RenderingContext.prototype.uniform1fv = function(location, values, ...args) {
+            if (values.length === 72) window.monitor = Array.from(values);
+            return upload.call(this, location, values, ...args);
+        };
         const connect = AudioNode.prototype.connect;
         AudioNode.prototype.connect = function(to, ...args) {
             if (to instanceof AudioDestinationNode) {
@@ -96,6 +101,27 @@ def check_mixer(browser, url):
     mids.tap()
     expect(mids).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#mix-note")).to_contain_text("400–1000 Hz")
+    page.wait_for_function("readLevel(750) - readLevel(4500) > 19")
+    # A camera change must keep the same input URL, filter, palette and brightness.
+    switch = page.locator("#rig-view")
+    palette = page.locator('[data-light="aurora"]')
+    palette.tap()
+    page.locator("#brightness").fill("53")
+    switch.tap()
+    expect(switch).to_have_text("See controller")
+    page.wait_for_function("""() => {
+        if (!window.monitor) return false;
+        const peak = b => Math.max(...monitor.slice(b*12,b*12+12));
+        return peak(2) > .66 && peak(4) > .66 && peak(0) < .36;
+    }""")
+    page.wait_for_timeout(840)
+    page.screenshot(path=RESULTS / "portfolio-analyser.png")
+    switch.tap()
+    expect(switch).to_have_text("See monitor")
+    expect(mids).to_have_attribute("aria-pressed","true")
+    expect(palette).to_have_attribute("aria-pressed","true")
+    expect(page.locator("#brightness-value")).to_have_text("53%")
+    assert page.evaluate("released") == 0
     page.wait_for_function("readLevel(750) - readLevel(4500) > 19")
     air.tap()
     expect(mids).to_have_attribute("aria-pressed", "false")

@@ -172,16 +172,20 @@
         </div>
       </section>
       <section id="lights" class="detail">
-        <a class="return" href="#home"
-          ><svg><use href="#back" /></svg>Garage</a
-        >
+        <div class="rig-nav">
+          <a class="return" href="#home"><svg><use href="#back" /></svg>Garage</a>
+          <button class="live-only" id="rig-view">
+            <svg viewBox="0 0 24 24"><path d="M3 6h3l2-3h8l2 3h3v14H3z"/><circle cx="12" cy="12.7" r="4"/></svg>
+            <span>See monitor</span>
+          </button>
+        </div>
         <h2>Sound Lighting<span>.</span></h2>
         <div class="stack">Python · Raspberry Pi · Three.js</div>
         <p>
-          My laptop splits music into six bands. A Raspberry Pi maps the mix to 100 groups of LEDs.
+          My laptop splits music into six bands. A Pi uses them to color 100 LED groups.
         </p>
         <p class="flow-story">
-          I built this room to preview the lights. In Flow, each band competes with its own three-second average, so a quiet cymbal can cut through a loud bass line.
+          I built this room to preview the strip. I compare each band to its own three-second average so a quiet cymbal can cut through a loud bass line.
         </p>
         <div id="console" hidden>
           <div class="rack">

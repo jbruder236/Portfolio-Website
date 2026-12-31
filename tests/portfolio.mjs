@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { transform, signal, flow, bandInk, edges, encodeWord, readBack } from "../docs/portfolio/examples.js";
+import {
+  transform,
+  signal,
+  flow,
+  measureBands,
+  bandInk,
+  edges,
+  encodeWord,
+  readBack,
+} from "../docs/portfolio/examples.js";
 import { fitOut } from "../docs/portfolio/drafting.js";
 import { buildWorkshop } from "../docs/web/workshop.js";
 
@@ -49,6 +58,27 @@ test("the lighting preview produces six bounded levels and 100 RGB groups", () =
     assert.notDeepEqual(frames[2].colors, frames[3].colors);
   }
   assert.equal(new Set(palettes.map((p) => signal(0, p).colors[0])).size, 3);
+});
+
+test("the monitor and listening keys agree at every FFT bin, including band boundaries", () => {
+  for (const rate of [16000, 44100, 48000, 96000, 192000]) {
+    const input = new Float32Array(1024).fill(-Infinity);
+    const measure = measureBands(rate, input.length),
+      columns = new Float32Array(72);
+    for (let i = 0; i < input.length; i++) {
+      const hz = (rate * i) / 2048;
+      input[i] = -18;
+      const levels = measure(input, columns);
+      for (let b = 0; b < 6; b++) {
+        const expected = Number(hz >= edges[b] && hz < edges[b + 1]);
+        assert.equal(levels[b], expected);
+        assert.equal(Math.max(...columns.subarray(b * 12, b * 12 + 12)), expected);
+      }
+      input[i] = -Infinity;
+    }
+    assert.deepEqual(measure(input, columns), [0, 0, 0, 0, 0, 0]);
+    assert.ok(columns.every((x) => x === 0));
+  }
 });
 
 test("Flow distinguishes a rest frame, a quiet input and transient energy", () => {

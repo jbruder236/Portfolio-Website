@@ -52,6 +52,10 @@ export const paint = {
   arch: 41,
   ridge: 42,
   post: 43,
+  pi: 44,
+  controller: 45,
+  soc: 46,
+  pixels: 47,
 };
 
 export function randomSequence(seed) {

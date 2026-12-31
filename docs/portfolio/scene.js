@@ -1,3 +1,4 @@
+import { deviceCenter } from "./controller.js";
 import { createGarage, garageDevice, setOrbit, views } from "../web/garage.js";
 import { Box3, Vector3, Raycaster, MathUtils } from "../web/vendor/three.module.min.js";
 import { buildWorkshop } from "../web/workshop.js";
@@ -13,6 +14,7 @@ const { clamp, lerp } = MathUtils;
 const presets = {
   about: { ...views.bikes, focus: [-1.17, 0.72, 0.61], fov: 52 },
   contact: { focus: [0.65, 1.32, 4.13], yaw: Math.PI - 0.29, pitch: 0.05, radius: 1.79, fov: 52 },
+  board: { focus: deviceCenter, yaw: -1.366, pitch: 1.11, radius: 0.317, fov: 48 },
   lights: { focus: [1.95, 1.48, 0.53], yaw: -1.39, pitch: 0.05, radius: 1.02, fov: 54 },
   compression: { focus: [1.747, 0.935, 3.19], yaw: -1.58, pitch: 1.19, radius: 0.51, fov: 47 },
 };
@@ -53,6 +55,7 @@ const targets = {
 };
 // Small copies of the three prints are pinned above the notebook.
 const postcards = new Box3(new Vector3(2.02, 1.483, 2.739), new Vector3(2.08, 1.805, 3.641));
+const controller = new Box3(new Vector3(1.68, 0.918, 0.403), new Vector3(1.856, 0.973, 0.667));
 // Retain the little CRT as a second way to find the cabinet on the far side.
 const headphones = new Box3(new Vector3(0.647, 0.827, 1.116), new Vector3(0.964, 1.068, 1.317));
 const diecast = new Box3(new Vector3(1.907, 0.882, 2.045), new Vector3(2.116, 1.062, 2.426));
@@ -82,6 +85,20 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
     lost = false,
     paused = false;
   let previous, transition, lastPose;
+  const angle = document.querySelector("#rig-view");
+  const desk = document.querySelector("#lights");
+  let showBoard = true;
+  function frameRig(board) {
+    showBoard = board;
+    angle.querySelector("span").textContent = board ? "See monitor" : "See controller";
+  }
+  angle.onclick = () => {
+    if (current !== "lights") return;
+    previous = lastPose;
+    transition = previous && !reduce.matches ? performance.now() : null;
+    frameRig(!showBoard);
+    invalidate();
+  };
   const raycaster = new Raycaster(),
     projection = new Vector3();
   const device = garageDevice(canvas, gl);
@@ -119,17 +136,37 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
     if (!raf && !document.hidden && !lost && !paused) raf = requestAnimationFrame(draw);
   }
   function pose(aspect) {
-    const view = presets[current];
+    const rig = current === "lights";
+    const view = presets[rig && showBoard ? "board" : current];
     if (view) {
       const frame = compact.matches ? (current === "compression" ? 0.82 : 1.04) : 1.54;
-      return {
+      const next = {
         eye: setOrbit(new Vector3(), view, view.yaw, view.pitch),
         focus: new Vector3(...view.focus),
         fov: view.fov,
         zoom: Math.min(1, aspect / frame),
         x: compact.matches ? 0 : -0.197,
-        y: compact.matches ? (current === "lights" ? 0.274 : 0.225) : 0,
+        y: compact.matches ? 0.225 : 0,
       };
+      if (rig) {
+        // The control panel changes height with type size and browser chrome.
+        // Fit the complete object in the part of the canvas left for it.
+        const panel = desk.getBoundingClientRect();
+        const w = canvas.clientWidth,
+          h = canvas.clientHeight;
+        const top = (document.querySelector("header").getBoundingClientRect().bottom + 4) / h;
+        const left = compact.matches ? 0.063 : panel.right / w + 0.008;
+        const right = compact.matches ? 0.937 : 0.963;
+        const bottom = compact.matches ? panel.top / h - 0.018 : 1 - top * 0.57;
+        const width = Math.max(0.24, right - left),
+          height = Math.max(0.1, bottom - top);
+        next.zoom = showBoard
+          ? Math.min(1.17, aspect * width * 0.947, height * 1.437)
+          : Math.min(1.21, aspect * width * 2.02, height * 1.466);
+        next.x = 0.5 - (left + right) / 2 - (showBoard ? 0.018 * width : 0);
+        next.y = 0.5 - (top + bottom) / 2 + (showBoard ? 0.067 * next.zoom : 0);
+      }
+      return next;
     }
     const { yaw, pitch, zoom } = look;
     const origin = new Vector3(...eye);
@@ -229,6 +266,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
       if (note.z < 3.039) return document.querySelector('[data-project="road"]');
       return document.querySelector(note.z < 3.341 ? "#print-rock" : "#print-pines");
     }
+    if (raycaster.ray.intersectsBox(controller)) return document.querySelector('[data-project="lights"]');
     if (raycaster.ray.intersectsBox(headphones)) return document.querySelector("#sound");
     if (raycaster.ray.intersectsBox(diecast)) return document.querySelector("#model-240");
     if (raycaster.ray.intersectsBox(crt) || inspector.pick(e, lens))
@@ -337,10 +375,10 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
       inspector.update(seconds);
       const panel = current === "lights";
       const bands = panel || still ? null : sound.bands();
-      const { colors, levels, ink, solo } = panel
-        ? mixer.draw(seconds, still)
+      const { colors, levels, ink, solo, columns } = panel
+        ? mixer.draw(seconds, still, !showBoard)
         : signal(seconds, "warm", bands);
-      room.draw(colors, levels, 255, ink, solo);
+      room.draw(colors, levels, 255, ink, solo, columns);
       body.classList.remove("static");
       body.classList.add("ready");
       clearTimeout(timer);
@@ -373,6 +411,7 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
       line.dot(toward) > 0.49;
     transition = previous && nearby && !reduce.matches ? performance.now() : null;
     if (sites.has(name) && !sites.has(current)) room?.park();
+    if (name === "lights" && current !== "lights") frameRig(true);
     current = name;
     visit();
     if (sites.has(name)) request();
@@ -401,9 +440,11 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
     } else request();
   });
   reduce.addEventListener("change", request);
-  new ResizeObserver(() => {
+  const resize = new ResizeObserver(() => {
     if (!lost) invalidate();
-  }).observe(canvas);
+  });
+  resize.observe(canvas);
+  resize.observe(desk);
   request();
   return {
     select,

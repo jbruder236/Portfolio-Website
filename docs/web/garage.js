@@ -13,6 +13,8 @@ function relight(target, strip, levels, depth, stereo) {
       strip,
       levels,
       spectrum: { value: new Float32Array(18) },
+      columns: { value: new Float32Array(72) },
+      fine: { value: false },
       solo: { value: -1 },
       stereo: { value: stereo },
       inspect: { value: false },
@@ -30,7 +32,8 @@ function relight(target, strip, levels, depth, stereo) {
       }`,
     fragmentShader: `
       uniform sampler2D strip, base, overhead, bench, sill, depthMap;
-      uniform float levels[6];
+      uniform float levels[6], columns[72];
+      uniform bool fine;
       uniform vec3 spectrum[6];
       uniform int solo;
       uniform bool stereo, inspect;
@@ -61,11 +64,36 @@ function relight(target, strip, levels, depth, stereo) {
           if(uv.x>=0. && uv.x<6. && uv.y>=0. && uv.y<1.) {
             float value=levels[int(uv.x)];
             float strength=step(fract(uv.x),.798)*step(uv.y,value)*(.61+.39*step(.212,fract(uv.y*15.)));
+            if(fine && cached.a<.38) {
+              float column=fract(uv.x)*12.68;
+              // Each column shares the tint of its solo key.
+              value=columns[int(uv.x)*12+min(11,int(column))];
+              float top=1.-smoothstep(-.008,.008,uv.y-value);
+              strength=step(column,12.)*top*step(.001,value)*(.45+.55*step(.147,fract(column)));
+              strength*=.66+.34*smoothstep(.11,.9,uv.y);
+              strength+=.32*step(column,12.)*step(.014,value)*step(abs(uv.y-value),.007);
+            }
             vec3 phosphor=spectrum[int(uv.x)];
             if (solo>=0 && int(uv.x)!=solo) strength*=.21;
             phosphor=mix(phosphor,vec3(1.),.065+.18*smoothstep(.71,.94,uv.y));
             color+=phosphor*strength;
           }
+        }
+        if(cached.a>.68 && cached.a<.825) {
+          vec2 cell=clamp(vec2(a.a,1.-b.a),0.,.9999)*10.;
+          ivec2 pos=ivec2(cell);
+          vec3 ink=texelFetch(strip,ivec2(pos.y*10+pos.x,0),0).rgb;
+          vec2 corner=abs(fract(cell)-.5);
+          float radius=length(corner);
+          float edge=max(corner.x,corner.y);
+          float rim=1.-smoothstep(.33,.37,edge);
+          float face=1.-smoothstep(.205,.255,radius);
+          float foot=1.-smoothstep(.35,.39,edge);
+          float detailed=1.-smoothstep(.22,1.6,length(fwidth(cell)));
+          vec3 baseColor=vec3(.084,.096,.117)*(.723+.21*foot);
+          vec3 diffuser=vec3(.444,.467,.461)*rim*(1.-face*.34);
+          vec3 lit=diffuser+baseColor+ink*(.24+1.36*face+.96*exp(-radius*radius*8.7));
+          color=mix(vec3(.195)+ink,lit,detailed);
         }
         float vignette=1.-.235*smoothstep(.23,.771,length(at-.5));
         vec3 contrast=mix(color,smoothstep(.0,1.,color),.224);
@@ -459,7 +487,7 @@ export function createGarage(canvas, context, repaint, options = {}) {
       room.restore();
       exhibit?.restore();
     },
-    draw(colors, bands, master = 0, ink = null, solo = -1) {
+    draw(colors, bands, master = 0, ink = null, solo = -1, columns = null) {
       const w = canvas.clientWidth,
         h = canvas.clientHeight;
       if (!w || !h) return;
@@ -512,7 +540,7 @@ export function createGarage(canvas, context, repaint, options = {}) {
         solo +
         (ink?.join("") ?? "");
       const count = moving || software ? 1 : samples.length;
-      if (pass >= count && key === signature) return;
+      if (pass >= count && key === signature && !columns && !backdrop.material.uniforms.fine.value) return;
       if (pass < count) {
         position(w / h);
         // One sample per frame. Camera input immediately replaces any
@@ -528,6 +556,8 @@ export function createGarage(canvas, context, repaint, options = {}) {
       updateStrip(strip, colors, master);
       const uniforms = backdrop.material.uniforms;
       uniforms.solo.value = solo;
+      uniforms.fine.value = !!columns;
+      if (columns) uniforms.columns.value.set(columns);
       for (let i = 0; i < 6; i++) {
         levels.value[i] = Number.isFinite(bands?.[i]) ? Math.sqrt(clamp(bands[i], 0, 1)) : 0;
         const rgb = ink ? parseInt(ink[i].slice(1), 16) : 0x57efcf;

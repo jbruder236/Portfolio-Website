@@ -96,8 +96,8 @@ export function createMixer(sound, invalidate) {
     update();
     open.focus({ preventScroll: true });
   };
-  function draw(seconds, still) {
-    const bands = still ? null : sound.bands();
+  function draw(seconds, still, detail = false) {
+    const bands = still ? null : sound.bands(detail);
     const frame = drawFlow(
       seconds,
       palette,
@@ -127,7 +127,7 @@ export function createMixer(sound, invalidate) {
         led.fillRect(5 * i, 0, 4, 10);
       });
     }
-    return { ...frame, ink, solo };
+    return { ...frame, ink, solo, columns: detail && bands ? sound.spectrum : null };
   }
   // Use the very same panel and data with or without a WebGL context.
   function preview() {

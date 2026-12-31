@@ -103,6 +103,37 @@ export function signal(seconds, palette, bands) {
 }
 
 export const edges = [40, 160, 400, 1000, 2500, 6000, 12000];
+
+// Same analyser, two scales. The close-up monitor shows twelve log-spaced
+// columns inside each control. The low octaves can have fewer FFT samples
+// than display columns. Share a sample there without crossing band edges.
+export function measureBands(rate, count) {
+  const bin = (hz) => Math.min(count, Math.ceil((hz * count * 2) / rate));
+  const limits = edges.map(bin);
+  const ranges = edges.slice(0, -1).map((lo, i) => {
+    const upper = edges[i + 1];
+    const cut = (n) => bin(lo * Math.pow(upper / lo, n / 12));
+    return Array.from({ length: 12 }, (_, k) => {
+      const start = Math.max(limits[i], Math.min(cut(k), limits[i + 1] - 1));
+      return [start, Math.min(limits[i + 1], Math.max(start + 1, cut(k + 1)))];
+    });
+  });
+  return (bins, columns = null) =>
+    ranges.map((range, band) => {
+      // Lift short high-frequency transients for display only. Silence stays black.
+      const floor = -88 - 4 * band;
+      const ceiling = -18 - 3 * band;
+      const level = (a, b) => {
+        let peak = -Infinity;
+        for (let i = a; i < b; i++) peak = Math.max(peak, bins[i]);
+        return Math.max(0, Math.min(1, (peak - floor) / (ceiling - floor)));
+      };
+      if (columns) {
+        for (let k = 0; k < 12; k++) columns[band * 12 + k] = level(...range[k]);
+      }
+      return level(limits[band], limits[band + 1]) ** 2;
+    });
+}
 export const bandNames = ["Bass", "Body", "Mids", "Lead", "Air", "Shine"];
 
 // The physical strip's Flow effect in a browser-sized form. The full arc

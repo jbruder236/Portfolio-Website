@@ -39,7 +39,7 @@ const surfaces = `
       vec4 leaf=texture2D(tree,vec2(tile.x,1.-tile.y));
       if(leaf.a<.36) discard;
       color=leaf.rgb;
-    } else if((kind>=MAT_STICKERS && kind<MAT_SKY) || (kind>=MAT_PASS && kind<=MAT_POST)){
+    } else if((kind>=MAT_STICKERS && kind<MAT_SKY) || (kind>=MAT_PASS && kind<=MAT_SOC)){
       float id=float(kind>=MAT_PASS ? kind-MAT_PASS+12 : kind-MAT_STICKERS);
       vec2 st=vec2(mod(id,4.),floor(id/4.));
       vec2 grid=vec2(textureSize(atlas,0))/512.;
@@ -513,6 +513,20 @@ const fragment = `
         direct*=score*shade;
         beam*=shade*score;
       }
+      // The flex lamp lands on the board. The enclosure stands 3 mm
+      // off the bench and casts a narrow penumbra around its footprint.
+      if(furnished && y>.904 && y<1.002 && x>1.326 && z>.06 && z<1.1){
+        vec2 d=p.xz-vec2(1.608+wallOffset,.534);
+        float worktop=blob(d,vec2(.33,.36));
+        float factor=1.-.46*worktop;
+        if(kind==MAT_TIMBER && n.y>.7) {
+          float gap=length(max(abs(d-vec2(-.001,.003))-vec2(.078,.128),vec2(.0)));
+          factor*=1.-.56*exp(-sq(gap/.009))-.168*exp(-sq(gap/.036));
+        }
+        direct=(direct+vec3(.047,.086,.123)*base*worktop)*factor/(1.-.27*worktop);
+        desk*=factor;
+        beam*=factor;
+      }
       if(kind==MAT_MAT) {
         direct*=.55+.45*vis;
         direct*=1.-.76*blob(p.xz-vec2(.941,1.229),vec2(.423,.412));
@@ -534,6 +548,11 @@ const fragment = `
     if(kind==MAT_MONITOR || kind==MAT_SCREEN){
       along=tile.x; start=tile.y;
       flag=kind==MAT_MONITOR?.25:.5;
+    }
+    if(kind==MAT_PIXELS){
+      flag=.75;
+      along=tile.x;start=tile.y;
+      desk=sill=beam=vec3(0.);
     }
     direct+=.59*pool(blurLevel-1.314)+.97*pool(blurLevel)+1.47*pool(blurLevel+1.485);
     direct+=.016*pixel;
@@ -634,7 +653,7 @@ export function bakedRoom(renderer, geometry, atlas, draft) {
     inverseClip: { value: new T.Matrix4() },
     lens: { value: new T.Vector2() },
     moving: { value: false },
-    furnished: { value: atlas.image.height === 2048 },
+    furnished: { value: atlas.image.height >= 2048 },
   };
   const quad = new T.Mesh(
     new T.PlaneGeometry(2, 2),

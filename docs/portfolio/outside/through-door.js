@@ -39,7 +39,7 @@ vec3 light(vec3 source,vec3 color,vec3 normal,vec3 r,float polish){
 void main(){
   int id=int(ink.w+.5);
   vec3 color=ink.rgb;
-  if((id>=MAT_STICKERS && id<MAT_SKY) || (id>=MAT_PASS && id<=MAT_POST)){
+  if((id>=MAT_STICKERS && id<MAT_SKY) || (id>=MAT_PASS && id<=MAT_SOC)){
     float cell=float(id>=MAT_PASS ? id-MAT_PASS+12 : id-MAT_STICKERS);
     vec2 st=vec2(mod(cell,4.),floor(cell/4.));
     vec2 grid=vec2(textureSize(atlas,0))/512.;

@@ -1,6 +1,6 @@
 // The tape follows the music in the room, never the ear's distance from
 // the speaker. Effects and the outside ambience stay out of its analyser.
-import { edges } from "./examples.js";
+import { edges, measureBands } from "./examples.js";
 const preference = "workbench.muted";
 export function setupSound(button) {
   const AudioEngine = window.AudioContext || window.webkitAudioContext;
@@ -16,7 +16,8 @@ export function setupSound(button) {
     analyser,
     bins,
     samples,
-    limits;
+    meter;
+  const spectrum = new Float32Array(72);
   let room = "home",
     bearing = 1,
     sleeping,
@@ -345,9 +346,7 @@ export function setupSound(button) {
     analyser.smoothingTimeConstant = 0.48;
     bins = new Float32Array(analyser.frequencyBinCount);
     samples = new Float32Array(analyser.fftSize);
-    limits = edges.map((hz) =>
-      Math.min(bins.length, Math.ceil((hz * analyser.fftSize) / context.sampleRate)),
-    );
+    meter = measureBands(context.sampleRate, analyser.frequencyBinCount);
     listeningPaths();
     orient(room, bearing);
   }
@@ -482,18 +481,11 @@ export function setupSound(button) {
       for (const sample of samples) sum += sample * sample;
       return Math.sqrt(sum / samples.length);
     },
-    bands() {
+    spectrum,
+    bands(detail = false) {
       if (!active() || (!music.playing && !track) || context?.state !== "running") return null;
       analyser.getFloatFrequencyData(bins);
-      return limits.slice(0, -1).map((start, band) => {
-        let peak = -Infinity;
-        for (let i = start; i < limits[band + 1]; i++) peak = Math.max(peak, bins[i]);
-        // Give short high-frequency transients enough room on the display
-        // without amplifying them in the output. Silence remains black.
-        const floor = -88 - 4 * band;
-        const ceiling = -18 - 3 * band;
-        return Math.max(0, Math.min(1, (peak - floor) / (ceiling - floor))) ** 2;
-      });
+      return meter(bins, detail ? spectrum : null);
     },
   };
 }

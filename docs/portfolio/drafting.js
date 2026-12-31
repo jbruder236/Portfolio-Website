@@ -1,12 +1,13 @@
+import { controller, printBoards } from "./controller.js";
 import { diecast } from "../web/street.js";
 import { PI, TAU, paint, randomSequence } from "../web/model.js";
 import { notebook } from "./bench.js";
 
-// Small screen prints from the road. One more row in this scene's atlas
-// keeps all four designs, including the brass mail slot, in the room draw.
+// The extra rows hold the travel prints, brass plate and controller.
 export function prints(atlas) {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 2048;
+  canvas.width = 2048;
+  canvas.height = 2560;
   const g = canvas.getContext("2d");
   g.drawImage(atlas.image, 0, 0);
   atlas.image = canvas;
@@ -110,6 +111,7 @@ export function prints(atlas) {
   g.fillStyle = paper;
   g.fillText("M A I L", 256, 149, 404);
   g.restore();
+  printBoards(g);
   atlas.needsUpdate = true;
 }
 
@@ -152,6 +154,7 @@ function stonecrop(m) {
   });
 }
 export function fitOut(m) {
+  controller(m);
   diecast(m);
   stonecrop(m);
   const { box, rod, ring, pipe, group, oval, panel, surface } = m;

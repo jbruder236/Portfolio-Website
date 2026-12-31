@@ -22,7 +22,7 @@ at the top of the screen.
 
 | Landmark | What to try | Link |
 | --- | --- | --- |
-| Portrait monitor | Tap a band to hear it in isolation and watch its color take over the bench. | `#lights` |
+| Portrait monitor or Pi | Tap a band to hear it in isolation and watch its color take over the bench. | `#lights` |
 | Upright in the aisle or little CRT | [Inspect the conversion and drive Garage Seven](arcade.md). | `#arcade` |
 | Notebook on the green cutting mat | Enter up to nine letters. Sort the rotations, rank the bytes, pack them and decode the word. | `#compression` |
 | Open garage door | [Explore the Volvo and the RV rebuild](driveway.md). | `#driveway` |
@@ -49,11 +49,18 @@ the bits, reverses move-to-front and reconstructs the sorted rows.
 
 ## Sound Lighting
 
-Open the portrait monitor. Select one of six meters to listen through that
+Tap the monitor or the board under it. Select one of six meters to listen through that
 band and light the whole strip in its color. Select the same meter to
 return to the mix. The dimmer changes the lights independently of volume.
-The thin strip below the meters and the monitor both show the same 100
-groups in electrical order, beginning at the bench.
+Read the tabletop preview from left to right, starting at the top. Each square
+represents one group on the real strip. The thin strip under the controls shows
+the same 100 colors in wiring order, beginning at the bench. I based the
+model on the [Pi 4 Model B mechanical drawing](https://pip-assets.raspberrypi.com/categories/545-raspberry-pi-4-model-b/documents/RP-008341-DS-1-raspberry-pi-4-datasheet.pdf#page=8).
+The display base and 10 × 10 grid are my way of showing the full run on a phone.
+
+With audio running, **See monitor** shows twelve frequency columns per band.
+At the bass end several columns can share a single FFT bin. **See controller**
+returns to the board. Neither view change resets the mix.
 
 The [hardware project](https://github.com/jbruder236/Sound-Lighting-Project/tree/feature/aurora-web-studio)
 splits the audio on the laptop and renders the colors on a Pi. Here a

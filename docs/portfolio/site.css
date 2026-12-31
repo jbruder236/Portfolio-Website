@@ -1287,6 +1287,44 @@ body.detail:not([data-page="arcade"]) canvas {
 
 /* A 100-segment light strip and six listening keys. Keep these controls
    usable independently of WebGL and accessible from the keyboard. */
+.rig-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#rig-view {
+  padding-inline: 6px;
+  margin-right: -4px;
+  min-height: 36px;
+  font-size: 14px;
+  font-weight: 580;
+  gap: 7px;
+  text-shadow: 0 1px 5px #141114;
+}
+#rig-view svg {
+  color: var(--accent);
+  width: 17px;
+  height: 17px;
+}
+@media (max-height: 760px) {
+  #rig-view {
+    min-height: 32px;
+  }
+}
+@media (orientation: landscape) and (max-height: 465px) {
+  #rig-view {
+    position: fixed;
+    top: max(env(safe-area-inset-top), calc(var(--rail) / 2 - 17px));
+    left: 50%;
+    transform: translateX(-50%);
+    padding-inline: 12px;
+    font-size: 12px;
+    background: #090a10b5;
+    border: 1px solid #ffffff38;
+    border-radius: 18px;
+    backdrop-filter: blur(8px);
+  }
+}
 #lights .flow-story {
   display: none;
 }

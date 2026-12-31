@@ -20,6 +20,7 @@ FILES = (
     "portfolio/scene.js",
     "portfolio/look.js",
     "portfolio/drafting.js",
+    "portfolio/controller.js",
     "portfolio/road/journal.js",
     "portfolio/road/road.css",
     "portfolio/road/pass.webp",
