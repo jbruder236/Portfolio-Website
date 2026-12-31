@@ -42,7 +42,7 @@ const distance = (track) => (track.length / 1000).toFixed(2) + " km";
 const terrain = {
   ridge: "Golden slopes · Corkscrew",
   hills: "Alpine lake · Uphill esses",
-  cape: "Sunset · Twin bridges",
+  cape: "Coast · Twin bridges",
 };
 export function buildDisplay(dialog) {
   const $ = (s) => dialog.querySelector(s);
@@ -153,8 +153,8 @@ export function buildDisplay(dialog) {
           ${tiltGauge}
           <div>
            <p>Lean left or right to steer.</p>
-           <p>Tip forward to accelerate and back to brake.</p>
-           <p>Swipe up for a higher gear or down for a lower one. Either side works.</p>
+           <p>Tip forward for gas and back for brake.</p>
+           <p>Swipe up to shift up, down to shift down. Either thumb works.</p>
           </div>
          </div>
          <p class="motion-status" role="status"></p>

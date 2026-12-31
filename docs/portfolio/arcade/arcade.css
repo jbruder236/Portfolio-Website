@@ -1581,6 +1581,11 @@ body.launching {
   opacity: 0.48;
   cursor: default;
 }
+#game[data-state="tilt"] #sheet-title {
+  font-size: clamp(35px, min(11.4vw, 7.6vh), 66px);
+}
+#game .tilt-sheet p { max-width: 100%; }
+#game .calibration > div:last-child { flex: 1; }
 #game .tilt-sheet .calibration {
   display: flex;
   align-items: center;
@@ -1594,7 +1599,8 @@ body.launching {
 }
 #game .motion-status {
   margin-block: 16px;
-  color: #dfdfe8;
+  color: #fff6dc;
+  font-weight: 560;
   font-size: 16px;
   line-height: 1.45;
 }
@@ -1945,6 +1951,14 @@ body.launching {
   }
   #game .sheet .garage-kicker {
     letter-spacing: 0.09em;
+  }
+  #game .calibration > div:last-child {
+    width: 100%;
+    margin-top: 6px;
+  }
+  #game .calibration .axes {
+    width: min(66vw, 290px);
+    height: clamp(72px, 15vh, 150px);
   }
   #game .tilt-sheet .calibration {
     flex-direction: column;
@@ -2317,12 +2331,22 @@ body.launching {
   background: #090c19bd;
   font-size: clamp(11px,1.16vw,21px);
 }
-#game.driver-view .speedometer :is(.speed,.gear-box,small) {
+#game.driver-view .speedometer .gear-box {
   margin: 0;
-  font-size: 1.44em;
+  font-size: 1.36em;
 }
-#game.driver-view .speedometer .speed {font-size: 1.97em}
-#game.driver-view .speedometer small {font-size: 0.67em;letter-spacing: 0.08em}
+#game.driver-view .speedometer .speed {
+  margin: 0;
+  min-width: 1.14em;
+  text-align: end;
+  font-size: 1.94em;
+  letter-spacing: -0.05em;
+}
+#game.driver-view .speedometer small {
+  margin: 0 0 -0.45em;
+  font-size: max(9px, 0.74em);
+  letter-spacing: 0.08em;
+}
 #game.driver-view .course-map {width:min(14vw,23vh)}
 #game .legend {transition:opacity .32s}
 #game[data-state="drive"]:not(.grid) .legend {opacity:0}

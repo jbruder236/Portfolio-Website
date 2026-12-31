@@ -457,10 +457,49 @@ export const bridgeHangers = Array.from({ length: 41 }, (_, i) => 1802 + i * 6.1
 
 function bridge(parent, m, road) {
   const { red, dark, silver } = m;
+  const concrete = mat(0x948c85);
   const abutment = (s, x, h) => {
     const p = road(s, x);
     return [p.x, p.y + h, p.z];
   };
+  // Frame each hanger on the cross section of the banked deck. The
+  // stringers pass through both spans and end behind the abutments.
+  const lower = [[], []],
+    upper = [[], []];
+  for (let j = 0; j < bridgeHangers.length; j++) {
+    const s = bridgeHangers[j],
+      at = road(s);
+    const cross = group(parent, at.x, at.y, at.z);
+    cross.rotation.set(-Math.atan(at.slope), at.yaw, -Math.atan(at.bank), "YXZ");
+    const pier = j % 20 === 0;
+    box(cross, dark, 0, -1.48, 0, 23.87, 0.52, 0.55);
+    if (pier) {
+      box(cross, concrete, 0, -2.65, 0, 25.06, 1.94, 3.45);
+      box(cross, dark, 0, -1.73, 0, 24.97, 0.23, 3.76);
+      box(cross, silver, 0, -3.61, 0, 24.77, 0.25, 3.58);
+    }
+    for (const dir of [-1, 1]) {
+      const x = dir * 11.42;
+      const side = Number(dir > 0);
+      lower[side].push(abutment(s, x, -1.496));
+      upper[side].push(abutment(s, x, -0.14));
+      box(cross, red, x, -0.126, 0, 0.5, 0.56, 0.641);
+      if (!pier) continue;
+      // Pin the curved tubes into a pair of cheeks over the concrete cap.
+      box(cross, dark, x, 0.032, 0, 1.498, 0.436, 3.49);
+      box(cross, red, x, 0.32, 0, 1.408, 0.36, 2.83);
+      box(cross, red, x, 0.86, 0, 1.26, 1.12, 1.535, 0.109, 1);
+      rod(cross, dark, [x - 0.712, 1, 0], [x + 0.712, 1, 0], 0.438, 12);
+      rod(cross, silver, [x - 0.765, 1, 0], [x + 0.765, 1, 0], 0.284, 12);
+      const foot = road(s, dir * 9.57);
+      rod(parent, concrete, [foot.x, -8, foot.z], [foot.x, foot.y - 2.63, foot.z], 1.889, 14, 1.344);
+      rod(parent, dark, [foot.x, -2, foot.z], [foot.x, 0.839, foot.z], 2.063, 14);
+      rod(parent, concrete, [foot.x, 0.837, foot.z], [foot.x, 1.319, foot.z], 2.146, 14);
+      rod(parent, dark, [foot.x, foot.y - 4.3, foot.z], [foot.x, foot.y - 3.23, foot.z], 1.455, 14, 1.782);
+    }
+  }
+  for (const line of lower) hose(parent, dark, line, 0.447, false, 73, 7);
+  for (const line of upper) hose(parent, red, line, 0.227, false, 73, 7);
   // Twin spans at the southern shore. Each hanger follows the deck's curve.
   for (const start of [0, 20]) {
     for (const dir of [-1, 1]) {
@@ -477,13 +516,11 @@ function bridge(parent, m, road) {
             parent,
             red,
             upper,
-            abutment(s + 12, -11.42, 1 + Math.sin(((i + 2) * Math.PI) / 20) * 17.5),
+            abutment(bridgeHangers[start + i + 2], -11.42, 1 + Math.sin(((i + 2) * Math.PI) / 20) * 17.5),
             0.151,
             8,
           );
         }
-        if (i % 10 === 0)
-          rod(parent, dark, abutment(s, dir * 11.42, -29), abutment(s, dir * 11.42, -0.2), 1.23, 10);
       }
       hose(parent, red, arc, 0.539, false, 40, 8);
       hose(
@@ -677,7 +714,7 @@ export function buildTrack(software, circuit) {
   const scene = new T.Scene();
   scene.fog = new T.FogExp2(style.fog, software ? 0.00267 : 0.00203);
   scene.environmentIntensity = 0.912;
-  const { sky, sun, field } = landscape(scene, software, circuit);
+  const { sky, sun, field, surface } = landscape(scene, software, circuit);
   const shadows = sunlight(sun);
   trackSurface(scene, software, circuit, style, shadows.receiver, field);
   const structures = group(scene);
@@ -689,7 +726,13 @@ export function buildTrack(software, circuit) {
     glass: new T.MeshStandardMaterial({ color: 0x314363, roughness: 0.17, metalness: 0.67 }),
   };
   paddock(structures, mats, seed(1102), circuit);
-  if (id === "cape") bridge(structures, mats, road);
+  if (id === "cape") {
+    const spans = group(scene);
+    bridge(spans, mats, road);
+    batch(spans);
+    surface.span(spans);
+    for (const part of spans.children) part.castShadow = part.receiveShadow = true;
+  }
   spectatorBanks(structures, mats, circuit);
   gantry(structures, 52, mats, style.title, style.tagline, road);
   circuit.gates.forEach(([s, title], i) =>
@@ -753,8 +796,10 @@ export function buildTrack(software, circuit) {
     sky,
     bulbs,
     shade: shadows.pose,
+    surface,
     circuit,
     dispose() {
+      surface?.dispose();
       const resources = new Set();
       scene.traverse((o) => {
         if (o.geometry) resources.add(o.geometry);

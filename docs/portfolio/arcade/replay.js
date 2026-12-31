@@ -90,27 +90,101 @@ export class Recording {
   }
 }
 
+// Pick longer takes along a straight, shorter ones where a guardrail or a
+// crest would hide the car. At the landmarks, place one high camera on the
+// outside of the course so a replay also shows the bend or span as a whole.
+const cameras = new WeakMap();
+const overlooks = {
+  ridge: [
+    [433, 521, 480, -17, 19],
+    [2396, 2493, 2445, 19, 30],
+    [3203, 3284, 3248, -21, 17],
+  ],
+  hills: [
+    [599, 727, 653, 13, 14],
+    [936, 1058, 993, 10, 18],
+    [1648, 1778, 1724, -11, 27],
+    [2638, 2774, 2690, -9, 12],
+    [3785, 3899, 3841, -19, 29],
+  ],
+  cape: [
+    [535, 615, 584, 17, 21],
+    [1761, 1820, 1831, -24, 36],
+    [2037, 2110, 2023, 21, 32],
+    [2412, 2487, 2450, 15, 23],
+  ],
+};
+function cameraPlan(circuit) {
+  const { road, length, id } = circuit;
+  const plan = [{ end: 55, base: road(24, 9.06), level: 4.34, wide: false }];
+  let start = 55;
+  const wide = overlooks[id] || [];
+  let next = 0;
+  while (start < length - 5) {
+    const vista = wide[next];
+    if (vista && vista[0] === start) {
+      const [, end, s, x, level] = vista;
+      plan.push({ end, base: road(s, x), level, wide: true });
+      next++;
+      start = end;
+      continue;
+    }
+    const stop = Math.min(length - 5, vista?.[0] ?? Infinity);
+    let end = start,
+      change = 0,
+      bend = 0;
+    do {
+      const p = road(end);
+      change += Math.abs(p.bend) * 4;
+      bend += p.bend * 4;
+      end += 4;
+    } while (end < stop && end - start < 133 && (end - start < 56 || change < 0.99));
+    if (stop - end < 38) end = stop;
+    else if (stop - end < 56) end = stop - 56;
+    const shot = plan.length;
+    const station = start + (end - start) * [0.63, 0.49, 0.77, 0.36, 0.57][shot % 5];
+    const side = Math.abs(bend) > 0.24 ? Math.sign(bend) : shot % 2 ? 1 : -1;
+    const level = [1.71, 4.38, 1.43, 5.68, 1.91, 2.14][shot % 6];
+    const base = road(station, side * 9.06);
+    // Leave a sightline over the roofs of other cars on long approaches.
+    const byGantry = circuit.gates.some(([s]) => Math.abs(station - s) < 30);
+    plan.push({
+      end,
+      base,
+      side,
+      wide: false,
+      withTraffic: Math.min(byGantry ? 4.4 : 7.6, (station - start) * 0.076),
+      level: Math.max(level, 1.61 + change * 1.97),
+    });
+    start = end;
+  }
+  return plan;
+}
+function shotAt(circuit, s) {
+  if (!cameras.has(circuit)) cameras.set(circuit, cameraPlan(circuit));
+  const station = circuit.wrap(s + 5) - 5;
+  return cameras.get(circuit).find((shot) => shot.end > station);
+}
+
 // A set of trackside positions with long lenses on the straights and
 // shorter cuts on tight bends. Aim each camera as the driver goes past.
 // The view is a pure function of position so scrubbing works in reverse.
 export function trackside(camera, session, at) {
   const { road } = session.circuit;
   const p = session.player;
-  const shot = Math.floor((p.s + 5) / 60);
-  const station = shot === 0 ? 24 : 33 + shot * 60;
-  const corner = road(station).bend;
-  const side = Math.abs(corner) > 0.006 ? Math.sign(corner) : shot % 2 || shot === 0 ? 1 : -1;
-  const base = road(station, side * 9.06);
-  const high = Math.min(1, Math.abs(corner) * 39);
-  const level = [1.52, 3.37, 1.21, 4.75, 2.02, 2.76][((shot % 6) + 6) % 6];
+  const { base, wide, level, side = 1, withTraffic = 0 } = shotAt(session.circuit, p.s);
   const clearance = Math.max(0, side * p.offset - 3.3);
-  const height = Math.max(shot === 0 ? 4.34 : level, 1.23 + high * 2.45, 1.2 + 0.73 * clearance);
+  const height = Math.max(
+    level,
+    1.2 + 0.74 * clearance,
+    session.rivals.length ? Math.max(3.84, withTraffic) : 0,
+  );
   camera.position.set(base.x, base.y + height, base.z);
   const distance = Math.hypot(base.x - at.x, base.z - at.z, height + base.y - at.y);
   const lead = Math.max(-0.35, Math.min(1.4, p.speed * 0.034));
   const aim = at.yaw - p.heading;
   camera.lookAt(at.x + Math.sin(aim) * lead, at.y + (p.bike ? 0.925 : 0.86), at.z + Math.cos(aim) * lead);
-  const framing = (p.bike ? 4.8 : 6.7) + distance * 0.183;
+  const framing = (p.bike ? 4.8 : 6.7) + distance * (wide ? 0.397 : 0.164);
   camera.zoom = 1;
   camera.fov = Math.min(
     113,

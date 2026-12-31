@@ -435,6 +435,10 @@ def mobile(browser, url):
     expect(page.locator(".touch .pressed")).to_have_count(0)
     click(page, "camera")
     expect(page.locator("#game.driver-view")).to_be_visible()
+    assert page.locator(".speedometer").evaluate("""el =>
+        parseFloat(getComputedStyle(el.querySelector('small')).fontSize) <
+        parseFloat(getComputedStyle(el.querySelector('.speed')).fontSize)
+    """)
     shot(page, "phone-driver")
     click(page, "pause")
     state(page, "pause")
@@ -519,6 +523,9 @@ def motion(browser, url):
     expect(page.locator("[data-action=accept]")).to_be_enabled()
     page.evaluate("sample(25,7)")
     expect(page.locator(".calibration .power")).to_contain_text("gas")
+    assert page.locator(".calibration p").first.evaluate(
+        "el => el.getBoundingClientRect().width > innerWidth * 0.8"
+    )
     shot(page, "tilt-setup")
     page.evaluate("sample(34,0)")
     click(page, "accept")

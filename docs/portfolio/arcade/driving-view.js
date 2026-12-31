@@ -392,6 +392,7 @@ export function drivingView(canvas, cabinet) {
     if (course?.circuit !== circuit) {
       course?.dispose();
       course = buildTrack(software, circuit);
+      course.surface?.prepare(renderer);
       dust = dustCloud(course.scene, circuit.road);
       renderer.shadowMap.needsUpdate = true;
     }
@@ -496,6 +497,7 @@ export function drivingView(canvas, cabinet) {
     camera.updateMatrixWorld();
     course.sky.position.copy(camera.position);
     course.shade(vehicles);
+    course.surface?.draw(renderer, camera, reduce ? 0 : session.time);
     dust(p, session.time);
     if (inCabinet) {
       const width = software ? 416 : Math.min(1600, Math.max(640, canvas.width));

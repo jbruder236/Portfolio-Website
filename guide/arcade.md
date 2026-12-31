@@ -116,7 +116,7 @@ These controls also work without motion access. The camera icon cycles views, in
 | --- | ---: | --- |
 | Monterey Ridge | 3.60 km | Brake before the hairpin, climb through the golden hills and turn in for a blind left-right drop inspired by [Laguna Seca](https://weathertechraceway.com/pages/track-information). |
 | Orchard Hills | 4.03 km | Link the uphill esses, follow the blossoms around the double apex and brake for the chicane after the lakeside straight. |
-| Cape Meridian | 2.66 km | Carry speed over the two suspension bridges and through the coastal bends at sunset. |
+| Cape Meridian | 2.66 km | Carry speed under the twin red arches. Look for the braking boards on the second span to set up the turn back onto land. |
 
 On the two hill circuits the 300ZX, 240 and Ranger race one another. Choosing
 a bike puts all four motorcycles on the grid. Cape Meridian retains its
@@ -226,6 +226,11 @@ software, music or game assets are required.
   wheels and rider onto the banking. The open grass and clusters of trees
   at Monterey Ridge take cues from California’s
   [valley oak woodland](https://nrm.dfg.ca.gov/FileHandler.ashx?DocumentID=67342&inline=).
+- The [shoreline](../docs/portfolio/arcade/water.js) follows the same
+  triangles as the terrain. The bridge casts a shadow across the water.
+  On hardware renderers, a small second view draws a reflection of the
+  arches and piers. The race clock drives the ripples so they follow
+  the replay as you scrub.
 - The [pit lane](../docs/portfolio/arcade/paddock.js) joins a straight row
   of garages to the curved, banked edge of each circuit. The viewing suites
   above the garage doors take their cue from
@@ -251,7 +256,9 @@ software, music or game assets are required.
 - [Instant replay](../docs/portfolio/arcade/replay.js) samples the whole
   field at 20 Hz into a circular buffer in memory. The last eight minutes
   are available until the player restarts or leaves the event. Playing or
-  seeking updates a separate set of driver poses.
+  seeking updates a separate set of driver poses. Trackside shots last
+  longer on the straights. Each lens doubles as a listening position so
+  the change in pitch follows the car past the camera.
 - The page saves the last vehicle, circuit, mode, pedal, sound and shifting
   preferences, best laps and replay samples under `garage-seven.v1.`.
   Each course, vehicle and event has a separate record. The new records use

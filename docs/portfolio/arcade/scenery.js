@@ -2,6 +2,7 @@
 // by the driving cameras. The sun direction matches the track shadows.
 import * as T from "../../web/vendor/three.module.min.js";
 import { capeDeck } from "./circuit.js";
+import { water } from "./water.js";
 import { fir } from "../fir.js";
 import { visibleRuns } from "../../web/visible.js";
 import { drawing, seed, turn, group, mesh, half, vec } from "./parts.js";
@@ -141,7 +142,7 @@ function skyMap({ sun, haze: rim, high, deep, cloud: fluff }) {
     c.putImageData(pixels, 0, 0);
   });
 }
-function atmosphere(parent, software, palette, circuit) {
+function atmosphere(parent, software, palette, circuit, field) {
   const { sun } = palette;
   const rnd = seed(1721);
   const map = drawing(
@@ -213,33 +214,9 @@ function atmosphere(parent, software, palette, circuit) {
     });
   sky.frustumCulled = false;
   sky.renderOrder = 5;
-  if (circuit.id === "ridge") return sky;
-  const sea = mesh(
-    parent,
-    new T.ShaderMaterial({
-      uniforms: shader,
-      vertexShader,
-      fragmentShader: `
-      uniform vec3 sun;uniform sampler2D grain; varying vec3 world;
-      void main(){
-        vec3 dir=normalize(world-cameraPosition);
-        float far=length(world-cameraPosition);
-        vec2 n=texture2D(grain,world.xz*vec2(.002,.023)).rg-.5;
-        vec3 reflected=reflect(dir,normalize(vec3(n.x*.12,1.,n.y*.22)));
-        float sunPath=pow(max(0.,dot(sun,reflected)),188.);
-        vec3 blue=mix(vec3(.116,.337,.398),vec3(.489,.636,.725),smoothstep(.18,1.,reflected.y));
-        blue+=vec3(.61,.408,.16)*sunPath;
-        blue+=.116*n.x+.041*n.y;
-        gl_FragColor=vec4(mix(blue,vec3(.594,.718,.799),smoothstep(38.,608.,far)),1.);
-      }`,
-    }),
-    new T.PlaneGeometry(3200, 3200),
-    circuit.bounds.x.mid,
-    circuit.id === "hills" ? 6 : 0.2,
-    circuit.bounds.z.mid,
-  );
-  sea.rotation.x = -half;
-  return sky;
+  const surface =
+    circuit.id === "ridge" ? null : water(parent, software, circuit, field, shader, vertexShader);
+  return { sky, surface };
 }
 
 // Layered ridges with continuous circumferential noise. Each row climbs
@@ -784,10 +761,10 @@ export function landscape(scene, software, circuit) {
     terrain = group(scene);
   const sun = palette.sun.clone().normalize();
   scene.environment = horizonLight({ ...palette, sun });
-  const sky = atmosphere(terrain, software, { ...palette, sun }, circuit);
-  ridges(terrain, seed(palette.seed), software, circuit, sun);
   const field = ground(terrain, software, circuit, palette);
+  const { sky, surface } = atmosphere(terrain, software, { ...palette, sun }, circuit, field);
+  ridges(terrain, seed(palette.seed), software, circuit, sun);
   treeLine(terrain, field.surface, rnd, software, circuit);
   if (circuit.id !== "ridge") groves(terrain, circuit, field.surface, rnd);
-  return { sky, sun, field };
+  return { sky, sun, field, surface };
 }

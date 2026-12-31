@@ -113,6 +113,7 @@ FILES = (
     "portfolio/arcade/replay.js",
     "portfolio/arcade/routes.js",
     "portfolio/arcade/scenery.js",
+    "portfolio/arcade/water.js",
     "portfolio/arcade/paving.js",
     "portfolio/arcade/sunlight.js",
     "portfolio/arcade/side.webp",

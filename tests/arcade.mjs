@@ -495,6 +495,46 @@ test("trackside pictures and sound reverse correctly when seeking through a pass
   assert.notDeepEqual(pose(68).location, approach.location);
 });
 
+test("trackside lenses keep the driver in frame through spins, camera cuts and the timing line", () => {
+  const lens = new PerspectiveCamera(50, 1.6, 0.077, 2100);
+  const point = new Vector3();
+  for (const circuit of circuits) {
+    for (const [mode, index, aspect] of [
+      ["race", 0, 19.5 / 9],
+      ["trial", 5, 9 / 19.5],
+    ]) {
+      lens.aspect = aspect;
+      const scene = new Session(index, mode, true, circuit);
+      const p = scene.player;
+      const position = (s, offset, heading, speed) => {
+        Object.assign(p, { s, offset, heading, speed });
+        const at = circuit.road(s, offset);
+        const hear = trackside(lens, scene, at);
+        lens.updateProjectionMatrix();
+        lens.updateMatrixWorld();
+        point.set(at.x, at.y + 0.86, at.z).project(lens);
+        assert.ok(
+          Math.abs(point.x) < 1 && Math.abs(point.y) < 1 && Math.abs(point.z) < 1,
+          `${circuit.id} lost ${p.spec.id} at ${s}, offset ${offset}`,
+        );
+        const { range, ratio, pan } = hear(p);
+        assert.ok(range > 0 && Number.isFinite(range) && ratio > 0.7 && ratio < 1.5 && Math.abs(pan) <= 1);
+      };
+      for (let s = -60; s < circuit.length + 70; s += 6) {
+        position(s, -6, 0, 68);
+        position(s, 6, Math.PI, 26);
+        position(s, 0, Math.PI / 2, 0);
+      }
+      position(0, 0, 0, 0);
+      const start = lens.position.toArray();
+      for (const s of [-0.04, circuit.length - 0.04, circuit.length * 2]) {
+        position(s, 0, 0, 0);
+        assert.deepEqual(start, lens.position.toArray());
+      }
+    }
+  }
+});
+
 test("lap-by-lap splits compare to the incoming best, even if the last lap is invalid", () => {
   const s = new Session(1);
   const previous = { time: 110, sectors: [30, 75, 110], clean: true };
