@@ -5,6 +5,7 @@ import { sunlight } from "./sunlight.js";
 import { pavement, deposits, kerbs, runoff } from "./paving.js";
 import { HALF_ROAD, KERB, RAIL, capeDeck, bridgeDeck } from "./circuit.js";
 import { landscape } from "./scenery.js";
+import { pitLane } from "./paddock.js";
 
 const mat = (color) => new T.MeshLambertMaterial({ color });
 const color = (c) => new T.Color(c);
@@ -22,7 +23,17 @@ const circuits = {
     title: "MONTEREY RIDGE",
     sign: "MONTEREY",
     tagline: "C A L I F O R N I A",
-    corners: [447, 736, 948, 1414, 1910, 2400, 2662, 2945, 3206],
+    corners: [
+      [405, 150],
+      [744, 100],
+      [963, 100],
+      [1420, 150],
+      [1922, 150],
+      [2408, 150],
+      [2680, 100],
+      [2960, 100],
+      [3213, 150],
+    ],
   },
   hills: {
     accent: 0xb21145,
@@ -33,7 +44,19 @@ const circuits = {
     title: "ORCHARD HILLS",
     sign: "ORCHARD",
     tagline: "L A K E S I D E   P A R K",
-    corners: [530, 814, 975, 1280, 1470, 2010, 2600, 2880, 3667, 3790],
+    corners: [
+      [542, 150],
+      [849, 100],
+      [1006, 50],
+      [1219, 100],
+      [1473, 50],
+      [1605, 50],
+      [2004, 150],
+      [2531, 100],
+      [2908, 50],
+      [3604, 150],
+      [3851, 50],
+    ],
   },
   cape: {
     accent: 0xc83020,
@@ -44,7 +67,20 @@ const circuits = {
     title: "CAPE MERIDIAN",
     sign: "MERIDIAN",
     tagline: "C O A S T   C I R C U I T",
-    corners: [295, 529, 748, 915, 1140, 1342, 1504, 1727, 1945, 2126, 2278, 2439],
+    corners: [
+      [335, 150],
+      [535, 100],
+      [722, 50],
+      [1102, 50],
+      [1209, 50],
+      [1370, 50],
+      [1511, 50],
+      [1701, 50],
+      [2114.6, 150],
+      [2208, 50],
+      [2287, 50],
+      [2435, 50],
+    ],
   },
 };
 
@@ -334,7 +370,9 @@ function gantry(parent, s, materials, title, subtitle, road) {
   box(gate, dark, 0, 7.43, 0, 23.94, 2.83, 1.09);
   box(gate, red, 0, 6.044, 0, 24.05, 0.194, 1.11);
   box(gate, silver, 0, 8.897, 0, 24.2, 0.17, 1.23);
-  plane(gate, printed(print(title, subtitle)), 0, 7.473, 0.553, 14.69, 2.444);
+  const emblem = printed(print(title, subtitle));
+  plane(gate, emblem, 0, 7.473, 0.565, 14.69, 2.444);
+  plane(gate, emblem, 0, 7.473, -0.565, 14.69, 2.444).rotation.y = Math.PI;
   for (const dir of [-1, 1]) {
     for (let i = 0; i < 3; i++)
       box(gate, i === 2 ? roof : red, dir * (8.57 + i * 0.746), 7.45, 0.564, 0.6, 2.266, 0.029).rotation.z =
@@ -349,40 +387,14 @@ function gantry(parent, s, materials, title, subtitle, road) {
   }
 }
 function paddock(base, m, rnd, circuit) {
-  const p = circuit.road(circuit.id === "ridge" ? 36 : 87);
+  const station = circuit.id === "ridge" ? 36 : 87;
+  const p = circuit.road(station);
   const pivot = group(base, p.x, p.y, p.z);
   pivot.rotation.set(Math.atan(p.slope), p.yaw + Math.PI, 0, "YXZ");
-  const parent = group(pivot, 0, -9, -63);
-  const { dark, roof, silver, red, glass } = m;
-  // Pit lane and glazed race control on the start straight.
-  const row = group(parent, 22.4, 9, 63);
-  box(row, dark, 0, 2, 0, 17, 5.4, 163);
-  box(row, silver, 0, 5.1, 0, 18, 0.59, 166);
-  box(row, glass, 0, 7.27, 0, 16.42, 3.84, 163);
-  box(row, roof, 0, 9.4, 0, 19, 0.77, 165);
-  box(row, red, -9.43, 9.42, 0, 0.35, 0.64, 165);
-  box(row, dark, -8.53, 8.57, 0, 0.86, 0.39, 165);
-  for (let i = -8; i <= 8; i++) {
-    const z = i * 9.5;
-    box(row, silver, -8.67, 2.25, z, 0.85, 5, 0.46);
-    box(row, red, -8.75, 0.96, z, 0.97, 2, 0.52);
-    box(row, roof, -8.54, 2.21, z + 3.97, 0.18, 4.42, 6.73);
-    box(row, dark, -8.631, 2.19, z + 3.97, 0.147, 3.86, 6.34);
-    for (let j = 0; j < 3; j++) box(row, silver, -8.245, 7.2, z + j * 3, 0.25, 3.67, 0.101);
-    box(row, red, -8.74, 4.52, z + 4, 0.26, 0.39, 7.38);
-    if (i % 2 === 0) {
-      box(row, roof, -9.49, 4.68, z + 4, 3.37, 0.28, 8.97).rotation.z = 0.145;
-    }
-  }
-  for (let i = 0; i < 3; i++) {
-    box(row, glass, 0, 11 + 3 * i, -63, 15.46, 3, 18);
-    box(row, silver, 0, 12.5 + 3 * i, -63, 16.5, 0.38, 19);
-  }
-  box(row, red, -8.46, 17.96, -63, 0.31, 1.47, 19.8);
-  for (let i = 0; i < 3; i++)
-    rod(row, silver, [5, 19, -60 + 4 * i], [5, 26 - i * 0.54, -60 + 4 * i], 0.079, 8);
+  const { dark, roof, silver, red } = m;
+  pitLane(pivot, m, circuit, station, circuits[circuit.id].title);
   // Grandstand opposite the garages. Individual irregular crowd silhouettes.
-  const stand = group(parent, -24, 9, 57);
+  const stand = group(pivot, -24, 0, -6);
   for (let i = 0; i < 11; i++) {
     box(stand, dark, 6.2 - i * 0.926, 0.28 + i * 0.276, 0, 1.043, 2.08 + i * 0.552, 132);
     box(stand, i % 4 ? red : roof, 6.2 - i * 0.926, 1.46 + i * 0.552, 0, 0.715, 0.44, 132);
@@ -432,6 +444,8 @@ function paddock(base, m, rnd, circuit) {
   }
 }
 
+export const bridgeHangers = Array.from({ length: 41 }, (_, i) => 1802 + i * 6.15);
+
 function bridge(parent, m, road) {
   const { red, dark, silver } = m;
   const abutment = (s, x, h) => {
@@ -439,13 +453,14 @@ function bridge(parent, m, road) {
     return [p.x, p.y + h, p.z];
   };
   // Twin spans at the southern shore. Each hanger follows the deck's curve.
-  for (const start of [1802, 1925]) {
+  for (const start of [0, 20]) {
     for (const dir of [-1, 1]) {
       const arc = [];
       for (let i = 0; i <= 20; i++) {
-        const s = start + 6.15 * i;
+        const s = bridgeHangers[start + i];
         const upper = abutment(s, dir * 11.42, 1 + Math.sin((i * Math.PI) / 20) * 17.5);
         arc.push(upper);
+        if (start === 20 && !i) continue; // The first arch already supplies this pier.
         rod(parent, red, abutment(s, dir * 11.42, -1.3), upper, 0.112, 7);
         if (i > 2 && i < 18 && i % 3 === 0 && dir === 1) {
           rod(parent, red, upper, abutment(s, -11.42, 1 + Math.sin((i * Math.PI) / 20) * 17.5), 0.264, 8);
@@ -525,6 +540,19 @@ function spectatorBanks(parent, m, { road, id }) {
   }
 }
 
+// [Turn-in station, approach length] in metres along the centreline.
+// These references are fixed in the scene, independent of the driver and car.
+export function brakingBoards({ id, road }) {
+  const result = [];
+  for (const [entry, range] of circuits[id].corners) {
+    const side = -Math.sign(road(entry + 12).bend);
+    for (let metres = range; metres >= 50; metres -= 50) {
+      result.push({ s: entry - metres, entry, metres, side });
+    }
+  }
+  return result;
+}
+
 function markers(scene, parent, m, circuit, style) {
   const { length, road } = circuit;
   const signs = [-1, 1].map((dir) =>
@@ -553,17 +581,19 @@ function markers(scene, parent, m, circuit, style) {
       }),
     ),
   );
-  const distances = [50, 100].map((number) =>
+  const distances = [50, 100, 150].map((metres) =>
     printed(
-      drawing(256, 152, (c, w, h) => {
-        c.fillStyle = "#151729";
+      drawing(384, 244, (c, w, h) => {
+        c.fillStyle = "#131524";
         c.fillRect(0, 0, w, h);
-        c.fillStyle = "#f1eee5";
-        c.fillRect(6, 6, w - 12, h - 12);
-        c.fillStyle = "#12121c";
+        c.fillStyle = "#fffdf3";
+        c.fillRect(7, 7, w - 14, h - 14);
+        c.fillStyle = "#111221";
         c.textAlign = "center";
-        c.font = "900 104px Arial";
-        c.fillText(number, 128, 115);
+        c.font = "900 182px Arial";
+        c.fillText(metres, w / 2, 181, 345);
+        c.fillStyle = "#" + color(style.accent).getHexString();
+        c.fillRect(7, 211, w - 14, 26);
       }),
     ),
   );
@@ -571,44 +601,65 @@ function markers(scene, parent, m, circuit, style) {
     printed(print(style.sign, style.tagline)),
     printed(print("GARAGE SEVEN", "M O T O R   C L U B", "#17151e", "#fcf3e3")),
   ];
-  const uprights = [];
-  for (let i = 0; i < length; i += 14) {
-    const p = road(i);
+  const uprights = [],
+    backing = [];
+  const post = (foot, face, angle, w, h, height) => {
+    const panel = plane(parent, face, foot.x, foot.y + height, foot.z, w, h);
+    panel.rotation.y = angle;
+    // Behind the face even in a steep bend. Centre posts intersected the digits.
+    const behind = (depth) => ({
+      ...foot,
+      x: foot.x - depth * Math.sin(angle),
+      z: foot.z - depth * Math.cos(angle),
+    });
+    backing.push({ p: behind(0.061), yaw: angle, dy: height, scale: [w + 0.037, h + 0.037, 0.092] });
+    uprights.push({ p: behind(0.16), yaw: angle, dy: 0.695, scale: [0.123, 2.98, 0.128] });
+  };
+  const distancePosts = brakingBoards(circuit);
+  for (const { s, metres, side } of distancePosts) {
+    const span = bridgeDeck(circuit, s);
+    const q = road(s, side * (span ? 10.94 : 11.34));
+    post(q, distances[metres / 50 - 1], q.yaw + Math.PI, span ? 2.07 : 2.62, span ? 1.417 : 1.684, 2.12);
+  }
+  const clear = (s, side, distance) =>
+    !distancePosts.some((o) => o.side === side && Math.abs(o.s - s) < distance) &&
+    !circuit.gates.some(([gate]) => Math.abs(gate - s) < 7);
+  for (let s = 0; s < length; s += 14) {
+    const p = road(s);
     if (Math.abs(p.bend) < 0.009) continue;
     const dir = Math.sign(p.bend);
-    const foot = road(i, -dir * 10.91);
-    const arrow = plane(parent, signs[dir > 0 ? 1 : 0], foot.x, foot.y + 1.925, foot.z, 3.48, 1.556);
-    arrow.rotation.y = p.yaw + Math.PI + 0.36 * dir;
-    uprights.push({ p: foot, dy: 1, scale: [0.122, 2.2, 0.117] });
+    if (!clear(s, -dir, 7.6)) continue;
+    const foot = road(s, -dir * 11.55);
+    post(foot, signs[dir > 0 ? 1 : 0], p.yaw + Math.PI + 0.36 * dir, 3.09, 1.396, 1.945);
   }
-  for (const s of style.corners) {
-    const d = Math.sign(road(s + 24).bend) || 1;
-    distances.forEach((material, i) => {
-      const q = road(s - 50 - i * 50, -d * 10.563);
-      plane(parent, material, q.x, q.y + 1.92, q.z, 2, 1.33).rotation.y = q.yaw + Math.PI;
-      uprights.push({ p: q, dy: 1, scale: [0.105, 2, 0.105] });
-    });
+  // Keep boards out of the pit lane and clear of the span hangers.
+  for (let i = 0; i < 3; i++) {
+    const p = road(i * 16.52, -12.72);
+    const flag = plane(parent, flags[0], p.x - p.dx * 0.115, p.y + 4.81, p.z - p.dz * 0.115, 5.5, 1.02);
+    flag.rotation.set(0, p.yaw + Math.PI + 0.35, half, "YXZ");
+    uprights.push({ p, dy: 3.47, scale: [0.061, 8.12, 0.061] });
   }
-  for (const start of [0, ...style.corners.map((s) => s + 53)]) {
-    for (let i = 0; i < 8; i++) {
-      if (bridgeDeck(circuit, start + i * 8.6)) continue;
-      const p = road(start + i * 8.6, (i % 2 === 1 ? 1 : -1) * 12.35);
-      const flag = plane(parent, flags[(start + i) % 2], p.x, p.y + 4.81, p.z, 5.5, 1.02);
-      flag.rotation.order = "YXZ";
-      flag.rotation.y = p.yaw + Math.PI + 0.35;
-      flag.rotation.z = half;
-      uprights.push({ p, dy: 3.5, scale: [0.063, 7.8, 0.063] });
+  // A short run following the barrier on the outside of selected bends.
+  // Each face looks back toward the road. Leave chicanes free of signage.
+  for (const [index, [start, range]] of style.corners.entries()) {
+    if (range < 100) continue;
+    const dir = Math.sign(road(start + 12).bend);
+    for (let j = 0; j < 4; j++) {
+      const s = start + 40 + j * 5.45;
+      if (bridgeDeck(circuit, s) || !clear(s, -dir, 11)) continue;
+      const g = new T.PlaneGeometry(1, 1, 8);
+      const { uv, position } = g.attributes;
+      for (let k = 0; k < uv.count; k++) {
+        const along = s + dir * (uv.getX(k) - 0.5) * 5.379;
+        const p = road(along, -dir * (RAIL - 0.117));
+        position.setXYZ(k, p.x, p.y + 0.038 + uv.getY(k) * 0.96, p.z);
+      }
+      g.computeVertexNormals();
+      mesh(parent, flags[index % 2], g);
     }
   }
   repeated(scene, new T.BoxGeometry(), m.silver, uprights, true);
-  // Alternating trackside boards lead the driver out of selected turns.
-  for (const s of style.corners) {
-    const dir = Math.sign(road(s).bend) || 1;
-    for (let j = 0; j < 5; j++) {
-      const p = road(s + j * 9.5, -dir * 10.25);
-      plane(parent, flags[j % 2], p.x, p.y + 0.856, p.z, 9.3, 1.77).rotation.y = p.yaw + dir * half;
-    }
-  }
+  repeated(scene, new T.BoxGeometry(), m.dark, backing, true);
 }
 
 export function buildTrack(software, circuit) {

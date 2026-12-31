@@ -36,7 +36,9 @@ either mode you steer, brake and choose when to get back on the gas.
 Try a throttle blip on the grid. You can hear the revs climb, turn the
 front wheels and test the brake lights. The clutch releases at green.
 
-On your first lap try Orchard Hills. Use the distance boards as landmarks.
+On your first lap try Orchard Hills. The distance boards count down to
+the turn in metres. Look for **150** on the faster approaches, then
+**100** and **50**.
 Brake on the approach and ease off as you turn in. Watch for the inside
 kerb. Start feeding in throttle as you open the steering. If you run wide,
 back off and use less lock so the front tyres can grip again. A hard turn
@@ -219,6 +221,11 @@ software, music or game assets are required.
   wheels and rider onto the banking. The open grass and clusters of trees
   at Monterey Ridge take cues from California’s
   [valley oak woodland](https://nrm.dfg.ca.gov/FileHandler.ashx?DocumentID=67342&inline=).
+- The [pit lane](../docs/portfolio/arcade/paddock.js) joins a straight row
+  of garages to the curved, banked edge of each circuit. The viewing suites
+  above the garage doors take their cue from
+  [Laguna Seca's pit row](https://weathertechraceway.com/pages/hospitality).
+  All three layouts and buildings are original interpretations.
 - The handling model takes cues from the
   [single-track vehicle model](https://www.mathworks.com/help/driving/ref/bicyclemodel.html)
   and [combined tyre forces](https://www.racecar-engineering.com/tech-explained/tyre-dynamics/).

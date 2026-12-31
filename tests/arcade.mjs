@@ -10,7 +10,7 @@ import {
 import { Recording, trackside } from "../docs/portfolio/arcade/replay.js";
 import { times } from "../docs/portfolio/arcade/timing.js";
 import { chasePose } from "../docs/portfolio/arcade/driving-view.js";
-import { sweep } from "../docs/portfolio/arcade/track.js";
+import { brakingBoards, bridgeHangers, sweep } from "../docs/portfolio/arcade/track.js";
 import { sampleController } from "../docs/portfolio/arcade/controller.js";
 import assert from "node:assert/strict";
 import { lapInput } from "./driver-inputs.mjs";
@@ -76,6 +76,33 @@ for (const circuit of circuits)
     assert.equal(wrap(length), 0);
     assert.equal(stopwatch(59.9999), "1:00.000");
   });
+
+test("distance boards count down to turns, face approaching traffic and clear gantries", () => {
+  for (const circuit of circuits) {
+    const boards = brakingBoards(circuit);
+    assert.ok(boards.some((b) => b.metres === 150));
+    for (const [i, { s, metres, side, entry }] of boards.entries()) {
+      assert.ok(Math.abs(entry - s - metres) < 1e-7);
+      assert.ok(circuit.road(entry + 12).bend * side < -0.006);
+      assert.ok(circuit.gates.every(([gate]) => Math.abs(gate - s) > 7));
+      if (i) assert.ok(s - boards[i - 1].s >= 35);
+      if (metres > 50) {
+        assert.equal(boards[i + 1].entry, entry);
+        assert.equal(boards[i + 1].metres, metres - 50);
+      }
+      const eye = circuit.road(s - 48);
+      const board = circuit.road(s, side * 11.34);
+      const dx = board.x - eye.x,
+        dz = board.z - eye.z;
+      for (const v of [eye, board]) {
+        assert.ok((dx * v.dx + dz * v.dz) / Math.hypot(dx, dz) > 0.75, circuit.name + " at " + s);
+      }
+      if (bridgeDeck(circuit, s)) {
+        assert.ok(bridgeHangers.every((station) => Math.abs(station - s) > 2.4));
+      }
+    }
+  }
+});
 
 test("a throttle blip and steering on the grid cannot advance the timer or gain distance", () => {
   const session = new Session(0);

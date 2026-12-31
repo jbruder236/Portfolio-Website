@@ -121,11 +121,13 @@ function skyMap({ sun, haze: rim, high, deep, cloud: fluff }) {
         for (let j = 0; j < 3; j++) {
           const gradient = lerp(lerp(rim[j], high[j], fade), deep[j], t);
           pixels.data[k + j] =
-            d < 0.044
+            d < 0.016
               ? j === 2
                 ? 226
                 : 255
-              : lerp(gradient, fluff[j], haze) + ray * (j === 0 ? 163 : j === 1 ? 93 : 34);
+              : lerp(gradient, fluff[j], haze) +
+                ray * (j === 0 ? 142 : j === 1 ? 82 : 29) +
+                Math.exp(-d * 35) * (j === 0 ? 165 : j === 1 ? 127 : 66);
         }
         pixels.data[k + 3] = 255;
       }
@@ -186,8 +188,11 @@ function atmosphere(parent, software, palette, circuit) {
         float cover=smoothstep(.468,.698,a)*smoothstep(.025,.19,h)*(1.-smoothstep(.35,.85,h));
         vec3 cloud=mix(cloudTone,.67*cloudTone+.08,smoothstep(.58,.92,a));
         sky=mix(sky,cloud,.64*cover);
-        sky+=vec3(.31,.135,.044)*exp(-d*3.2)+vec3(.27,.36,.18)*exp(-d*11.);
-        sky=mix(sky,vec3(1.,1.,.864),1.-smoothstep(.042,.046,d));
+        // Let the halo fall across the cloud bank around a small, sharp core.
+        sky+=vec3(.301,.125,.033)*exp(-d*3.2)+vec3(.26,.335,.153)*exp(-d*10.);
+        sky+=vec3(.612,.438,.225)*exp(-d*34.);
+        sky=mix(sky,vec3(1.,.946,.816),.618*(1.-smoothstep(.0,.098,d)));
+        sky=mix(sky,vec3(1.,1.,.971),1.-smoothstep(.013,.016,d));
         gl_FragColor=vec4(sky,1.);
       }`,
     }),
