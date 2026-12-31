@@ -1,5 +1,39 @@
 import * as T from "./vendor/three.module.min.js";
 
+// Test the actual silhouette within a merged mesh, including the gaps
+// between the wheels. Reuse the index buffer and stop at the first hit.
+export function hitsPart(geometry, name) {
+  const { start, end } = geometry.userData.parts[name];
+  const indices = geometry.index.array;
+  const position = geometry.attributes.position;
+  const a = new T.Vector3(),
+    b = new T.Vector3(),
+    c = new T.Vector3(),
+    hit = new T.Vector3();
+  const runs = [];
+  const bounds = new T.Box3();
+  for (let begin = start; begin < end; begin += 384) {
+    const last = Math.min(begin + 384, end);
+    const box = new T.Box3();
+    for (let i = begin; i < last; i++) box.expandByPoint(a.fromBufferAttribute(position, indices[i]));
+    bounds.union(box);
+    runs.push({ begin, last, box });
+  }
+  return (ray) => {
+    if (!ray.intersectsBox(bounds)) return false;
+    for (const { begin, last, box } of runs) {
+      if (!ray.intersectsBox(box)) continue;
+      for (let i = begin; i < last; i += 3) {
+        a.fromBufferAttribute(position, indices[i]);
+        b.fromBufferAttribute(position, indices[i + 1]);
+        c.fromBufferAttribute(position, indices[i + 2]);
+        if (ray.intersectTriangle(a, b, c, false, hit)) return true;
+      }
+    }
+    return false;
+  };
+}
+
 // Cull contiguous runs of a static mesh in world coordinates without moving any vertices
 // or reordering coplanar faces. Coalescing visible neighbours keeps the
 // number of submissions small. Use the full index when baking static shadows.

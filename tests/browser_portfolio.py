@@ -532,6 +532,19 @@ def touch(browser, url):
             },
         )
 
+    # A first tap on the headphones unlocks audio instead of muting it twice.
+    sound = page.locator("#sound")
+    page.touchscreen.tap(200, 657)
+    expect(sound).to_have_attribute("aria-pressed", "true")
+    send("Start", (273, 500))
+    expect(page.locator("#piece")).to_be_visible()
+    expect(page.locator("#piece")).to_have_text("M-SEC Compression")
+    send("Move", (332, 500))
+    send("End")
+    expect(page.locator("#piece")).to_be_hidden()
+    expect(page.locator("#home")).to_be_visible()
+    page.locator(".brand").tap()
+    expect(light).to_be_visible()
     # Even a drag that starts on an anchor is an orbit, not a navigation.
     send("Start", (x, y))
     send("Move", (x + 45, y))
@@ -542,7 +555,6 @@ def touch(browser, url):
     page.locator(".brand").tap()
     expect(light).to_be_visible()
     # The headphones hanging over the backrest use the same mute state.
-    sound = page.locator("#sound")
     expect(sound).to_have_attribute("aria-pressed", "true")
     page.touchscreen.tap(200, 657)
     expect(sound).to_have_attribute("aria-pressed", "false")

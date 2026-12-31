@@ -11,7 +11,7 @@ export function field(aspect) {
   return clamp(MathUtils.radToDeg(radians), 53, 99);
 }
 
-export function lookAround({ canvas, pins, enabled, pick, hover, changed, reduced }) {
+export function lookAround({ canvas, pins, enabled, pick, press, hover, changed, reduced }) {
   const fingers = new Map();
   let yaw,
     pitch,
@@ -21,6 +21,8 @@ export function lookAround({ canvas, pins, enabled, pick, hover, changed, reduce
     vx = 0,
     last,
     frame,
+    peek,
+    activate,
     garageView;
   const body = document.body;
   function reset() {
@@ -33,6 +35,8 @@ export function lookAround({ canvas, pins, enabled, pick, hover, changed, reduce
   }
   function stop() {
     cancelAnimationFrame(frame);
+    clearTimeout(peek);
+    activate = null;
     fingers.clear();
     vx = 0;
     drag = false;
@@ -45,6 +49,7 @@ export function lookAround({ canvas, pins, enabled, pick, hover, changed, reduce
     return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
   };
   function adjust(dx, dy, scale = 1) {
+    hover(null);
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     // One broad swipe is about a quarter turn, independent of screen density.
@@ -72,21 +77,29 @@ export function lookAround({ canvas, pins, enabled, pick, hover, changed, reduce
     fingers.set(e.pointerId, e);
     touch = e.pointerType === "touch";
     drag = fingers.size > 1;
-    if (drag) body.classList.add("dragging");
+    clearTimeout(peek);
+    if (drag) {
+      body.classList.add("dragging");
+      hover(null);
+      return;
+    }
+    const object = e.currentTarget === canvas ? pick(e) : e.currentTarget;
+    activate = object && press(object);
+    if (touch && object) peek = setTimeout(() => hover(object, e), 225);
   }
   function move(e) {
     if (!enabled()) return;
     const prior = fingers.get(e.pointerId);
     if (!prior) {
       if (e.pointerType !== "touch" && !fingers.size)
-        hover(e.currentTarget === canvas ? pick(e) : e.currentTarget);
+        hover(e.currentTarget === canvas ? pick(e) : e.currentTarget, e);
       return;
     }
     const dx = prior.clientX - e.clientX,
       dy = e.clientY - prior.clientY;
     if (!drag && Math.hypot(dx, dy) < 6) return;
     drag = true;
-    hover(null);
+    clearTimeout(peek);
     body.classList.add("dragging");
     const pinch = fingers.size === 2;
     const before = pinch ? travel() : 0;
@@ -98,19 +111,21 @@ export function lookAround({ canvas, pins, enabled, pick, hover, changed, reduce
   }
   function up(e) {
     if (!fingers.delete(e.pointerId)) return;
+    clearTimeout(peek);
+    hover(null);
     if (e.type !== "pointerup") drag = true;
     if (fingers.size) return;
     body.classList.remove("dragging");
     if (e.type !== "pointerup" || !enabled()) return;
     if (!drag) {
-      if (e.currentTarget === canvas) pick(e)?.click();
       // The target itself is moving during an orbit. Mobile browsers can
       // skip the compatibility click just after a pinch or a fast swipe.
-      else if (e.pointerType === "touch") e.currentTarget.click();
+      if (e.currentTarget === canvas || touch) activate?.();
     } else if (!reduced.matches && e.timeStamp - last < 65) {
       last = performance.now();
       frame = requestAnimationFrame(glide);
     }
+    activate = null;
   }
   for (const surface of [canvas, ...pins]) {
     surface.addEventListener("pointerdown", down);

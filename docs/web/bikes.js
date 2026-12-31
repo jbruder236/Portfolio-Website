@@ -838,5 +838,5 @@ export function sportTourer(m, rolling, fork = m) {
 export function bikes(m, wallOffset = 0) {
   const { at, rotation } = gsParked(wallOffset);
   m.group(at, rotation, () => inlineFour(m));
-  onStand(m, () => sportTourer(m));
+  m.part("st4", () => onStand(m, () => sportTourer(m)));
 }

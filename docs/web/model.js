@@ -125,6 +125,12 @@ export function createModel(draft = false) {
     p = vec(),
     n = vec();
   const screens = {};
+  const parts = {};
+  function part(name, build) {
+    const start = indices.length;
+    build();
+    parts[name] = { start, end: indices.length };
+  }
   const cube = new T.BoxGeometry(),
     ball = new T.SphereGeometry(1, draft ? 8 : 16, draft ? 5 : 10),
     card = new T.PlaneGeometry();
@@ -314,6 +320,7 @@ export function createModel(draft = false) {
   function finish() {
     const g = new T.BufferGeometry();
     if (Object.keys(screens).length) g.userData.screens = screens;
+    if (Object.keys(parts).length) g.userData.parts = parts;
     g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
     g.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
     g.setAttribute("paint", new T.Uint8BufferAttribute(paints, 4, false));
@@ -322,5 +329,5 @@ export function createModel(draft = false) {
     g.computeBoundingSphere();
     return g;
   }
-  return { draft, group, box, panel, oval, rod, pipe, ring, surface, shell, sleeve, finish };
+  return { draft, group, box, panel, oval, rod, pipe, ring, surface, shell, sleeve, part, finish };
 }

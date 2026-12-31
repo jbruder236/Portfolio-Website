@@ -5,7 +5,7 @@ import { panels, gsScreen } from "../docs/web/gs.js";
 import { bodywork } from "../docs/portfolio/bodywork.js";
 import { sportTourer, gsFront } from "../docs/web/bikes.js";
 import { windscreen } from "../docs/web/tourer.js";
-import { visibleRuns } from "../docs/web/visible.js";
+import { hitsPart, visibleRuns } from "../docs/web/visible.js";
 import { parkScene } from "../docs/web/resources.js";
 import { buildWorkshop, route, heaterCenter } from "../docs/web/workshop.js";
 import { standingCabinet, placement } from "../docs/portfolio/arcade/upright.js";
@@ -93,6 +93,24 @@ test("garage has a connected bench-to-window run and finite indexed surfaces", (
     close(contact, 0, 0.002);
     close(shoulder, 1);
     model.dispose();
+  }
+});
+
+test("the parked Ducati is pickable without blocking the open door or cabinet", () => {
+  const eye = new Vector3(-0.05, 1.52, 1.78);
+  const cast = new Raycaster();
+  for (const draft of [false, true]) {
+    const geometry = buildWorkshop(draft);
+    const hit = hitsPart(geometry, "st4");
+    function pick(x, y, z) {
+      cast.set(eye, new Vector3(x, y, z).sub(eye).normalize());
+      return hit(cast.ray);
+    }
+    assert.ok(pick(-0.28, 0.836, -1.012));
+    assert.ok(pick(-0.34, 0.28, -0.96));
+    assert.ok(!pick(0.15, 1.21, -7.96));
+    assert.ok(!pick(1.015, 1.26, -2.43));
+    geometry.dispose();
   }
 });
 

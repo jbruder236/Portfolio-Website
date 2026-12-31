@@ -15,7 +15,9 @@ The portfolio has no connection to the Pi, SSH, microphones or Studio API.
 
 Drag anywhere in the room, including over a marker. Pinch or scroll to zoom.
 A marker gets a label when it approaches the center of the screen or when you
-hover over it. Select the object itself or its **+**. Returning to the garage
+hover over it. On a phone, hold a finger on an object to read its label.
+Lift to open it or drag away to keep exploring. Select the object itself
+or its **+**. Returning to the garage
 keeps your view. Select **JB** to face the workbench again. Tap the headphones
 on the chair to switch the room sound on or off. The same setting is available
 at the top of the screen.
@@ -28,6 +30,7 @@ at the top of the screen.
 | Open garage door or the tools next to the CRT | [Start the Volvo, raise the Z’s lights or explore the RV rebuild](driveway.md). | `#driveway` |
 | Three framed prints | [Take the loaded trail bike to the mountains, sandstone arch or falls](road.md). | `#road` |
 | Bare Suzuki | Read about James, assemble the GS and ride it in Garage Seven. | `#about` |
+| Red Ducati by the door | Select the headlight or fairing to put the ST4 on the turntable in Garage Seven. | `#arcade/drive/st4` |
 | Mail by the back door | Open the letter, copy the email address or save a contact. | `#contact` |
 
 The menu has a direct list at `#projects`. With the scene focused, use arrow

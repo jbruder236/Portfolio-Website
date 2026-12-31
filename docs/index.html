@@ -24,7 +24,7 @@
     <script>
       // Match the starting camera. Deep links outside the garage already
       // have their own covers, so don't compete with those downloads.
-      if (/^#arcade\/drive(?:\/(?:300zx|gs))?$/.test(location.hash)) {
+      if (/^#arcade\/drive(?:\/(?:300zx|gs|st4))?$/.test(location.hash)) {
         document.documentElement.classList.add("grid-entry");
         const game = document.createElement("link");
         game.rel = "modulepreload";
@@ -544,6 +544,7 @@
       <a class="pin" href="#driveway" data-project="driveway"><span>Step outside</span></a>
       <a class="pin" href="#about" data-project="about"><span>About me</span></a>
       <a class="pin" href="#contact" data-project="contact"><span>Contact</span></a>
+      <a class="pin" href="#arcade/drive/st4" data-project="st4" aria-haspopup="dialog"><span>Ride the Ducati</span></a>
     </div>
     <span class="caption" role="tooltip" id="piece" hidden></span>
     <footer>

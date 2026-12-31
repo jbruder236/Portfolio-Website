@@ -806,6 +806,35 @@ def timed_lap(browser, url):
     page.close()
 
 
+def red_bike(browser, url):
+    page = browser.new_page(
+        viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, reduced_motion="reduce"
+    )
+    page.goto(url)
+    bike = page.locator('[data-project="st4"]')
+    expect(page.locator("body.ready")).to_be_visible(timeout=25000)
+    expect(bike).to_be_hidden()
+    for _ in range(3):
+        page.locator("#garage").press("ArrowLeft")
+    expect(bike).to_be_visible()
+    before = bike.get_attribute("style")
+    box = bike.bounding_box()
+    # Tap the body just below the marker, then use the marker on a second visit.
+    page.touchscreen.tap(box["x"] + 25, box["y"] + 56)
+    state(page, "select")
+    expect(page.locator(".model")).to_have_text("ST4")
+    expect(page.locator(".leave")).to_have_attribute("aria-label", "Back to garage")
+    page.locator(".leave").tap()
+    expect(bike).to_be_visible()
+    expect(bike).to_have_attribute("style", before)
+    bike.tap()
+    state(page, "select")
+    expect(page.locator(".model")).to_have_text("ST4")
+    page.go_back()
+    expect(bike).to_be_visible()
+    page.close()
+
+
 def race_bookmark(browser, url):
     """The cold game can use its wheel without fetching the full garage."""
     page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
@@ -894,7 +923,7 @@ def main():
             Thread(target=server.serve_forever, daemon=True).start()
             try:
                 browser = pw.chromium.launch(args=["--enable-unsafe-swiftshader"])
-                checks = [race_bookmark, desktop, mobile, motion, browser_sensor]
+                checks = [race_bookmark, red_bike, desktop, mobile, motion, browser_sensor]
                 if args.full_lap:
                     checks.append(timed_lap)
                 for check in checks:

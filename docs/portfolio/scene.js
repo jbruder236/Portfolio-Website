@@ -2,6 +2,7 @@ import { deviceCenter, pickControl } from "./controller.js";
 import { createGarage, garageDevice, setOrbit } from "../web/garage.js";
 import { Box3, Vector3, Raycaster, MathUtils } from "../web/vendor/three.module.min.js";
 import { buildWorkshop } from "../web/workshop.js";
+import { hitsPart } from "../web/visible.js";
 import { details, paintProgram } from "../web/details.js";
 import { paintWord, paintArcade } from "./bench.js";
 import { camper } from "./outside/threshold.js";
@@ -26,6 +27,7 @@ const points = {
   arcade: [1.015, 1.26, -2.43],
   compression: [1.747, 0.936, 3.19],
   about: [-1.22, 0.76, 0.78],
+  st4: [-0.28, 0.836, -1.012],
   contact: [0.72, 1.174, 4.064],
 };
 const targets = {
@@ -225,6 +227,7 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
   const device = garageDevice(canvas, gl);
   let texture,
     upright,
+    onDucati,
     room,
     step = 0;
   const inspector = inspectCabinet({
@@ -236,11 +239,15 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
     play,
     mechanical: sound.mechanical,
   });
+  const caption = document.querySelector("#piece");
+  let aimed,
+    pointing = false;
   const look = lookAround({
     canvas,
     pins: pins.map((p) => p.link),
     enabled: () => (current === "home" || fullRoom) && !paused && !lost,
     pick,
+    press: (object) => (object.id === "sound" ? sound.pressHeadphones() : () => object.click()),
     hover,
     reduced: reduce,
     changed: () => {
@@ -383,11 +390,15 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
     let aim = null,
       distance = 0.17;
     const explored = body.classList.contains("explored");
+    const markers = [];
     for (const { link, anchor } of pins) {
       projection.copy(anchor).project(camera);
       const x = (w * (1 + projection.x)) / 2,
         y = (h * (1 - projection.y)) / 2;
+      const secondary = link.dataset.project === "st4";
       const visible =
+        (!secondary ||
+          (explored && !markers.some(([u, v]) => Math.abs(u - x) < 51 && Math.abs(v - y) < 57))) &&
         projection.z < 1 &&
         projection.z > 0 &&
         x >= 24 &&
@@ -397,6 +408,7 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
         !(y > h - (explored ? 100 : 164) && x < Math.min(w, explored ? 270 : 600));
       link.hidden = !visible;
       if (!visible) continue;
+      markers.push([x, y]);
       link.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
       link.style.setProperty("--shift", clamp(0, 94 - x, w - x - 94) + "px");
       const d = Math.hypot(x / w - 0.5, 0.48 * (y / h - 0.48));
@@ -405,7 +417,8 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
         distance = d;
       }
     }
-    for (const { link } of pins) link.classList.toggle("aim", link === aim);
+    aimed = aim;
+    if (!pointing) for (const { link } of pins) link.classList.toggle("aim", link === aim);
   }
   function pick(e) {
     if (fullRoom || transition || !lens) return;
@@ -414,6 +427,7 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
       { x: (2 * (e.clientX - box.left)) / box.width - 1, y: 1 - (2 * (e.clientY - box.top)) / box.height },
       lens,
     );
+    if (onDucati(raycaster.ray)) return document.querySelector('[data-project="st4"]');
     const pin = pins.find((p) => p.box && raycaster.ray.intersectsBox(p.box));
     // One marker leaves room to see all three prints. Each frame can
     // also be picked directly, even as the camera looks across the wall.
@@ -436,10 +450,26 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
     if (raycaster.ray.intersectsBox(crt) || raycaster.intersectObject(upright.mesh).length)
       return document.querySelector('[data-project="arcade"]');
   }
-  function hover(active) {
-    if (active?.id?.startsWith("print-")) active = document.querySelector('[data-project="road"]');
+  function hover(active, e) {
+    // A second way into a project can be on the opposite wall. Show its
+    // name at the object being touched, even when the main pin is offscreen.
+    if (!active && !pointing) return;
+    pointing = !!active;
     canvas.style.cursor = active ? "pointer" : "";
-    for (const { link } of pins) link.classList.toggle("pointed", active === link);
+    const anchor = active?.matches(".pin:not([hidden])") && active.getBoundingClientRect();
+    const nearby = anchor && Math.hypot(e.clientX - anchor.x - 25, e.clientY - anchor.y - 25) < 78;
+    for (const { link } of pins) {
+      link.classList.toggle("pointed", !!nearby && active === link);
+      link.classList.toggle("aim", !active && link === aimed);
+    }
+    caption.hidden = !active || !!nearby;
+    if (caption.hidden) return;
+    const label = active.title || active.textContent.trim();
+    if (caption.textContent !== label) caption.textContent = label;
+    const touch = e.pointerType === "touch";
+    const width = caption.offsetWidth;
+    caption.style.left = clamp(e.clientX + (touch ? -width / 2 : 15), 4, innerWidth - width - 8) + "px";
+    caption.style.top = clamp(e.clientY - (touch ? 99 : 43), 4, innerHeight - 49) + "px";
   }
 
   // Each excursion owns its scene graph, with one shared WebGL device.
@@ -469,7 +499,10 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
           fitOut(m);
           camper(m);
         });
-        if (!draft) screens = geometry.userData.screens;
+        if (!draft) {
+          screens = geometry.userData.screens;
+          onDucati = hitsPart(geometry, "st4");
+        }
         return geometry;
       },
     });

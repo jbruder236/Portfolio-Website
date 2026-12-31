@@ -764,7 +764,7 @@ export function createGame(dialog, exit, cabinet) {
       dialog.showModal();
       dialog.tabIndex = -1;
       dialog.focus({ preventScroll: true });
-      const destination = vehicle === "z31" ? "Driveway" : vehicle === "gs" ? "About" : "Cabinet";
+      const destination = { z31: "Driveway", gs: "About", st4: "Garage" }[vehicle] || "Cabinet";
       dialog.querySelector(".leave span").textContent = destination;
       dialog.querySelector('.choices [data-action="exit"]').textContent = destination;
       for (const link of dialog.querySelectorAll('[data-action="exit"]'))

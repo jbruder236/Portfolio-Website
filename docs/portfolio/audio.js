@@ -476,14 +476,15 @@ export function setupSound(button) {
   }
   for (const event of ["pointerup", "touchend", "keydown"])
     document.addEventListener(event, unlock, { capture: true, passive: true });
-  button.onclick = () => {
-    muted = active() && running();
+  function setMuted(value) {
+    muted = value;
     try {
       localStorage.setItem(preference, muted ? "yes" : "no");
     } catch {}
     sync();
     if (!muted && clips) click(0);
-  };
+  }
+  button.onclick = () => setMuted(active() && running());
   document.addEventListener("visibilitychange", () => {
     if (context || ambience) sync();
   });
@@ -509,6 +510,12 @@ export function setupSound(button) {
   });
   return {
     engine,
+    // Remember the listener's intent before the gesture unlocks audio.
+    // A first tap on the headphones should only enable it once.
+    pressHeadphones() {
+      const audible = active() && running();
+      return () => setMuted(audible);
+    },
     headlights: (raised) => action(raised ? "headUp" : "headDown"),
     mechanical: () => action("push"),
     paper: (direction) => action(direction === 0 ? "pencil" : direction > 0 ? "forward" : "backward"),

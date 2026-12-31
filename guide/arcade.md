@@ -26,7 +26,10 @@ Esc leaves the expanded view.
 
 The [game link](https://jamesbruder.com/#arcade/drive) opens the vehicle
 selector directly. From the driveway, **Drive the Z** opens the same
-selector with the 300ZX on the stand. Back returns to the parked car.
+selector with the 300ZX on the stand. Tap the red Ducati as you turn
+toward the open garage door to [ride the ST4](https://jamesbruder.com/#arcade/drive/st4).
+Fit the bodywork on the Suzuki in About to [ride the GS](https://jamesbruder.com/#arcade/drive/gs).
+Back returns to the view you left.
 Choosing another vehicle or starting an event updates the saved choice.
 
 Select **Play Garage Seven**. Drag the vehicle to rotate it. Tap a name in the

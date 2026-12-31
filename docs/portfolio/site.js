@@ -32,6 +32,7 @@ const drives = new Map([
   ["#arcade/drive", { back: "#arcade" }],
   ["#arcade/drive/300zx", { back: "#driveway/300zx", vehicle: "z31" }],
   ["#arcade/drive/gs", { back: "#about", vehicle: "gs" }],
+  ["#arcade/drive/st4", { back: "#home", vehicle: "st4" }],
 ]);
 const isDrive = (hash = location.hash) => drives.has(hash);
 
@@ -316,7 +317,7 @@ function play(hash = "#arcade/drive") {
 }
 function exitGame() {
   if (!launching) return;
-  if (history.state?.fromDrive) history.back();
+  if (typeof history.state?.fromDrive === "string") history.back();
   else location.replace(drives.get(launching).back);
 }
 async function startGame(fromCabinet) {
