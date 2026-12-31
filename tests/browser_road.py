@@ -188,6 +188,34 @@ def gallery(browser, url):
     page.close()
 
 
+def lookout(browser, url):
+    page = browser.new_page(**PHONE)
+    errors, _ = listen(page)
+    page.goto(url + "#road")
+    stop(page, "pass")
+    view, back = page.locator("#lookout"), page.locator("#road .return")
+    expect(view).to_have_attribute("aria-pressed", "false")
+    view.tap()
+    expect(back).to_contain_text("Back to bike")
+    expect(page.locator("#seat")).to_be_hidden()
+    expect(view).to_have_attribute("aria-pressed", "true")
+    page.tap("#night")
+    for route in ["rock", "pines"]:
+        page.tap("#next-print")
+        stop(page, route)
+        expect(view).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#night")).to_have_attribute("aria-pressed", "true")
+    page.keyboard.press("Escape")
+    expect(page.locator("#seat")).to_be_visible()
+    expect(back).to_contain_text("Garage")
+    view.press("Enter")
+    expect(back).to_contain_text("Back to bike")
+    back.tap()
+    expect(view).to_have_attribute("aria-pressed", "false")
+    assert not errors, errors
+    page.close()
+
+
 def quiet_camp(browser, url):
     page = browser.new_page(**PHONE)
     errors, requests = listen(page)
@@ -364,6 +392,8 @@ def main():
                     )
                     ride(browser, url)
                     print("PASS: tank map, seat, sound and day/night presentation", flush=True)
+                    lookout(browser, url)
+                    print("PASS: walking to all three overlooks, keyboard and night mode", flush=True)
                     if not webkit:
                         quiet_camp(browser, url)
                         print("PASS: quiet campsite, sound cue cancellation and tent exit", flush=True)

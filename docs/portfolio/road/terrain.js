@@ -119,6 +119,7 @@ const rockFragment =
     // Red Rock uses stepped beds and sun-warmed faces with a darker patina.
     float beds=sin(pos.y*2.37+layer+pos.x*.11);
     vec3 sandstone=mix(vec3(.242,.057,.028),vec3(.733,.286,.114),fm+.071*beds);
+    sandstone=mix(sandstone,vec3(.068,.119,.238)*(.68+.78*layer),smoothstep(72.,218.,dist));
     base=mix(base,sandstone*(.69+.52*grain+.085*beds),desert);
     base=mix(base,vec3(1.12,1.067,1.18),snow*(1.-desert));
     vec3 directColor=vec3(1.48,.83,.52)*direct;
@@ -259,7 +260,7 @@ function lake(root, u, renderer, slow) {
         vec2 ripple=texture2D(weather,(flow+vec2(elapsed*.84,elapsed*1.4))/256.).xy-.5;
         ripple+=texture2D(weather,(flow*vec2(.34,.16)+vec2(elapsed*.614,0.))/256.).xy-.5;
         vec3 reflected=texture2D(reflection,clamp(uv+ripple*.023,.001,.999)).rgb;
-        vec3 deep=mix(vec3(.012,.131,.202),vec3(.004,.027,.063),night);
+        vec3 deep=mix(mix(vec3(.012,.131,.202),vec3(.008,.066,.06),forest),vec3(.004,.027,.063),night);
         float water=clamp(.70-1.54*abs(d.y)+.08*ripple.x,.16,.91);
         float spark=pow(max(0.,dot(normalize(sun+vec3(.02*ripple.x,.32*ripple.y,0.)),reflect(d,vec3(0,1,0)))),1212.);
         vec3 c=mix(deep,reflected,water)+spark*mix(vec3(2.24,1.04,.41),vec3(.126,.317,.63),night);

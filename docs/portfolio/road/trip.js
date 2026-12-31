@@ -14,6 +14,22 @@ import { packedBike, rearView } from "./bike.js";
 const { clamp, lerp, radToDeg } = T.MathUtils;
 const $ = (s) => document.querySelector(s);
 const body = document.body;
+// Camera marks at the lip of the turnout. The camera can still turn
+// all the way around and find the bike behind it.
+const overlooks = {
+  pass: { eye: vec(-0.157, 1.774, -3.106), heading: Math.PI + 0.123, pitch: -0.066 },
+  rock: { eye: vec(-0.711, 1.857, -2.938), heading: Math.PI - 0.098, pitch: -0.158 },
+  pines: { eye: vec(-0.176, 1.746, -2.85), heading: Math.PI - 0.021, pitch: 0.018 },
+};
+const objectives = {
+  pass: [new T.Box3(vec(-81, -1.73, -284), vec(93, 72, -160))],
+  rock: [
+    new T.Box3(vec(-6.718, 0.6, -18.941), vec(2.166, 8.389, -13.732)),
+    new T.Box3(vec(6.38, 0.94, -24.9), vec(11.93, 9.38, -21.14)),
+  ],
+  pines: [new T.Box3(vec(-6.2, -1.76, -18.5), vec(6.45, 6.13, -11.9))],
+};
+
 export function outdoors({ canvas, renderer, software, sound, reduce, request, active }) {
   const scene = new T.Scene(),
     lens = new T.PerspectiveCamera(46, 1, 0.04, 1420);
@@ -45,7 +61,8 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
   scene.add(sky, sun, sun.target, rim, glow, lamp, inside);
   const night = $("#night"),
     seat = $("#seat"),
-    tent = $("#tent");
+    tent = $("#tent"),
+    lookout = $("#lookout");
   let id,
     view = "orbit",
     dark = false,
@@ -61,14 +78,21 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     dragging,
     timer;
   const caster = new T.Raycaster();
-  const falls = new T.Box3(vec(-6.2, -1.76, -18.5), vec(6.45, 6.13, -11.9));
+  const falls = objectives.pines[0];
+  const lake = new T.Box3(vec(-39, -1.756, -47), vec(37, -1.736, -8));
   const visible = new T.Frustum(),
     vp = new T.Matrix4(),
     reflected = new T.Matrix4();
   let hinted = false,
     hint;
   function direction() {
-    return (view === "tent" ? site.camp.rotation.y : bike.rotation.y) - yaw;
+    return (
+      (view === "lookout"
+        ? overlooks[id].heading
+        : view === "tent"
+          ? site.camp.rotation.y
+          : bike.rotation.y) - yaw
+    );
   }
   function listen() {
     if (!id) return;
@@ -79,7 +103,13 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
   }
   function reset() {
     yaw = 0;
-    pitch = view === "tent" ? 0.046 : view === "saddle" ? 0.192 : id === "rock" ? 0.022 : 0.083;
+    const tilt = {
+      orbit: id === "rock" ? 0.022 : 0.083,
+      tent: 0.046,
+      saddle: 0.192,
+      lookout: overlooks[id]?.pitch,
+    };
+    pitch = tilt[view];
     zoom = 1;
     panX = 0;
     panY = 0;
@@ -102,7 +132,7 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
         looking ? 0.954 : 1.34,
       );
     }
-    zoom = clamp(zoom * factor, 0.755, looking ? 2.06 : 3.36);
+    zoom = clamp(zoom * factor, 0.755, looking && view !== "lookout" ? 2.06 : 3.36);
     listen();
     dragging = true;
     clearTimeout(timer);
@@ -130,10 +160,13 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
       const upright = Math.max(107, radToDeg(2 * Math.atan(0.703 / a)));
       lens.fov = clamp(radToDeg(2 * Math.atan(0.938 / a)), 62, Math.min(115, upright));
       if (view === "tent") lens.fov = clamp(radToDeg(2 * Math.atan(0.578 / a)), 65, 109);
+      if (view === "lookout") lens.fov = clamp(radToDeg(2 * Math.atan(0.671 / a)), 57, 108);
       const anchor =
-        view === "tent"
-          ? site.camp.localToWorld(vec(0, 0.513, 0.433))
-          : chassis.localToWorld(vec(0, 1.631, -0.357));
+        view === "lookout"
+          ? overlooks[id].eye
+          : view === "tent"
+            ? site.camp.localToWorld(vec(0, 0.513, 0.433))
+            : chassis.localToWorld(vec(0, 1.631, -0.357));
       const heading = direction();
       lens.position.copy(anchor);
       lens.lookAt(
@@ -200,25 +233,21 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     if (!hit) {
       if (view !== "tent" && caster.intersectObject(woods.sign, true).length)
         return () => $("#next-print").click();
+      if (view === "orbit" && objectives[id].some((box) => caster.ray.intersectsBox(box)))
+        return () => lookout.click();
       return;
     }
     if (view === "saddle" && hit.object.material.map?.userData.mapPocket)
       return () => $("#next-print").click();
-    if (view === "tent") return () => setView("orbit");
+    if (view === "tent" || view === "lookout") return () => setView("orbit");
     if (view === "orbit") return () => seat.click();
   }
   const move = gesture({ canvas, pinBox: $("#road-pins"), active, adjust, pick, reset });
   function setView(next, play = true) {
     if (play && next !== view) {
-      const cue =
-        next === "saddle"
-          ? "standUp"
-          : next === "tent"
-            ? "enterTent"
-            : view === "tent"
-              ? "leaveTent"
-              : "standDown";
-      sound.trail(cue);
+      const destination = { tent: "enterTent", saddle: "standUp", lookout: "steps" };
+      const leaving = { tent: "leaveTent", saddle: "standDown", lookout: "steps" };
+      sound.trail(destination[next] ?? leaving[view]);
     }
     view = next;
     const seated = view === "saddle",
@@ -232,7 +261,16 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     }
     body.classList.toggle("seated", seated);
     body.classList.toggle("camping", sheltered);
-    $("#road .return span").textContent = seated ? "Step off" : sheltered ? "Leave tent" : "Garage";
+    body.classList.toggle("looking", view === "lookout");
+    lookout.setAttribute("aria-pressed", String(view === "lookout"));
+    lookout.title = view === "lookout" ? "Back to bike" : "Walk to the overlook";
+    lookout.setAttribute("aria-label", lookout.textContent + " " + lookout.title);
+    $("#road .return span").textContent = {
+      saddle: "Step off",
+      tent: "Leave tent",
+      lookout: "Back to bike",
+      orbit: "Garage",
+    }[view];
     seat.hidden = view !== "orbit";
     tent.hidden = true;
     reset();
@@ -242,6 +280,9 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
   };
   tent.onclick = (e) => {
     if (!e.detail && active() && id === "pines") setView("tent");
+  };
+  lookout.onclick = () => {
+    if (active()) setView(view === "lookout" ? "orbit" : "lookout");
   };
   $("#road .return").onclick = (e) => {
     if (view !== "orbit" && active()) {
@@ -284,7 +325,15 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
       site = campsite(ridge, lamp, inside);
     }
     if (ridge) ridge.visible = id === "pines";
-    air.sun.value.copy(id === "pines" ? vec(-0.656, 0.822, -0.89) : vec(-0.211, 0.207, -1)).normalize();
+    air.sun.value
+      .copy(
+        id === "pines"
+          ? vec(-0.656, 0.822, -0.89)
+          : id === "rock"
+            ? vec(-0.16, 0.172, -1)
+            : vec(-0.211, 0.207, -1),
+      )
+      .normalize();
     sun.position.copy(air.sun.value).multiplyScalar(18);
     air.elapsed.value = 0;
     light(air.night.value);
@@ -292,7 +341,8 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
   function enter() {
     id = tripKey();
     move.stop();
-    setView("orbit", false);
+    lookout.disabled = false;
+    setView(view === "lookout" ? "lookout" : "orbit", false);
     place(id);
     roadmap($("#next-print span").textContent);
 
@@ -310,7 +360,8 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
       if (t === 1) animating = false;
     }
     const fast = dragging || animating;
-    if (id === "pines" && !reduce.matches) air.elapsed.value = now * 0.001;
+    const water = id === "pines" ? falls : id === "pass" && view === "lookout" ? lake : null;
+    air.elapsed.value = water && !reduce.matches && !software ? now * 0.001 : 0;
     frame(w, h);
     if (!hinted && w > 307 && h > 412) {
       hinted = true;
@@ -330,15 +381,15 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     clearTimeout(flow);
     if (animating) request();
     const flowing =
-      id === "pines" &&
-      !reduce.matches &&
-      !software &&
-      visible.setFromProjectionMatrix(vp).intersectsBox(falls);
-    if (flowing && !fast) flow = setTimeout(request, 34);
+      !!water && !reduce.matches && !software && visible.setFromProjectionMatrix(vp).intersectsBox(water);
+    if (flowing && !fast) flow = setTimeout(request, water === lake ? 60 : 34);
     return !fast && !flowing;
   }
   function release() {
     if (view !== "orbit") setView("orbit", false);
+    lookout.disabled = true;
+    lookout.removeAttribute("aria-label");
+    lookout.removeAttribute("title");
     tent.hidden = true;
     clearTimeout(timer);
     clearTimeout(flow);
@@ -354,7 +405,7 @@ export function outdoors({ canvas, renderer, software, sound, reduce, request, a
     if (!id) return;
     id = null;
     release();
-    body.classList.remove("outdoors", "seated", "camping");
+    body.classList.remove("outdoors", "seated", "camping", "looking");
   }
   place(tripKey() || "pass");
   return {

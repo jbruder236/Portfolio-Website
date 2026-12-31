@@ -1,7 +1,7 @@
 import * as T from "../../web/vendor/three.module.min.js";
 import { batch, group, mesh, plane, seed } from "../arcade/parts.js";
 import { shrubs } from "./brush.js";
-import { strata, pillar, ledge, sculpt } from "./outcrops.js";
+import { strata, pillar, ledge, shelf } from "./outcrops.js";
 import { air } from "./sky.js";
 import { noise, slope, sections } from "./terrain.js";
 
@@ -22,43 +22,6 @@ function patch(root, mat, n, m, point) {
   return o;
 }
 
-// A fractured shelf, with a broad top, sharp bedding plane, stepped
-// nose and a few broken corners. The next course can sit well back.
-function shelf(parent, mat, x, top, z, w, h, d, tilt = 0) {
-  const small = h < 0.557 || w < 0.862 || abs(x) > 9.228;
-  const profile = small
-    ? [
-        [0, 0],
-        [0.079, 0.844],
-        [0.21, 1],
-        [0.836, 1.031],
-        [0.966, 0.909],
-        [1, 0],
-      ]
-    : [
-        [0, 0],
-        [0.05, 0.85],
-        [0.18, 1],
-        [0.43, 0.984],
-        [0.754, 1.041],
-        [0.9, 0.98],
-        [1, 0.911],
-        [1, 0],
-      ];
-  const square = (v) => Math.sign(v) * Math.abs(v) ** 0.406;
-  return sculpt(parent, mat, profile.length - 1, small ? 8 : 12, (t, a) => {
-    const [v, r] = profile[Math.round(t * (profile.length - 1))];
-    const sx = square(cos(a)),
-      sz = square(sin(a));
-    const shear = noise(1.369 * x + sx * 3.47, z + sz * 2.773) - 0.51;
-    const chip = noise(11 * sx + top * 8.12, sz * 12.5 + v * 0.77) - 0.48;
-    const f = r * (0.999 + 0.26 * shear + 0.171 * chip);
-    const wx = w * sx * f,
-      wz = d * sz * f;
-    const y = top + (v - 1) * h + wx * tilt + wz * 0.051 + h * (shear * 0.118 + chip * 0.091) * r;
-    return [x + wx + 0.088 * wz, y, z + wz - 0.076 * wx];
-  });
-}
 function gorge(root, u, slow, plants) {
   const rand = seed(5483),
     mat = strata(u);
@@ -173,20 +136,9 @@ function gorge(root, u, slow, plants) {
     const x = rand() * 13.71 - 6.874,
       z = -16.479 + rand() * 6.934;
     if (abs(x) < 2.79 || (x > 2.572 && x < 5.847)) continue;
-    pillar(
-      rocks,
-      mat,
-      x,
-      -3.517,
-      z,
-      0.465 + rand() * 0.837,
-      1.764 + rand() ** 1.83 * 1.661,
-      0.816 + rand() * 0.241,
-      ledge,
-      0.819,
-      rand() * 0.121,
-      11,
-    );
+    const w = 0.271 + rand() * 0.79;
+    const tilt = (rand() - 0.54) * 0.602;
+    shelf(rocks, mat, x, pool + 0.081 + w * rand() ** 1.65 * 1.14, z, w, 2.057, 0.652 + rand() * 0.337, tilt);
   }
   for (let j = 0; j < 119; j++) {
     const x = (rand() - 0.5) * 14.123,

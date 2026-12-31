@@ -4,6 +4,7 @@ import * as T from "../docs/web/vendor/three.module.min.js";
 import { prints, tripKey } from "../docs/portfolio/road/journal.js";
 import { batch } from "../docs/portfolio/arcade/parts.js";
 import { height, noise, slope, trail, sections } from "../docs/portfolio/road/terrain.js";
+import { bridge } from "../docs/portfolio/road/redrock.js";
 import { ledge, pillar } from "../docs/portfolio/road/outcrops.js";
 
 test("three prints round trip without capturing garage or driveway links", () => {
@@ -103,5 +104,26 @@ test("eroded ledges have valid indices and contribute to the reflected view", ()
     assert.ok(piece.layers.isEnabled(0) && piece.layers.isEnabled(2));
     g.dispose();
   }
+  mat.dispose();
+});
+test("the visible Sun and Moon clear the opening while both piers and the arch remain solid", () => {
+  const mat = new T.MeshBasicMaterial({ side: T.DoubleSide });
+  const stone = bridge(new T.Group(), mat);
+  const v = (...xyz) => new T.Vector3(...xyz);
+  const sun = v(-0.16, 0.172, -1).normalize();
+  const g = stone.geometry;
+  assert.ok(g.index.array.every((i) => i < g.attributes.position.count));
+  assert.ok(g.attributes.position.array.every(Number.isFinite));
+  assert.ok(g.attributes.normal.array.every(Number.isFinite));
+  for (const eye of [v(0, 1.189, 3.82), v(-0.711, 1.857, -2.938)]) {
+    const ray = (d) => new T.Raycaster(eye, d).intersectObject(stone);
+    assert.equal(ray(sun).length, 0);
+    for (const target of [v(-3.256, 7.18, -16.3), v(-5.419, 3.112, -16.45), v(0.11, 3.186, -15.234)]) {
+      const hits = ray(target.sub(eye).normalize());
+      assert.ok(hits.length >= 2);
+      assert.ok(hits[0].distance < hits.at(-1).distance);
+    }
+  }
+  g.dispose();
   mat.dispose();
 });

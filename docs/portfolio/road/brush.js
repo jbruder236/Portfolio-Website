@@ -266,7 +266,7 @@ export function shrubs(root, forest = false) {
       p.setZ(i, 0.217 * (y + 0.38) - 0.568 * x * x + 0.071 * cos(y * 5.393 + x * 4));
     }
     spray.computeVertexNormals();
-    instances(root, spray, foliage, sprays);
+    instances(root, spray, foliage, sprays, true);
     root.traverse((o) => o.layers.enable(2));
   }
   return { bush, juniper, broadleaf, end };
