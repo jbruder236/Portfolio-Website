@@ -126,12 +126,14 @@ function navigate(recenter = false) {
   }
   section.scrollTop = 0;
   setFull(false);
-  canvas.tabIndex = room || ["home", "arcade", "driveway", "road"].includes(page) ? 0 : -1;
+  canvas.tabIndex = ["home", "lights", "arcade", "driveway", "road"].includes(page) ? 0 : -1;
   if (room && previous && scene) canvas.focus({ preventScroll: true });
   canvas.setAttribute(
     "aria-label",
     room
       ? "Sound Lighting in the garage. Drag or use arrows to look around, pinch or press plus or minus to zoom. Escape returns to the mixer."
+      : page === "lights"
+        ? "Sound Lighting. Tap a square or use the arrow keys to read its color. In monitor view, tap the graph or press 1 to 6 to solo a band."
       : page === "road"
         ? "On the road. Drag or use arrows to look around, double-tap empty space or press Home to reset. Select the motorcycle to take a seat. Select the place name for the overlook. At Pine Ridge, select the tent to look out from camp."
         : page === "driveway"
@@ -211,10 +213,10 @@ const word = $("#word"),
 let stage = 0,
   example;
 const walkthrough = [
-  "The Burrows–Wheeler transform sorts rotations of the word. Read down the last column. The $ marks the end.",
-  "Record each byte’s position, then move it to the front. When it repeats, its new rank is zero.",
-  "Huffman coding gives frequent ranks shorter codes. These bits include the stop marker. The code table takes extra space.",
-  "Read the bits with the code table, undo the moves and rebuild the rows. The one ending in $ gives back your word.",
+  "Burrows–Wheeler sorts the rotations. Read down the last column. The $ marks the end.",
+  "Record each byte’s rank and move it to the front. An immediate repeat gets rank zero.",
+  "Huffman coding gives common ranks fewer bits. This count includes the stop marker. The table costs extra.",
+  "Decode the ranks, undo each move and rebuild the rows. The one ending in $ holds your word.",
 ];
 function writeWord() {
   word.value = word.value

@@ -2,6 +2,80 @@ import * as T from "./vendor/three.module.min.js";
 import { tourerMark } from "./tourer.js";
 import { randomSequence } from "./model.js";
 
+// Seven-line sketches of each light program for the small portrait editor.
+const pages = {
+  flow: [
+    "def update(dt, bands):",
+    "    total = sum(bands)",
+    "    if not total:",
+    "        return fade(dt)",
+    "    for i, b in enumerate(bands):",
+    "        follow(i, b / total, dt)",
+    "    return frame()",
+  ],
+  punch: [
+    "def pixel(x, bands):",
+    "    weights = []",
+    "    for i, b in enumerate(bands):",
+    "        t = (x - i/5) / width",
+    "        w = blur(exp(-t*t))",
+    "        weights.append(w * b)",
+    "    return color_mix(weights)",
+  ],
+  warble: [
+    "def ripple(i, phase):",
+    "    x = 2*i / 99 - 1",
+    "    r = 2*abs(x) - phase",
+    "    wave = sin(tau*r)",
+    "    shift = wave * depth * 10",
+    "    pos = i + sign(x) * shift",
+    "    return sample(pos)",
+  ],
+  sections: [
+    "def scroll(dt, hue):",
+    "    global phase",
+    "    phase += dt * 10",
+    "    while phase >= 1:",
+    "        push(hue)",
+    "        phase -= 1",
+    "    return blend(history, phase)",
+  ],
+};
+
+function monitorLabel(g, value, x, y, size, color) {
+  g.save();
+  g.translate(x, y);
+  g.scale(1, 0.63);
+  g.font = "bold " + size + "px monospace";
+  g.fillStyle = color;
+  g.fillText(value, 0, 0);
+  g.restore();
+}
+function editor(g, program) {
+  g.fillStyle = "#0b1421";
+  g.fillRect(0, 285, 512, 201);
+  g.fillStyle = "#1d3547";
+  g.fillRect(0, 285, 512, 28);
+  monitorLabel(g, program + ".py", 24, 305, 24, "#89dacc");
+  monitorLabel(g, "100 GROUPS", 348, 304, 21, "#86aabd");
+  pages[program].forEach((line, i) => {
+    const y = 338 + i * 21;
+    const token = line.match(/^\s*\w+/)[0];
+    monitorLabel(g, String(i + 1), 21, y, 18, "#5c6b7d");
+    monitorLabel(g, token, 57, y, 21, "#d79075");
+    monitorLabel(g, line.slice(token.length), 57 + token.length * 12.65, y, 21, "#93acc7");
+  });
+}
+
+export function paintProgram(map, program) {
+  const g = map.image.getContext("2d");
+  g.save();
+  g.translate(512, 0);
+  editor(g, program);
+  g.restore();
+  map.needsUpdate = true;
+}
+
 // Painted details on electronics, stationery and tools. All marks are drawn
 // locally, without putting any photographed screens or plates into the app.
 export function details() {
@@ -69,38 +143,13 @@ export function details() {
     rect(14, 45, 484, 201, "#070d19");
     rect(14, 252, 484, 21, "#080d12");
     for (let i = 0; i < 6; i++) rect(44, 56 + i * 31, 410, 1, "#172733");
-    function label(value, x, y, size, color) {
-      g.save();
-      g.translate(x, y);
-      g.scale(1, 0.63);
-      g.font = "bold " + size + "px monospace";
-      g.fillStyle = color;
-      g.fillText(value, 0, 0);
-      g.restore();
-    }
+    const label = (...args) => monitorLabel(g, ...args);
     label("SOUND LIGHTING", 25, 25, 29, "#a6dedb");
     label("FFT / 2048", 335, 24, 24, "#81a8bb");
     ["BASS", "BODY", "MIDS", "LEAD", "AIR", "SHINE"].forEach((key, i) => {
       label(key, 44 + i * 70.6, 232, 18, "#7499ba");
     });
-    rect(0, 285, 512, 28, "#1d3547");
-    label("flow.py", 24, 305, 24, "#89dacc");
-    label("100 GROUPS", 348, 304, 21, "#86aabd");
-    const code = [
-      ["def", " update(dt, bands):"],
-      ["    total", " = sum(bands)"],
-      ["    if", " not total:"],
-      ["        return", " fade(dt)"],
-      ["    for", " i, b in enumerate(bands):"],
-      ["        follow", "(i, b / total, dt)"],
-      ["    return", " frame()"],
-    ];
-    code.forEach(([token, rest], i) => {
-      const y = 338 + i * 21;
-      label(String(i + 1), 21, y, 18, "#5c6b7d");
-      label(token, 57, y, 21, "#d79075");
-      label(rest, 57 + token.length * 12.65, y, 21, "#93acc7");
-    });
+    editor(g, "flow");
     rect(0, 486, 512, 26, "#214956");
     label("PYTHON", 22, 504, 21, "#92bfca");
     label("RASPBERRY PI 4", 305, 504, 21, "#9ac4bd");

@@ -18,6 +18,7 @@ function relight(target, strip, levels, depth, stereo) {
       fine: { value: false },
       listening: { value: false },
       solo: { value: -1 },
+      probe: { value: -1 },
       stereo: { value: stereo },
       inspect: { value: false },
       base: { value: base },
@@ -37,7 +38,7 @@ function relight(target, strip, levels, depth, stereo) {
       uniform float levels[6], columns[72];
       uniform bool fine;
       uniform vec3 spectrum[6];
-      uniform int solo;
+      uniform int solo, probe;
       uniform bool stereo, inspect, listening;
       varying vec2 at;
       vec3 reflectLight(vec4 sampleAt) {
@@ -62,6 +63,13 @@ function relight(target, strip, levels, depth, stereo) {
           glow*=1.32;
         }
         vec3 color=roomTone+glow/(1.+.47*glow);
+        // Roll off reflected highlights before the display transform.
+        // Use one gain across RGB so a saturated solo keeps its hue even
+        // on a pale wall. Screens and the tape itself stay emissive.
+        float peak=max(color.r,max(color.g,color.b));
+        float over=max(peak-.613,0.);
+        float reflected=smoothstep(0.,.12,max(glow.r,max(glow.g,glow.b)));
+        color*=1.-reflected*(over-over/(1.+2.38*over))/max(.001,peak);
         if(cached.a<(stereo ? .65 : .38)) {
           vec2 uv=vec2(a.a,b.a);
           if (cached.a<.38 && uv.y>.478 && uv.y<.501 && uv.x>.049 && uv.x<.951) {
@@ -104,6 +112,15 @@ function relight(target, strip, levels, depth, stereo) {
           vec3 diffuser=vec3(.444,.467,.461)*rim*(1.-face*.34);
           vec3 lit=diffuser+baseColor+ink*(.24+1.36*face+.96*exp(-radius*radius*8.7));
           color=mix(vec3(.195)+ink,lit,detailed);
+          if(probe >= 0) {
+            if(pos.y*10+pos.x == probe) {
+              // A black keyline leaves the white locator clear on every hue.
+              color=mix(color,vec3(.012),smoothstep(.19,.26,edge));
+              color=mix(color,vec3(1.),smoothstep(.314,.365,edge));
+            } else {
+              color *= .68;
+            }
+          }
         }
         float vignette=1.-.235*smoothstep(.23,.771,length(at-.5));
         vec3 contrast=mix(color,smoothstep(.0,1.,color),.224);
@@ -482,6 +499,9 @@ export function createGarage(canvas, context, repaint, options = {}) {
     );
   };
   return {
+    refreshSurface() {
+      pass = 0;
+    },
     mount(parts, glass) {
       shield = glass;
       scene.add(shield);
@@ -508,7 +528,7 @@ export function createGarage(canvas, context, repaint, options = {}) {
       room.restore();
       exhibit?.restore();
     },
-    draw(colors, bands, master = 0, ink = null, solo = -1, columns = null, listening = false) {
+    draw(colors, bands, master = 0, ink = null, solo = -1, columns = null, listening = false, probe = -1) {
       const w = canvas.clientWidth,
         h = canvas.clientHeight;
       if (!w || !h) return;
@@ -562,7 +582,9 @@ export function createGarage(canvas, context, repaint, options = {}) {
         solo +
         (ink?.join("") ?? "") +
         "/" +
-        listening;
+        listening +
+        "/" +
+        probe;
       const count = moving || software ? 1 : samples.length;
       if (pass >= count && key === signature && !columns && !backdrop.material.uniforms.fine.value) return;
       if (pass < count) {
@@ -580,6 +602,7 @@ export function createGarage(canvas, context, repaint, options = {}) {
       updateStrip(strip, colors, master);
       const uniforms = backdrop.material.uniforms;
       uniforms.solo.value = solo;
+      uniforms.probe.value = probe;
       uniforms.listening.value = listening;
       uniforms.fine.value = !!columns;
       if (columns) uniforms.columns.value.set(columns);

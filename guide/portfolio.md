@@ -89,8 +89,13 @@ represents one group on the real strip. The thin strip under the controls shows
 the same 100 colors in wiring order, beginning at the bench. I based the
 model on the [Pi 4 Model B mechanical drawing](https://pip-assets.raspberrypi.com/categories/545-raspberry-pi-4-model-b/documents/RP-008341-DS-1-raspberry-pi-4-datasheet.pdf#page=8).
 The display base and 10 × 10 grid are my way of showing the full run on a phone.
+Touch any square to see its group number and live RGB hex code. Slide across
+the grid or focus the scene and use the arrow keys. Home and End jump to
+the first and last groups. The white marker under the meters follows along.
 
 With audio running, **See monitor** shows twelve frequency columns per band.
+Tap the graph or focus the scene and use 1 through 6 to solo a band.
+The seven lines under the graph sketch the selected effect in Python.
 At the bass end several columns can share a single FFT bin. **See controller**
 returns to the board. Choose **Full room** or open `#lights/room` to see
 the same colors run above the workbench, across the ceiling and down

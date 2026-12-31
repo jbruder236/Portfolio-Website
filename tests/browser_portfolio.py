@@ -98,6 +98,17 @@ def check_mixer(browser, url):
     expect(page.locator("#eject-track")).to_be_visible()
     page.wait_for_function("readLevel(750) > -38 && readLevel(4500) > -38")
     mids, air = [page.locator("#meters button").nth(i) for i in (2, 4)]
+    # The probe follows one group on the real panel and strip. It works
+    # without a pointing device and must not alter the input or solo.
+    stage = page.locator("#garage")
+    stage.press("End")
+    expect(page.locator("#mix-note")).to_have_text("Group 100")
+    expect(page.locator("#sample-color")).to_be_visible()
+    stage.press("ArrowUp")
+    expect(page.locator("#mix-note")).to_have_text("Group 90")
+    stage.press("Home")
+    expect(page.locator("#mix-note")).to_have_text("Group 1")
+    expect(page.locator("#meters [aria-pressed=true]")).to_have_count(0)
     # A quick slide auditions bands, then restores the previous mix.
     def point(button):
         bounds = button.bounding_box()
@@ -133,6 +144,10 @@ def check_mixer(browser, url):
     }""")
     page.wait_for_timeout(840)
     page.screenshot(path=RESULTS / "portfolio-analyser.png")
+    stage.press("5")
+    expect(air).to_have_attribute("aria-pressed", "true")
+    stage.press("3")
+    expect(mids).to_have_attribute("aria-pressed", "true")
     # The seek control works locally. A manual pause freezes the measured
     # spectrum across room views and survives a mute/unmute.
     toggle = page.locator("#track-toggle")
@@ -250,10 +265,22 @@ def check_notes(browser, url):
     expect(dialog).to_be_hidden()
     expect(band).to_have_attribute("aria-pressed", "true")
 
+    # Type scales with both dimensions. A short desktop window must not
+    # push the action row beneath the bottom of the reading column.
+    def fits(selector):
+        assert page.locator(selector).evaluate("""el =>
+          el.scrollHeight <= el.clientHeight + 2 && el.scrollWidth <= el.clientWidth + 1
+        """), (selector, page.viewport_size)
+
+    sizes = ((320, 568), (390, 844), (844, 390), (1024, 616), (1180, 680), (1440, 900), (1920, 850))
+    for w, h in sizes:
+        page.set_viewport_size({"width": w, "height": h})
+        fits("#lights")
     page.locator('#lights a[href="#arcade"]').tap()
-    for w, h in ((320, 568), (390, 844), (844, 390), (1180, 680), (1440, 900)):
+    for w, h in sizes:
         page.set_viewport_size({"width":w,"height":h})
         expect(page.locator("#play")).to_be_visible()
+        fits("#arcade")
         assert page.locator("#arcade .actions").evaluate("""el => {
             const y = [...el.children].map(a => {
                 const r = a.getBoundingClientRect();
@@ -281,6 +308,11 @@ def check_notes(browser, url):
     page.keyboard.press("Escape")
     expect(dialog).to_be_hidden()
     expect(page.locator("#word")).to_have_value("BANANA")
+    page.locator("#word").fill("ALGORITHM")
+    page.locator("#stages button").nth(2).click()
+    for w, h in sizes:
+        page.set_viewport_size({"width": w, "height": h})
+        fits("#compression")
     assert not errors, errors
     page.close()
 
@@ -385,8 +417,14 @@ def exercise(browser, url):
         canvas.press("ArrowRight")
     note = page.locator('[data-project="compression"]')
     expect(note).to_be_visible(timeout=8000)
-    heading = note.get_attribute("style")
+    # Arrow events can outpace the GPU. The pin becomes visible several
+    # frames before the final turn. Compare its actual position at activation.
+    note.evaluate("""el => el.addEventListener('click', () => {
+        window.headingAtOpen = el.getAttribute('style');
+    }, {once: true})""")
     note.click()
+    heading = page.evaluate("window.headingAtOpen")
+    assert heading
     expect(page.locator("#compression")).to_be_visible()
     page.locator("#compression .return").click()
     expect(note).to_be_visible()

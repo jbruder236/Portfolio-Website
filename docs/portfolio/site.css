@@ -1382,6 +1382,20 @@ body.detail:not([data-page="arcade"]) canvas {
 #lights .flow-story {
   display: none;
 }
+@media (aspect-ratio > 1/1) {
+  body.detail[data-page="lights"]:not(.light-room) .shade {
+    --panel-right: calc(var(--inset) + min(39vw, 560px));
+    background:
+      linear-gradient(90deg, #080913fc 2%, #090a11ed calc(var(--panel-right) * .66),
+        #080914c9 var(--panel-right), transparent calc(var(--panel-right) + 14vw)),
+      linear-gradient(#07081199, transparent 20%, transparent 76%, #05051080);
+  }
+}
+@media (orientation: landscape) and (max-height: 379px) {
+  body.detail[data-page="lights"]:not(.light-room) .shade {
+    --panel-right: calc(57vw + env(safe-area-inset-left));
+  }
+}
 @media (min-aspect-ratio: 1.1/1) and (min-height: 849px) and (min-width: 1250px) {
   #lights .flow-story {
     display: block;
@@ -1440,6 +1454,16 @@ body.detail:not([data-page="arcade"]) canvas {
   width: 17px;
   height: 17px;
 }
+.mix-state {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#sample-color {
+  text-transform: uppercase;
+  font: 600 12px/1 monospace;
+  letter-spacing: .02em;
+}
 #mix-note {
   color: #d3d3dd;
 }
@@ -1455,6 +1479,13 @@ body.detail:not([data-page="arcade"]) canvas {
 .listening #mix-note::before {
   background: #5ff1b7;
   box-shadow: 0 0 8px #5ff1b788;
+}
+#console.sampling #mix-note::before {
+  background: var(--sample);
+  box-shadow: 0 0 0 1px #fff6, 0 0 8px var(--sample);
+}
+body.detail[data-page="lights"] #garage {
+  touch-action: none;
 }
 #meters {
   touch-action: pan-y;
@@ -2456,6 +2487,60 @@ body.ready.light-room.explored .room-tools > span {
     }
   }
 }
+/* Shallow desktop windows can be just as wide as a full monitor.
+   Use the smaller axis to size type within the 560px reading column. */
+@media (orientation: landscape) and (min-height: 616px) {
+  :is(#projects, #about, #contact) h2 {
+    font-size: clamp(44px, min(5.8vw, 9.5vh), 86px);
+  }
+  :is(#compression, #arcade, #lights) h2 {
+    font-size: clamp(40px, min(4.75vw, 7.6vh), 74px);
+  }
+  section:not(#home) p {
+    font-size: clamp(16px, min(1.21vw, 2.29vh), 21px);
+  }
+  #projects .list a {
+    font-size: clamp(20px, min(1.86vw, 3.7vh), 32px);
+  }
+  #contact .list a {
+    font-size: clamp(19px, min(1.56vw, 3.5vh), 28px);
+  }
+}
+@media (orientation: landscape) and (min-height: 616px) and (max-height: 735px) {
+  .detail .stack { margin-bottom: .75em; }
+  #compression .stack { margin-bottom: .25em; }
+  #projects .list a { padding-block: 2.5vh; }
+  #contact .list { margin-top: 1.2em; }
+  #about h2, #contact h2, #projects h2 { margin-block: .18em .25em; }
+  #lights .palettes, #lights #console { margin-top: 8px; }
+  #lights .actions { margin-top: 4px; }
+}
+@media (orientation: landscape) and (max-width: 974px) and (min-height: 446px) {
+  body[data-page] main :is(#lights, #compression, #about):not(#home) {
+    width: 45vw;
+  }
+  #about .project-nav {
+    gap: 8px;
+  }
+  #about .actions {
+    gap: 12px;
+    margin-top: 1em;
+    font-size: 14px;
+  }
+  #about .primary {
+    padding-inline: 14px;
+    gap: 7px;
+  }
+  #about p + p { margin-top: .55em; }
+}
+@media (orientation: landscape) and (max-width: 974px) and (min-height: 616px) and (max-height: 760px) {
+  body[data-page] main section:not(#home) p {
+    font-size: 15px;
+    line-height: 1.42;
+  }
+  #lights h2 { font-size: min(5.2vw, 46px); }
+}
+
 /* Keep page-to-page navigation next to the route back to the garage.
    The bottom row remains for actions on the object in view. */
 .project-nav {
@@ -2516,4 +2601,42 @@ body.ready.light-room.explored .room-tools > span {
   #about p:first-of-type { display: none; }
   #about .actions { gap: 3vw; }
   #about .primary { padding-inline:14px; gap:9px; }
+}
+
+/* Split-screen tablets and very short phones still leave the controls
+   next to the object they operate. Keep the links together in one row. */
+@media (orientation: landscape) and (max-width: 699px) and (min-height: 446px) {
+  body[data-page="arcade"] main #arcade:not(#home) { width: 44vw; }
+  #about p:first-of-type { display: none; }
+  .detail .stack { display: none; }
+}
+@media (orientation: portrait) and (max-height: 535px) {
+  body[data-page="arcade"].detail:not(.full) main #arcade:not(#home) {
+    max-height: 56dvh;
+    padding-block: 0 max(7px, env(safe-area-inset-bottom));
+  }
+  body[data-page="arcade"]:not(.full) .inspect-bar { bottom: 56%; }
+  body[data-page="compression"].detail:not(.full) main #compression:not(#home) { max-height: 67dvh; }
+  body[data-page="lights"].detail:not(.full) main #lights:not(#home) { max-height: 76dvh; }
+  #arcade .assembly button { height: 34px; }
+  #arcade .assembly { margin-top: 3px; }
+}
+@media (orientation: landscape) and (max-height: 346px) {
+  #projects .list a { padding-block: 7px; }
+  #compression .transform { min-height: 42px; margin-top: 0; }
+  #compression #stages { margin-block: 2px 3px; }
+  #compression #process { line-height: 1.32; }
+  body[data-page="about"]:not(.detail) main #about:not(#home) {
+    max-height: calc(100dvh - 58px);
+    padding-bottom: 0;
+  }
+  #about .project-nav { gap: 5px; }
+  #about .actions { gap: 2.5vw; margin-top: 2px; }
+  #about .project-nav svg { display: none; }
+  #about :is(.actions, .primary, p) { font-size: 13px; }
+  #about .primary { padding-inline: 10px; }
+}
+@container links (max-width: 239px) {
+  #arcade #play { padding-inline: 7px; font-size: 12px; }
+  #arcade .actions .code-link { min-width: 28px; }
 }

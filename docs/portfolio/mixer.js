@@ -11,6 +11,9 @@ export function createMixer(sound, invalidate) {
   const render = lightPrograms();
   const panel = $("#console"),
     note = $("#mix-note"),
+    swatch = $("#sample-color"),
+    story = $(".flow-story"),
+    flowStory = story.textContent,
     led = $("#leds").getContext("2d");
   const dimmer = $("#brightness"),
     open = $("#open-track"),
@@ -48,6 +51,8 @@ export function createMixer(sound, invalidate) {
     palette = "spectrum",
     program = "flow",
     revision = 0,
+    probe = -1,
+    probeTimer,
     swipe,
     suppressClick = false,
     boardOnly = false,
@@ -108,6 +113,21 @@ export function createMixer(sound, invalidate) {
   }
   for (const event of ["pointerup", "pointercancel", "lostpointercapture", "blur"])
     window.addEventListener(event, finishSwipe);
+  // Use one readout for the controller and tape. Announce a group change
+  // just once. Its live hex value sits outside the polite status region.
+  function sample(group, hold = false) {
+    clearTimeout(probeTimer);
+    if (group >= 0 && !hold) probeTimer = setTimeout(() => sample(-1), 3900);
+    if (probe === group) return;
+    if (warning) {
+      clearTimeout(warning);
+      warning = null;
+    }
+    probe = group;
+    panel.classList.toggle("sampling", probe >= 0);
+    swatch.hidden = probe < 0;
+    if (active) invalidate();
+  }
   function message(text) {
     if (note.textContent !== text) note.textContent = text;
   }
@@ -124,6 +144,14 @@ export function createMixer(sound, invalidate) {
       control.parentElement.querySelector("span").textContent = full.split(" · ")[0];
       control.title = "Light motion · " + full;
     }
+    story.textContent = {
+      flow: flowStory,
+      punch:
+        "I gave each band a place on the strip. Listen for the kick at one end and cymbals at the other.",
+      warble: "I use the high notes to speed up the ripples. Louder hits push them farther from the center.",
+      sections:
+        "I keep ten seconds of color. Each new shade starts at the bench and travels to the far wall.",
+    }[program];
     // Solo uses one solid colour. Choosing a program explicitly returns
     // the LEDs and the headphones to the same full mix, even in room view.
     const wasSolo = solo >= 0;
@@ -142,6 +170,7 @@ export function createMixer(sound, invalidate) {
   }
   effect.onchange = roomEffect.onchange = chooseEffect;
   function update() {
+    sample(-1);
     clearTimeout(warning);
     warning = null;
     ink = bandNames.map((_, i) => bandInk(palette, i));
@@ -230,7 +259,14 @@ export function createMixer(sound, invalidate) {
     if (playback && !held && bands) snapshot = { seconds, bands, power, columns: sound.spectrum.slice() };
     if (held && snapshot && !still) ({ seconds, bands, power } = snapshot);
     const frame = render(seconds, palette, bands, power, solo, Number(dimmer.value) / 100, program, revision);
-    if (!warning) {
+    if (probe >= 0) {
+      const rgb = frame.colors[probe];
+      message("Group " + (probe + 1));
+      if (swatch.textContent !== rgb) {
+        swatch.textContent = rgb;
+        note.style.setProperty("--sample", rgb);
+      }
+    } else if (!warning) {
       const prompt = sound.canListen && !sound.muted ? "Tap a band to solo" : "Tap a band for color";
       message(solo >= 0 ? bandNames[solo] + " · " + range(solo) : prompt);
     }
@@ -264,9 +300,20 @@ export function createMixer(sound, invalidate) {
         led.fillStyle = color;
         led.fillRect(5 * i, 0, 4, 10);
       });
+      if (probe >= 0) {
+        const start = Math.min(488, Math.max(0, probe * 5 - 4));
+        led.fillStyle = "#121018";
+        led.fillRect(start, 0, 12, 10);
+        led.fillStyle = "#fff";
+        led.fillRect(start + 2, 0, 8, 10);
+        led.fillStyle = frame.colors[probe];
+        led.fillRect(start + 4, 2, 4, 6);
+      }
     }
     return {
       ...frame,
+      probe,
+      program,
       ink,
       solo,
       columns: detail && bands ? (held ? snapshot?.columns : sound.spectrum) : null,
@@ -289,6 +336,13 @@ export function createMixer(sound, invalidate) {
   panel.hidden = false;
   return {
     draw,
+    sample,
+    get group() {
+      return probe;
+    },
+    band(index) {
+      meters[index]?.button.click();
+    },
     select(visible) {
       if (active === visible) return;
       active = visible;
@@ -296,6 +350,7 @@ export function createMixer(sound, invalidate) {
         clearTimeout(timer);
         clearTimeout(warning);
         swipe = null;
+        sample(-1);
         solo = -1;
         resetFile();
       } else {

@@ -13,6 +13,8 @@ import {
 import { steering, timing } from "../docs/portfolio/fieldnotes.js";
 import { lightPrograms } from "../docs/portfolio/effects.js";
 import { fitOut } from "../docs/portfolio/drafting.js";
+import { pickControl } from "../docs/portfolio/controller.js";
+import { Vector3, Ray } from "../docs/web/vendor/three.module.min.js";
 import { buildWorkshop } from "../docs/web/workshop.js";
 
 test("the arcade calibration follows the Arduino integer step and clips to the configured range", () => {
@@ -237,6 +239,23 @@ test("the portfolio furniture is built into both resolutions without changing th
     studio.dispose();
     assert.ok(geometry.attributes.position.array.every(Number.isFinite));
     assert.ok(geometry.index.array.every((i) => i < geometry.attributes.position.count));
+    // Play the same gestures from oblique viewpoints against the two
+    // actual panel transforms. Both full and draft geometry must agree.
+    const screens = geometry.userData.screens;
+    function pick(board, u, v) {
+      const panel = (board ? screens.board : screens.monitor).clone().invert();
+      const eye = new Vector3(-0.4, 0.76, 1.3).applyMatrix4(panel);
+      const position = new Vector3(u - 0.5, v - 0.5, 0).applyMatrix4(panel);
+      return pickControl(new Ray(eye, position.sub(eye).normalize()), screens, board);
+    }
+    for (let n = 0; n < 100; n++) {
+      assert.equal(pick(true, ((n % 10) + 0.5) / 10, 1 - (Math.floor(n / 10) + 0.5) / 10), n);
+    }
+    for (let band = 0; band < 6; band++) {
+      assert.equal(pick(false, 0.086 + (band + 0.4) / 7.24, 0.75), band);
+    }
+    assert.equal(pick(false, 0.4, 0.19), -1);
+    assert.equal(pick(true, 0.41, 1.05), -1);
     geometry.dispose();
   }
 });

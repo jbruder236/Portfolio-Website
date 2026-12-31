@@ -217,7 +217,7 @@
       </article>
       <article data-notes="compression">
         <h2>Why sort a word to shrink it<span>?</span></h2>
-        <p>Sorting the rotations keeps the letter count the same. It brings letters with similar neighbors together. In the next step, each time a letter repeats, its rank is zero.</p>
+        <p>Sorting the rotations keeps the letter count the same, but can bring identical letters together. Move-to-front coding turns a run of four A’s into one rank followed by three zeros.</p>
         <figure>
           <figcaption>Message bits <output id="payload" for="try-word"></output></figcaption>
           <svg id="bit-count" aria-hidden="true" viewBox="0 0 424 98"></svg>
@@ -285,12 +285,15 @@
           My laptop splits music into six bands. My Pi maps them to 100 LED groups.
         </p>
         <p class="flow-story">
-          I gave each band its own three-second average in Flow. That lets a quiet cymbal cut through a loud bass line.
+          I compare each band to its own three-second average so a quiet cymbal cuts through the bass.
         </p>
         <div id="console" hidden>
           <div class="rack">
             <div class="rack-head">
-              <span id="mix-note" role="status"></span>
+              <div class="mix-state">
+                <span id="mix-note" role="status"></span>
+                <span id="sample-color" hidden></span>
+              </div>
               <button id="open-track" title="Choose an audio file. It stays on this device.">
                 <svg viewBox="0 0 24 24"><path d="M3 6h7l2 3h9v10H3zM12 12v4m-2-2h4"/></svg>
                 Use a track
@@ -360,8 +363,7 @@
         <h2>Arcade <br />Conversion<span>.</span></h2>
         <div class="stack">C++ · Arduino · XInput</div>
         <p id="part-story" aria-live="polite">
-          I wanted to keep the feel of the original Sega Rally wheel, shifter and pedals. I fitted a PC and
-          an HD screen, then wired the controls to an Arduino that speaks XInput.
+          I kept the Sega Rally wheel, shifter and pedals. My Arduino code translates their movement into XInput for the PC inside.
         </p>
         <p class="arcade-static">Enable WebGL 2 to turn the cabinet and drive.</p>
         <div class="live-only assembly" role="group" aria-label="Inspect the arcade cabinet">
@@ -478,12 +480,10 @@
         <h2>About me<span>.</span></h2>
         <p>I’m James. I write software for things you can steer, tap and take apart.</p>
         <p>
-          At Naiad Dynamics I wrote embedded controls in C, built a touchscreen interface with C++ and Qt,
-          and maintained Debian images for ARM hardware.
+          At Naiad Dynamics I wrote embedded controls in C, built a Qt touchscreen in C++ and maintained Debian images for ARM.
         </p>
         <p>
-          I taught a weekly C lab at UConn, where I earned my computer science and engineering degree in 2023.
-          At home, I work on old bikes and a Coachmen RV.
+          I taught a C lab at UConn, where I earned my computer science and engineering degree in 2023. I also fix up bikes and a Coachmen RV.
         </p>
         <div class="actions">
           <a class="primary" href="#contact"

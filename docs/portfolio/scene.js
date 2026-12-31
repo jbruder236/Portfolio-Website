@@ -1,8 +1,8 @@
-import { deviceCenter } from "./controller.js";
+import { deviceCenter, pickControl } from "./controller.js";
 import { createGarage, garageDevice, setOrbit } from "../web/garage.js";
 import { Box3, Vector3, Raycaster, MathUtils } from "../web/vendor/three.module.min.js";
 import { buildWorkshop } from "../web/workshop.js";
-import { details } from "../web/details.js";
+import { details, paintProgram } from "../web/details.js";
 import { paintWord, paintArcade } from "./bench.js";
 import { camper } from "./outside/threshold.js";
 import { fitOut, prints } from "./drafting.js";
@@ -152,9 +152,15 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
   canvas.addEventListener("pointermove", (e) => {
     if (current === "about") canvas.style.cursor = overBike(e) ? "pointer" : "";
   });
-  let showBoard = true;
+  let showBoard = true,
+    screens,
+    probePress,
+    code = "flow";
   let fullRoom = initial === "lights" && body.classList.contains("light-room");
   function frameRig(board) {
+    mixer.sample(-1);
+    probePress = null;
+    canvas.style.cursor = "";
     showBoard = board;
     angle.querySelector("span").textContent = board ? "See monitor" : "See controller";
   }
@@ -167,6 +173,53 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
   };
   const raycaster = new Raycaster(),
     projection = new Vector3();
+  const atRig = () => current === "lights" && !fullRoom && !lost && !paused && !transition && lens;
+  function control(e) {
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    raycaster.setFromCamera(
+      { x: (2 * (e.clientX - left)) / width - 1, y: 1 - (2 * (e.clientY - top)) / height },
+      lens,
+    );
+    return pickControl(raycaster.ray, screens, showBoard);
+  }
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!atRig() || !e.isPrimary || e.button !== 0) return;
+    const target = control(e);
+    if (target < 0) return mixer.sample(-1);
+    probePress = { id: e.pointerId, target };
+    canvas.setPointerCapture(e.pointerId);
+    if (showBoard) mixer.sample(target, true);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!atRig()) return;
+    const target = control(e);
+    if (e.pointerType !== "touch")
+      canvas.style.cursor = target < 0 ? "" : showBoard ? "crosshair" : "pointer";
+    if (probePress?.id === e.pointerId && showBoard && target >= 0) mixer.sample(target, true);
+  });
+  function release(e) {
+    if (probePress?.id !== e.pointerId) return;
+    const { target } = probePress;
+    probePress = null;
+    if (!atRig() || e.type !== "pointerup") return mixer.sample(-1);
+    if (showBoard) mixer.sample(mixer.group);
+    else if (control(e) === target) mixer.band(target);
+  }
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+    canvas.addEventListener(type, release);
+  canvas.addEventListener("keydown", (e) => {
+    if (!atRig() || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!showBoard) {
+      if (!e.repeat && /^[1-6]$/.test(e.key)) mixer.band(Number(e.key) - 1);
+      return;
+    }
+    const current = mixer.group;
+    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: -10, ArrowDown: 10 }[e.key];
+    if (step || e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      mixer.sample(e.key === "End" ? 99 : e.key === "Home" || current < 0 ? 0 : clamp(current + step, 0, 99));
+    }
+  });
   const device = garageDevice(canvas, gl);
   let texture,
     upright,
@@ -393,11 +446,14 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
       exhibit: inspector.setup,
       atlas: roomAtlas,
       stereo: false,
-      model: (draft) =>
-        buildWorkshop(draft, null, (m) => {
+      model: (draft) => {
+        const geometry = buildWorkshop(draft, null, (m) => {
           fitOut(m);
           camper(m);
-        }),
+        });
+        if (!draft) screens = geometry.userData.screens;
+        return geometry;
+      },
     });
   }
   function visit() {
@@ -483,10 +539,16 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
       inspector.update(seconds);
       const panel = current === "lights";
       const bands = panel || still ? null : sound.bands();
-      const { colors, levels, ink, solo, columns } = panel
+      const { colors, levels, ink, solo, columns, probe, program } = panel
         ? mixer.draw(seconds, still, fullRoom ? look.zoom > 1.27 : !showBoard)
         : signal(seconds, "warm", bands);
-      room.draw(colors, levels, 255, ink, solo, columns, fullRoom);
+      if (panel && (fullRoom || !showBoard) && program !== code) {
+        // Only refresh the atlas when the visible editor changes files.
+        code = program;
+        paintProgram(texture, code);
+        room.refreshSurface();
+      }
+      room.draw(colors, levels, 255, ink, solo, columns, fullRoom, probe);
       body.classList.remove("static");
       showStage();
       clearTimeout(timer);
@@ -506,7 +568,11 @@ export function startScene({ sound, mixer, initial, word, play, fallback }) {
   function select(name, recenter = false) {
     look.stop();
     press = null;
-    if (current === "about") canvas.style.cursor = "";
+    if (current === "about" || current === "lights") canvas.style.cursor = "";
+    if (current === "lights") {
+      probePress = null;
+      mixer.sample(-1);
+    }
     const wasWide = fullRoom;
     fullRoom = name === "lights" && body.classList.contains("light-room");
     look.room(fullRoom);

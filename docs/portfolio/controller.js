@@ -13,6 +13,22 @@ const black = 0x14181e,
 const up = [-PI / 2, 0, 0];
 export const deviceCenter = [1.972 + wallOffset - 0.364, 0.946, 0.534];
 
+// Transform the touch ray into a unit panel. The board reads from the
+// top left. A tap on the graph or one of its labels selects an FFT band.
+export function pickControl(ray, screens, board) {
+  const local = board ? screens?.board : screens?.monitor;
+  if (!local) return -1;
+  const { origin, direction } = ray.clone().applyMatrix4(local);
+  if (origin.z < 0 || direction.z >= -1e-7) return -1;
+  const distance = -origin.z / direction.z;
+  const u = 0.5 + origin.x + direction.x * distance;
+  const v = 0.5 + origin.y + direction.y * distance;
+  if (u < 0 || u >= 1 || v <= 0 || v > 1) return -1;
+  if (board) return Math.floor(u * 10) + 10 * Math.floor((1 - v) * 10);
+  if (v < 0.52 || v > 0.936) return -1;
+  return Math.max(0, Math.min(5, Math.floor((u - 0.086) * 7.24)));
+}
+
 export function printBoards(g) {
   // Draw in millimetres so the legends line up with the real footprints.
   function print(index, w, h, color, render) {
