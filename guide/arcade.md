@@ -40,7 +40,11 @@ kerb. Start feeding in throttle as you open the steering. If you run wide,
 back off and use less lock so the front tyres can grip again. A hard turn
 under power can break the rear loose.
 
-The three marks under the clock show your sectors. Green beats your
+Try **Driver view** with C or the camera button. The tachometer and
+speedometer follow engine and wheel speed. The car mirror shows the track
+behind you. On the bikes, use landscape mode to see the two mirrors.
+
+The three marks under the clock show your sectors at the overhead gates. Green beats your
 previous best at that split. Orange means you have time to find. A struck
 clock means the lap still counts towards the race, but cannot replace your
 best or your ghost. Hitting a rail, cutting past the kerb or using
@@ -99,7 +103,7 @@ four-vehicle mixed field. Every entry can run a time trial on every course.
 | E / right Shift | Shift up |
 | T | Switch between manual and automatic shifting |
 | R while driving | Recover a stuck or spun vehicle |
-| C | Cycle through chase, nose, far and cabinet views |
+| C | Cycle through chase, driver, far and cabinet views |
 | V | Toggle the live monitor and moving cabinet controls |
 | M | Mute or restore engine and road sounds |
 | P / Esc | Pause or resume |

@@ -452,7 +452,8 @@ export class Session {
     const elapsed = this.time - this.lapStart;
     const distance = p.s - this.splits.length * length;
     const sector = this.sectors.length + 1;
-    if (distance >= (length * sector) / 3) {
+    const timingLine = this.circuit.gates[sector - 1]?.[0] ?? length;
+    if (distance >= timingLine) {
       this.lastSector = { sector, elapsed, time: this.time, clean: this.clean };
       this.sectors.push(elapsed);
     }

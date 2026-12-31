@@ -135,7 +135,7 @@ const orchard = [
 
 export const angle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
-function circuit(id, name, region, points, scale = 1) {
+function circuit(id, name, region, points, gates, scale = 1) {
   const line = new CatmullRomCurve3(
     points.map((p) => new Vector3(p[0] * scale, p[1], p[2] * scale)),
     true,
@@ -204,10 +204,33 @@ function circuit(id, name, region, points, scale = 1) {
       max = Math.max(...values);
     bounds[key] = { min, max, mid: (min + max) / 2, span: max - min };
   }
-  return { id, name, region, length, road, safeSpeed, wrap, mapPoints, bounds };
+  return { id, name, region, gates, length, road, safeSpeed, wrap, mapPoints, bounds };
 }
 
-export const meridian = circuit("cape", "Cape Meridian", "Coast", cape);
-export const ridge = circuit("ridge", "Monterey Ridge", "Corkscrew", monterey, 1.0847);
-export const hills = circuit("hills", "Orchard Hills", "Lakeside", orchard, 1.18);
+export const meridian = circuit("cape", "Cape Meridian", "Coast", cape, [
+  [948, "GARAGE SEVEN"],
+  [1762, "CAPE MERIDIAN"],
+]);
+export const ridge = circuit(
+  "ridge",
+  "Monterey Ridge",
+  "Corkscrew",
+  monterey,
+  [
+    [1260, "GOLDEN VALLEY"],
+    [2346, "CORKSCREW"],
+  ],
+  1.0847,
+);
+export const hills = circuit(
+  "hills",
+  "Orchard Hills",
+  "Lakeside",
+  orchard,
+  [
+    [1212, "RIDGELINE"],
+    [3220, "LAKE RUN"],
+  ],
+  1.18,
+);
 export const circuits = [ridge, hills, meridian];

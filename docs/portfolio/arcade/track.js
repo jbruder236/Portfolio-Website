@@ -21,10 +21,6 @@ const circuits = {
     title: "MONTEREY RIDGE",
     sign: "MONTEREY",
     tagline: "C A L I F O R N I A",
-    gates: [
-      [1260, "GOLDEN VALLEY"],
-      [2346, "CORKSCREW"],
-    ],
     corners: [447, 736, 948, 1414, 1910, 2400, 2662, 2945, 3206],
   },
   hills: {
@@ -38,10 +34,6 @@ const circuits = {
     title: "ORCHARD HILLS",
     sign: "ORCHARD",
     tagline: "L A K E S I D E   P A R K",
-    gates: [
-      [1212, "RIDGELINE"],
-      [3220, "LAKE RUN"],
-    ],
     corners: [530, 814, 975, 1280, 1470, 2010, 2600, 2880, 3667, 3790],
   },
   cape: {
@@ -55,10 +47,6 @@ const circuits = {
     title: "CAPE MERIDIAN",
     sign: "MERIDIAN",
     tagline: "C O A S T   C I R C U I T",
-    gates: [
-      [948, "GARAGE SEVEN"],
-      [1762, "CAPE MERIDIAN"],
-    ],
     corners: [295, 529, 748, 915, 1140, 1342, 1504, 1727, 1945, 2126, 2278, 2439],
   },
 };
@@ -686,7 +674,7 @@ export function buildTrack(software, circuit) {
   if (id === "cape") bridge(structures, mats, road);
   spectatorBanks(structures, mats, circuit);
   gantry(structures, 52, mats, style.title, style.tagline, road);
-  style.gates.forEach(([s, title], i) =>
+  circuit.gates.forEach(([s, title], i) =>
     gantry(structures, s, mats, title, "S E C T O R   0" + (i + 2), road),
   );
   markers(scene, structures, mats, circuit, style);

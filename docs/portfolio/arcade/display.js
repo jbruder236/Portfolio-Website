@@ -310,9 +310,13 @@ export function buildDisplay(dialog) {
     if (state === "finish") {
       $(".result").textContent =
         (personalBest ? "New best lap!  " : "") +
-        "Total " +
+        (session.mode === "race" ? "Total " : "") +
         stopwatch(session.time) +
-        (best ? "   ·   Best " + stopwatch(best.time) : "   ·   No clean lap");
+        (!best
+          ? "  ·  No clean lap"
+          : session.mode === "trial" && personalBest
+            ? ""
+            : "  ·  Best " + stopwatch(best.time));
       const splits = document.createElement("div");
       splits.className = "sector-results";
       session.lastLap.sectors.forEach((t, i, times) => {

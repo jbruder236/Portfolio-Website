@@ -17,6 +17,7 @@ import { fleet } from "./simulation.js";
 import { angle } from "./circuit.js";
 import { car } from "./cars.js";
 import { bike } from "./motorcycles.js";
+import { instruments } from "./instruments.js";
 import { cockpit } from "./play-cabinet.js";
 import { drivingDetail } from "./lod.js";
 import { buildTrack } from "./track.js";
@@ -246,6 +247,7 @@ export function drivingView(canvas, cabinet) {
     return cache.get(spec.id);
   }
   let controls,
+    cabin,
     course,
     vehicles = [],
     dust,
@@ -263,8 +265,8 @@ export function drivingView(canvas, cabinet) {
     return pending.length < 2;
   }
   function render(scene, monitor) {
+    if (scene) renderer.render(scene, camera);
     if (monitor) monitor();
-    else renderer.render(scene, camera);
     const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (sync) {
       pending.push(sync);
@@ -379,7 +381,8 @@ export function drivingView(canvas, cabinet) {
     session.rivals.forEach((r, i) => {
       const model = vehicles[i + 1];
       let gap = r.s - p.s;
-      model.holder.visible = gap > -28 && gap < (software ? 98 : 218);
+      gap -= Math.round(gap / session.circuit.length) * session.circuit.length;
+      model.holder.visible = gap > (view === "nose" ? -150 : -28) && gap < (software ? 98 : 218);
       if (model.holder.visible) place(model, r, road);
     });
     if (ghost) {
@@ -400,7 +403,7 @@ export function drivingView(canvas, cabinet) {
     course.bulbs.forEach((m, i) =>
       m.color.setHex(countdown <= 0 ? 0x6aff8d : countdown < 3 - i * 0.44 ? 0xff2b23 : 0x461612),
     );
-    vehicles[0].root.visible = view !== "nose";
+    vehicles[0].holder.visible = view !== "nose";
     const nose = view === "nose",
       bike = p.bike;
     const chase = view === "far" ? 10.87 : nose ? -0.36 : bike ? 5.49 : 7.57;
@@ -420,7 +423,7 @@ export function drivingView(canvas, cabinet) {
       at.y + h - pitch * chase + bob,
       at.z - Math.cos(yaw) * chase,
     );
-    const horizon = nose ? -0.014 : view === "far" ? 0.219 : bike ? 0.151 : 0.164;
+    const horizon = nose ? 0.098 : view === "far" ? 0.219 : bike ? 0.151 : 0.164;
     camera.rotation.set(
       Math.atan(pitch) - horizon + (nose && !reduce ? p.acceleration * 0.0018 : 0),
       yaw + Math.PI,
@@ -430,7 +433,7 @@ export function drivingView(canvas, cabinet) {
     camera.fov = (nose ? 72 : view === "far" ? 56 : 58) + (reduce ? 0 : Math.min(8, v * 0.144));
     camera.zoom = Math.min(1, camera.aspect * 1.35);
     // Leave the mobile controls below the bumper on shorter displays.
-    if (!inCabinet && (touch.matches || size.w <= 760)) {
+    if (!nose && !inCabinet && (touch.matches || size.w <= 760)) {
       camera.setViewOffset(
         size.w,
         size.h,
@@ -452,6 +455,13 @@ export function drivingView(canvas, cabinet) {
       renderer.render(course.scene, camera);
       renderer.setRenderTarget(null);
       render(null, () => controls.draw(renderer, p, size.w, size.h));
+    } else if (nose) {
+      if (cabin?.spec !== p.spec) {
+        cabin?.dispose();
+        cabin = instruments(p.spec, environment, software);
+      }
+      cabin.rear(renderer, course, at, yaw, pitch, session.time, camera.aspect, p.s);
+      render(course.scene, () => cabin.draw(renderer, p, size, reduce));
     } else render(course.scene);
   }
   return {

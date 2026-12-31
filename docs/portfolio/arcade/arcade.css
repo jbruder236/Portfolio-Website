@@ -2179,7 +2179,7 @@ body.launching {
     padding: 0 16px;
   }
 }
-/* The time strip compares equal-distance sectors with this car's clean lap. */
+/* The time strip compares timing gates with this car's clean lap. */
 #game .sectors {
   position: absolute;
   left: 0;
@@ -2305,4 +2305,37 @@ body.launching {
 @media (max-height: 480px) {
   #game[data-state="drive"] .flash { top: 17%; }
   #game .warning:not(:empty) { top: 26%; }
+}
+/* Let the physical dials and mirrors take centre stage in the driving seat. */
+#game.driver-view .speedometer :is(.gear-box span,.drive-mode,.rev),
+#game.driver-view .speedometer::before {
+  display: none;
+}
+#game.driver-view .speedometer {
+  display: flex;
+  flex-direction: row;
+  gap: 0.4em;
+  align-items: center;
+  width: fit-content;
+  aspect-ratio: auto;
+  padding: 0.45em 0.72em;
+  border-radius: 0.6em;
+  background: #090c19bd;
+  font-size: clamp(11px,1.16vw,21px);
+}
+#game.driver-view .speedometer :is(.speed,.gear-box,small) {
+  margin: 0;
+  font-size: 1.44em;
+}
+#game.driver-view .speedometer .speed {font-size: 1.97em}
+#game.driver-view .speedometer small {font-size: 0.67em;letter-spacing: 0.08em}
+#game.driver-view .course-map {width:min(14vw,23vh)}
+#game .legend {transition:opacity .32s}
+#game[data-state="drive"]:not(.grid) .legend {opacity:0}
+@media (max-aspect-ratio:1.05/1){
+  #game.driver-view .course-map {width:min(21vw,12vh);bottom:calc(16vw + 4.5vh)}
+  #game.driver-view .speedometer {bottom:calc(16vw + 5.3vh)}
+}
+@media (max-height:580px) and (orientation:landscape){
+  #game.driver-view .speedometer {bottom:calc(clamp(53px,10.2vw,86px) + 6vh)}
 }

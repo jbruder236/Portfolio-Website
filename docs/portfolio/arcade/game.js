@@ -337,7 +337,7 @@ export function createGame(dialog, exit, cabinet) {
   function shift(by) {
     if (state !== "drive" || countdown > 0) return;
     if (changeGear(session.player, by)) return;
-    else if (by < 0 && session.player.gear > 1 && !session.player.shiftTime) flash("Slow down to shift");
+    if (by < 0 && session.player.gear > 1 && !session.player.shiftTime) flash("Slow down to shift");
   }
   function action(name) {
     switch (name) {
@@ -408,7 +408,8 @@ export function createGame(dialog, exit, cabinet) {
       case "camera":
         if (state === "drive") {
           camera = name === "cabinet" ? (camera === 3 ? 0 : 3) : (camera + 1) % cameras.length;
-          flash(["Chase view", "Nose view", "Far view", "Cabinet view"][camera]);
+          dialog.classList.toggle("driver-view", camera === 1);
+          flash(["Chase view", "", "Far view", "Cabinet view"][camera]);
           dialog.querySelector('[data-action="cabinet"]').setAttribute("aria-pressed", String(camera === 3));
         }
         break;

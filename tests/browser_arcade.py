@@ -1,5 +1,6 @@
 """Exercise the real cabinet, both race modes, linked cameras and mobile inputs."""
 
+import re
 from argparse import ArgumentParser
 from functools import partial
 from pathlib import Path
@@ -196,6 +197,13 @@ def desktop(browser, url):
     expect(page.locator('[data-action="cabinet"]')).to_have_attribute(
         "aria-pressed", "false"
     )
+    page.keyboard.press("c")
+    expect(page.locator("#game")).to_have_class(re.compile(r"\bdriver-view\b"))
+    shot(page, "driver")
+    page.keyboard.press("c")
+    page.keyboard.press("c")
+    page.keyboard.press("c")
+    expect(page.locator("#game")).not_to_have_class(re.compile(r"\bdriver-view\b"))
     page.keyboard.press("m")
     page.keyboard.press("t")
     page.keyboard.down("w")
@@ -329,6 +337,9 @@ def mobile(browser, url):
     expect(page.locator('[data-input="brake"]')).to_have_class("pressed")
     client.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
     expect(page.locator(".touch .pressed")).to_have_count(0)
+    click(page, "camera")
+    expect(page.locator("#game.driver-view")).to_be_visible()
+    shot(page, "phone-driver")
     click(page, "pause")
     state(page, "pause")
     click(page, "select")
