@@ -138,7 +138,11 @@ function place(model, p, road) {
   const { x, y, z, yaw, bank, slope } = road(p.s, p.offset);
   const { body, holder, root, rider, stop, wheels } = model;
   holder.position.set(x, y + 0.013, z);
-  holder.rotation.set(-Math.atan(slope), yaw - p.heading, -Math.atan(bank), "YXZ");
+  const c = Math.cos(p.heading),
+    s = Math.sin(p.heading);
+  const pitch = Math.atan(slope * c + bank * s);
+  const roll = Math.atan(bank * c - slope * s);
+  holder.rotation.set(-pitch, yaw - p.heading, -roll, "YXZ");
   root.rotation.z = rider ? p.lean : 0;
   root.position.y = rider ? 0.056 * Math.abs(p.lean) : 0;
   body.rotation.z = rider ? 0 : p.lean;
@@ -151,8 +155,8 @@ function place(model, p, road) {
     model.glow(Number(p.brake));
   }
   for (const wheel of wheels) {
-    wheel.rotor.rotation.x = p.s / wheel.radius;
-    if (wheel.front) wheel.hub.rotation.y = -p.steer * 0.162;
+    wheel.rotor.rotation.x = p.travel / wheel.radius;
+    if (wheel.front) wheel.hub.rotation.y = -p.wheel;
   }
 }
 
@@ -190,10 +194,12 @@ function dustCloud(scene, road) {
     rnd = seed(111);
   let next = 0;
   return (p, t) => {
-    if ((p.gravel || p.slip > 0.4 || p.impact > 0.2) && p.speed > 6) {
+    if (t === 0) for (const stamp of stamps) stamp.t = -2;
+    if ((p.gravel || p.slip > 0.66 || p.impact > 0.2) && p.speed > 6) {
       const w = p.bike ? 0.09 : 0.77;
       for (const s of [-1, 1]) {
-        const at = road(p.s - (p.bike ? 0.71 : 1.28), p.offset + w * s);
+        const back = p.bike ? 0.71 : 1.28;
+        const at = road(p.s - back * Math.cos(p.heading), p.offset - back * Math.sin(p.heading) + w * s);
         stamps[next] = { ...at, t, r: rnd() - 0.5, soil: p.gravel };
         next = (next + 1) % count;
       }
@@ -383,7 +389,9 @@ export function drivingView(canvas, cabinet) {
         b = replay.samples[i + 1];
       ghost.visible = !!b && Math.abs(a[0] - p.s) > 2.5;
       if (ghost.visible) {
-        const [s, offset, lean, heading] = a.map((v, k) => lerp(v, b[k], f - i));
+        const [s, offset, lean, heading] = a.map((v, k) =>
+          k === 3 ? v + angle(v, b[k]) * (f - i) : lerp(v, b[k], f - i),
+        );
         const q = road(s, offset);
         ghost.position.set(q.x, q.y + 0.05, q.z);
         ghost.rotation.set(-Math.atan(q.slope), q.yaw - heading, lean - q.bank, "YXZ");
@@ -398,22 +406,25 @@ export function drivingView(canvas, cabinet) {
     const chase = view === "far" ? 10.87 : nose ? -0.36 : bike ? 5.49 : 7.57;
     const h = view === "far" ? 4.89 : nose ? (bike ? 1.43 : 1.13) : bike ? 2.24 : 2.91;
     const v = Math.abs(p.speed);
-    const look = road(p.s + (nose ? 2.5 : 6.1), p.offset);
-    const yaw = at.yaw + angle(at.yaw, look.yaw) * 0.59 - p.heading * (nose ? 0.71 : 0.49);
+    // Aim along the car. A small chase lag reveals slip without pointing
+    // through the bend for the driver. In the nose view the camera is rigid.
+    const yaw = at.yaw - p.heading + (nose || reduce ? 0 : Math.atan(p.yawRate * 0.13));
+    const pitch = at.slope * Math.cos(p.heading) + at.bank * Math.sin(p.heading);
+    const bank = at.bank * Math.cos(p.heading) - at.slope * Math.sin(p.heading);
     const bob = reduce
       ? 0
       : Math.sin(12 * p.s) * (p.gravel ? 0.043 : p.curb ? 0.017 : 0.001) +
         Math.sin(4.15 * p.s) * p.impact * 0.09;
     camera.position.set(
       at.x - Math.sin(yaw) * chase,
-      at.y + h - at.slope * chase + bob,
+      at.y + h - pitch * chase + bob,
       at.z - Math.cos(yaw) * chase,
     );
     const horizon = nose ? -0.014 : view === "far" ? 0.219 : bike ? 0.151 : 0.164;
     camera.rotation.set(
-      Math.atan(at.slope) - horizon,
+      Math.atan(pitch) - horizon + (nose && !reduce ? p.acceleration * 0.0018 : 0),
       yaw + Math.PI,
-      reduce ? 0 : at.bank * 0.41 - p.lean * (nose ? 0.24 : 0.041),
+      reduce ? 0 : bank * 0.57 - p.lean * (nose && bike ? 0.43 : 0.05),
       "YXZ",
     );
     camera.fov = (nose ? 72 : view === "far" ? 56 : 58) + (reduce ? 0 : Math.min(8, v * 0.144));

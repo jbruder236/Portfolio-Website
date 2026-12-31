@@ -57,6 +57,8 @@ FILES = (
     "portfolio/outside/looking-in.webp",
     "portfolio/evening.mp3",
     "portfolio/switches.mp3",
+    "portfolio/movement.mp3",
+    "portfolio/arcade/trackside.mp3",
     "portfolio/arcade/arcade.css",
     "portfolio/arcade/cabinet.js",
     "portfolio/arcade/cape.webp",

@@ -160,6 +160,9 @@ def desktop(browser, url):
     expect(page.locator('[data-action="sound"]')).to_have_attribute(
         "aria-pressed", "false"
     )
+    expect(page.locator(".driver .shift-pref")).to_have_attribute("aria-pressed", "false")
+    page.keyboard.press("t")
+    expect(page.locator(".driver .shift-pref")).to_have_attribute("aria-pressed", "true")
     page.keyboard.press("t")
     expect(page.locator(".driver .shift-pref")).to_have_attribute(
         "aria-pressed", "false"
@@ -314,6 +317,16 @@ def mobile(browser, url):
         expect(button).to_have_class("pressed")
     page.wait_for_function('Number(document.querySelector(".speed").textContent) > 12')
     shot(page, "phone-race")
+    # Slide both thumbs across centre without lifting. A vertical swipe on
+    # the gas pad should also change gear without releasing the steering.
+    touches[0]["y"] -= 102
+    client.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": touches})
+    expect(page.locator(".gear")).to_have_text("2")
+    touches[0]["x"] -= box["width"]
+    touches[1]["x"] -= box["width"]
+    client.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": touches})
+    expect(page.locator('[data-input="left"]')).to_have_class("pressed")
+    expect(page.locator('[data-input="brake"]')).to_have_class("pressed")
     client.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
     expect(page.locator(".touch .pressed")).to_have_count(0)
     click(page, "pause")
@@ -392,7 +405,9 @@ def motion(browser, url):
     click(page, "accept")
     state(page, "select")
     expect(page.locator(".driver .tilt-pref")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(".driver .shift-pref b")).to_have_text("Auto")
     click(page, "assist")
+    expect(page.locator(".driver .shift-pref b")).to_have_text("Manual")
     click(page, "start")
     state(page, "drive")
     expect(page.locator(".touch [data-input=gas]")).to_be_hidden()
@@ -546,16 +561,37 @@ def timed_lap(browser, url):
     page.locator("[data-track=cape]").click()
     page.locator("[data-mode=trial]").click()
     page.locator('.fleet [data-index="5"]').click()
+    click(page, "assist")
+    # Read the driver's pose from the same module as the game. Supply the
+    # entire lap via an emulated analog controller, including every turn.
+    fixture = Path(__file__).with_name("driver-inputs.mjs").read_text(encoding="utf8")
+    page.evaluate("""async () => {
+      const {Session}=await import("./portfolio/arcade/simulation.js");
+      const tick=Session.prototype.tick;
+      let state;
+      Session.prototype.tick=function (input) {
+        state=this;
+        tick.call(this,input);
+      };
+      """ + fixture.replace("export function", "function") + """
+      const axis=(v,d)=>Math.sign(v)*(d+(1-d)*Math.abs(v));
+      const buttons=Array.from({length:16},()=>({pressed:false,value:0}));
+      Object.defineProperty(navigator, 'getGamepads', {value:()=>{
+        const inp=state ? lapInput(state.player,state.circuit,.78,.62) : {gas:1,brake:0,steer:0};
+        buttons[6].value=axis(inp.brake,.045);
+        buttons[7].value=axis(inp.gas,.045);
+        return [{index:0,mapping:'standard',connected:true,axes:[axis(inp.steer,.2)],buttons}];
+      }});
+    }""")
     click(page, "start")
     state(page, "drive")
-    page.keyboard.down("ArrowUp")
     expect(page.locator("#game")).to_have_attribute(
         "data-state", "finish", timeout=260000
     )
-    page.keyboard.up("ArrowUp")
     expect(page.locator(".result")).to_contain_text("New best lap!")
     shot(page, "finish")
-    record = page.evaluate("JSON.parse(localStorage['garage-seven.v1.ktm'])")
+    record = page.evaluate("JSON.parse(localStorage['garage-seven.v1.grip2.cape.trial.ktm'])")
+    assert record["clean"] and len(record["sectors"]) == 3
     assert abs(record["time"] * 10 - len(record["samples"])) < 1.1
     assert record["samples"][-1][0] > 2645
     page.reload()

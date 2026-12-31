@@ -1,7 +1,8 @@
 import test from "node:test";
 import { sampleController } from "../docs/portfolio/arcade/controller.js";
 import assert from "node:assert/strict";
-import { circuits, meridian, RAIL, ridge } from "../docs/portfolio/arcade/circuit.js";
+import { lapInput } from "./driver-inputs.mjs";
+import { angle, circuits, meridian, RAIL, ridge } from "../docs/portfolio/arcade/circuit.js";
 import { deflection, orientation, swipe } from "../docs/portfolio/arcade/tilt.js";
 import { projectRoute } from "../docs/portfolio/arcade/routes.js";
 const { length } = meridian;
@@ -58,7 +59,7 @@ test("gear limits, downshift protection, brake and reverse apply to every entry"
   for (const spec of fleet) {
     const manual = driver(spec),
       assisted = driver(spec);
-    for (let i = 0; i < 4 / step; i++) {
+    for (let i = 0; i < 5 / step; i++) {
       drive(manual, { gas: true }, false);
       drive(assisted, { gas: true }, true);
     }
@@ -89,23 +90,40 @@ test("steering, releasing the wheel and hitting a barrier affect the simulation"
   for (let i = 0; i < 40; i++) drive(p, { left: true }, true);
   assert.ok(p.across < 0);
   p.offset = -8.799;
-  p.across = -9;
+  p.heading = -0.48;
   const prior = p.speed;
   drive(p, { left: true }, true);
   assert.ok(Math.abs(p.offset) < RAIL && p.impact > 0 && p.speed < prior * 0.75);
 });
 
-function lapInput(p, { road, safeSpeed }) {
-  const speed = safeSpeed(p.s + Math.max(6, p.speed * 0.42), p.spec.grip) * 0.94;
-  const turn = road(p.s + p.speed * 0.42).bend;
-  const correction = ((turn * p.speed * p.speed * 0.55) / 4.85 - p.offset * 1.8 - p.across * 0.65) / 10;
-  return {
-    gas: p.speed < speed,
-    brake: p.speed > speed + 1.15,
-    left: correction < -0.15,
-    right: correction > 0.15,
+test("the road turning beneath the car does not change its world heading", () => {
+  const p = driver(fleet[0], 145);
+  const start = ridge.road(p.s).yaw;
+  p.speed = 32;
+  p.gear = 3;
+  for (let i = 0; i < 50; i++) drive(p, {}, false, ridge);
+  assert.ok(Math.abs(angle(start, ridge.road(p.s).yaw - p.heading)) < 1e-9);
+  assert.ok(Math.abs(p.offset) > 0.45);
+  assert.equal(p.steer, 0);
+});
+
+test("braking and cornering compete for grip and a steering release preserves momentum", () => {
+  const test = (brake) => {
+    const p = driver(fleet[0]);
+    p.speed = 28;
+    p.gear = 3;
+    for (let i = 0; i < 26; i++) drive(p, { steer: 1, brake }, false, meridian);
+    return p;
   };
-}
+  const open = test(0),
+    hard = test(1);
+  assert.ok(hard.speed < open.speed - 2.2);
+  assert.ok(hard.cornering < open.cornering);
+  const heading = open.heading;
+  for (let i = 0; i < 20; i++) drive(open, {}, false, meridian);
+  assert.equal(open.steer, 0);
+  assert.ok(open.heading > heading && open.across > 1);
+});
 
 for (const circuit of circuits)
   for (const mode of ["trial", "race"])
@@ -126,7 +144,11 @@ for (const circuit of circuits)
           assert.ok(Number.isFinite(p.speed));
           assert.ok(Math.abs(p.offset) < RAIL);
           if (s.replay) {
-            const { time, samples } = s.replay;
+            const { time, samples, sectors, clean } = s.replay;
+            assert.ok(clean);
+            assert.equal(sectors.length, 3);
+            assert.ok(sectors[0] < sectors[1] && sectors[1] < sectors[2]);
+            assert.equal(time, sectors[2]);
             assert.ok(Math.abs(samples.length - 10 * time) < 1.1);
             assert.ok(samples[0][0] < 3);
             assert.ok(samples.at(-1)[0] > length - 9);
@@ -143,13 +165,70 @@ for (const circuit of circuits)
       }
     });
 
-test("rivals reward real turns, and keep moving past the flag", () => {
-  for (const [index, spec] of fleet.entries()) {
-    const s = new Session(index);
-    while (!s.player.finished && s.time < 460) s.tick({ gas: true });
-    assert.ok(s.player.finished > 0 && s.place > 1, spec.id);
-    assert.ok(s.rivals.some((r) => r.finished && r.s > 2 * length + 1));
+test("full throttle with no steering hits a barrier and cannot complete any course", () => {
+  for (const circuit of circuits)
+    for (const [index, spec] of fleet.entries()) {
+      const s = new Session(index, "trial", true, circuit);
+      let contact = false;
+      while (s.time < 175) {
+        s.tick({ gas: true });
+        if (s.player.contact) contact = true;
+      }
+      assert.ok(contact, spec.id);
+      assert.ok(!s.clean && !s.splits.length && s.player.s < circuit.length * 0.3, spec.id);
+    }
+});
+
+test("rivals run their own pace without waiting for a trailing player", () => {
+  const stopped = new Session(0),
+    running = new Session(0);
+  // Keep both fields clear of avoidance manoeuvres and collisions.
+  running.player.s = 140;
+  stopped.player.s = -35;
+  for (let i = 0; i < 60 * 9; i++) {
+    stopped.tick({});
+    running.tick({ gas: 1 });
   }
+  assert.ok(running.player.s > 100);
+  assert.deepEqual(
+    stopped.rivals.map((r) => r.speed),
+    running.rivals.map((r) => r.speed),
+  );
+  while (stopped.time < 370) stopped.tick({});
+  assert.ok(stopped.rivals.every((r) => r.finished && r.s > 2 * length + 1));
+});
+
+test("manual recovery costs time and distance and invalidates only this lap", () => {
+  const s = new Session(0);
+  assert.equal(s.recover(), false);
+  for (let i = 0; i < 301; i++) s.tick({ gas: true });
+  const prev = s.player.s;
+  assert.ok(s.recover());
+  assert.equal(s.clean, false);
+  assert.ok(s.player.s < prev && !s.player.speed && !s.player.heading);
+  assert.ok(!s.recover());
+  for (let i = 0; i < 80; i++) s.tick({ gas: true });
+  assert.equal(s.player.speed, 0);
+  while (!s.player.finished && s.time < 310) s.tick(lapInput(s.player, meridian));
+  assert.ok(s.player.finished && s.lastLap.clean);
+});
+
+test("a standing lap is possible with only 10 Hz digital input changes", () => {
+  for (const c of circuits)
+    for (let index = 0; index < fleet.length; index++) {
+      const session = new Session(index, "trial", true, c),
+        p = session.player;
+      let input;
+      for (let frame = 0; frame < 12000 && !p.finished; frame++) {
+        if (frame % 6 === 0) {
+          const x = lapInput(p, c, 0.8, 0.62),
+            target = x.steer - p.steer * 0.76;
+          input = { gas: x.gas > 0.32, brake: x.brake > 0.27, left: target < -0.059, right: target > 0.059 };
+        }
+        session.tick(input);
+      }
+      assert.ok(p.finished && session.lastLap.clean, c.id);
+    }
 });
 
 test("a rear impact slows the following car without invalidating lap progress", () => {

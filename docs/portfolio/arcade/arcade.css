@@ -2179,3 +2179,130 @@ body.launching {
     padding: 0 16px;
   }
 }
+/* The time strip compares equal-distance sectors with this car's clean lap. */
+#game .sectors {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 9px);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  font: 700 clamp(11px, 1.09vw, 16px)/1 DM, sans-serif;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+#game .sectors i {
+  height: 4px;
+  width: clamp(17px, 2.6vw, 42px);
+  border-radius: 1px;
+  background: #ffffff60;
+  box-shadow: 0 1px 3px #1517226b;
+}
+#game .sectors output {
+  margin-left: 5px;
+}
+#game .sectors [data-time="done"] {
+  background: white;
+}
+#game .sectors [data-time="ahead"] {
+  background: #5df4bb;
+}
+#game .sectors [data-delta="ahead"] {
+  color: #8effd6;
+}
+#game .sectors [data-time="behind"] {
+  background: #ffa46c;
+}
+#game .sectors [data-delta="behind"] {
+  color: #ffd4b5;
+}
+#game .timing.invalid .clock output {
+  text-decoration: line-through 0.077em #ff7953;
+}
+#game .timing.invalid .sectors i {
+  background: #ff7953;
+}
+#game .sector-results {
+  display: flex;
+  margin: 1.2em 0;
+  justify-content: center;
+  gap: 1.5em;
+  flex-wrap: wrap;
+  font: 700 0.76em DM, sans-serif;
+  color: #d8d7de;
+}
+#game .gear.upshift {
+  background: #ff492e;
+  color: white;
+  box-shadow: 0 0 22px #ff432896;
+}
+#game .reset-car {
+  position: absolute;
+  top: 60%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #070918d9;
+  border-radius: 99px;
+  border: 1px solid #fff8;
+  font-size: 16px;
+  padding: 11px 19px;
+}
+#game .reset-car kbd {
+  margin-left: 10px;
+}
+#game [hidden] {
+  display: none !important;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  #game .reset-car kbd {
+    display: none;
+  }
+  #game .touch > div[data-axis] {
+    position: relative;
+    gap: 0;
+    border-radius: 18px;
+    background: #080b13a8;
+    box-shadow: inset 0 0 0 1px #ffffff68;
+  }
+  #game .touch > div[data-axis]::after {
+    position: absolute;
+    content: "";
+    width: 10px;
+    height: 3px;
+    border-radius: 10px;
+    background: white;
+    left: var(--axis, 50%);
+    bottom: 8px;
+    box-shadow: 0 0 4px #12141988;
+    transform: translateX(-50%);
+  }
+  #game .touch [data-input] {
+    border: 0;
+    background-color: transparent;
+    padding-bottom: 6px;
+  }
+  #game .touch [data-input]:first-child {
+    border-radius: 18px 0 0 18px;
+    border-right: 1px solid #fff4;
+  }
+  #game .touch [data-input]:last-child {
+    border-radius: 0 18px 18px 0;
+  }
+  #game .touch [data-input="brake"].pressed {
+    background: #e1422e;
+    color: white;
+  }
+  #game .touch [data-input="gas"].pressed {
+    background: #78ecb6;
+    color: #0d211c;
+  }
+  #game .touch [data-input="gas"]:not(.pressed) {
+    background-color: #c45525c9;
+  }
+  #game .sectors { top: calc(100% + 6px); }
+}
+@media (max-height: 480px) {
+  #game[data-state="drive"] .flash { top: 17%; }
+  #game .warning:not(:empty) { top: 26%; }
+}

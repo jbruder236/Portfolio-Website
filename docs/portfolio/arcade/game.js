@@ -38,6 +38,10 @@ function personalBest(id) {
     !value ||
     !Number.isFinite(value.time) ||
     value.time <= 0 ||
+    !value.clean ||
+    !Array.isArray(value.sectors) ||
+    value.sectors.length !== 3 ||
+    !value.sectors.every(Number.isFinite) ||
     !Array.isArray(value.samples) ||
     !value.samples.every((a) => Array.isArray(a) && a.length === 4 && a.every(Number.isFinite))
   )
@@ -50,11 +54,10 @@ export function createGame(dialog, exit, cabinet) {
     motor = engine();
   const display = drivingView(ui.canvas, cabinet);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-  // Keep earlier Cape Meridian times. A flying race lap and a standing
-  // trial are separate records, as is each combination of car and course.
+  // Keep the user's preferences. Records from the old handling model
+  // remain in storage and are never compared against unassisted laps.
   let course = circuits.find((c) => c.id === read("track")) ?? (read("vehicle") ? meridian : ridge);
-  const bestKey = (mode, v) =>
-    (course === meridian ? "" : course.id + ".") + (mode === "race" ? "race." : "") + v.id;
+  const bestKey = (mode, v) => "grip2." + course.id + "." + mode + "." + v.id;
   const records = new Map();
   function bestsFor(mode) {
     const key = course.id + "." + mode;
@@ -66,7 +69,8 @@ export function createGame(dialog, exit, cabinet) {
     return records.get(key);
   }
   const held = new Map(),
-    strokes = new Map();
+    strokes = new Map(),
+    pads = new Map();
   let tilt = false,
     returnTo;
   const motion = motionControls((status, message) => {
@@ -116,7 +120,11 @@ export function createGame(dialog, exit, cabinet) {
   );
   let mode = read("mode") === "trial" ? "trial" : "race";
   let bests = bestsFor(mode);
-  let automatic = read("assist") !== false;
+  function gearbox(i) {
+    const spec = fleet[i];
+    return read("auto." + spec.id) ?? (spec.kind === "sedan" || spec.kind === "pickup");
+  }
+  let automatic = gearbox(index);
   let pad = null;
   let swap = read("swapPedals") === true;
   let state,
@@ -147,6 +155,7 @@ export function createGame(dialog, exit, cabinet) {
     drag = null;
     held.clear();
     strokes.clear();
+    pads.clear();
     motion.clear();
     for (const el of dialog.querySelectorAll(".pressed")) el.classList.remove("pressed");
   }
@@ -162,6 +171,7 @@ export function createGame(dialog, exit, cabinet) {
   }
   function choose(next = index) {
     index = (next + fleet.length) % fleet.length;
+    automatic = gearbox(index);
     save("vehicle", fleet[index].id);
     save("track", course.id);
     stateTo("select");
@@ -188,12 +198,12 @@ export function createGame(dialog, exit, cabinet) {
   }
   function assist() {
     automatic = !automatic;
-    save("assist", automatic);
+    save("auto." + fleet[index].id, automatic);
     ui.assist(automatic);
     if (state === "drive" || state === "pause") {
       session.auto = automatic;
       session.player.override = 0;
-      flash(automatic ? "Shift assist on" : "Manual shifting");
+      flash(automatic ? "Automatic gearbox" : "Manual gearbox");
     } else ui.select(index, mode, automatic, bests[index], course);
   }
   function start() {
@@ -241,11 +251,20 @@ export function createGame(dialog, exit, cabinet) {
       if (val === "brake") input.gas = 0;
       input[val] = true;
     }
+    for (const value of pads.values()) {
+      if (value.axis === "steer") input.steer = value.request;
+      else {
+        input.gas = Math.max(0, value.request);
+        input.brake = Math.max(0, -value.request);
+      }
+    }
+    const clean = session.clean;
     session.tick(input);
+    if (clean && !session.clean) flash("Track limits · No record");
     if (session.replay) {
       const lap = session.replay;
       session.replay = null;
-      if (!bests[index] || lap.time < bests[index].time) {
+      if (lap.clean && (!bests[index] || lap.time < bests[index].time)) {
         bests[index] = lap;
         save(bestKey(mode, fleet[index]), lap);
         newRecord = true;
@@ -294,7 +313,7 @@ export function createGame(dialog, exit, cabinet) {
         tick();
         if (state !== "drive") break;
       }
-      motor.update(session.player);
+      motor.update(session.player, session.rivals, camera === 1);
       if (display.ready()) {
         if (!display.software && lastDraw && countdown <= 0) {
           lag = lag * 0.935 + 0.065 * (now - lastDraw);
@@ -317,7 +336,7 @@ export function createGame(dialog, exit, cabinet) {
   }
   function shift(by) {
     if (state !== "drive" || countdown > 0) return;
-    if (changeGear(session.player, by)) motor.click(99, 0.061);
+    if (changeGear(session.player, by)) return;
     else if (by < 0 && session.player.gear > 1 && !session.player.shiftTime) flash("Slow down to shift");
   }
   function action(name) {
@@ -354,6 +373,12 @@ export function createGame(dialog, exit, cabinet) {
       case "start":
       case "restart":
         start();
+        break;
+      case "recover":
+        if ((state === "drive" || state === "pause") && countdown <= 0 && session.recover()) {
+          if (state === "pause") action("resume");
+          flash("Recovered · No record");
+        }
         break;
       case "pause":
         if (state === "drive") stateTo("pause");
@@ -440,6 +465,7 @@ export function createGame(dialog, exit, cabinet) {
       if (movement) held.set(k, movement);
       else if (k === "KeyP" || k === "Escape") stateTo("pause");
       else if (k === "KeyC") action("camera");
+      else if (k === "KeyR") action("recover");
       else if (k === "KeyV") action("cabinet");
       else if (k === "KeyT") assist();
       else if (k === "KeyQ" || k === "ShiftLeft") shift(-1);
@@ -473,9 +499,14 @@ export function createGame(dialog, exit, cabinet) {
   dialog.addEventListener("pointerdown", (e) => {
     const button = e.target.closest("[data-input]");
     if (state === "drive" && button) {
+      const bar = button.parentElement;
+      const axis = bar.dataset.axis;
+      if (Array.from(pads.values()).some((value) => value.axis === axis)) return;
       button.setPointerCapture(e.pointerId);
-      held.set(e.pointerId, button.dataset.input);
-      button.classList.add("pressed");
+      const box = bar.getBoundingClientRect();
+      pads.set(e.pointerId, { axis, bar, box, request: 0 });
+      strokes.set(e.pointerId, e);
+      slidePad(e);
       e.preventDefault();
     } else if (state === "drive" && e.pointerType === "touch" && !e.target.closest("button")) {
       ui.canvas.setPointerCapture(e.pointerId);
@@ -485,6 +516,18 @@ export function createGame(dialog, exit, cabinet) {
       drag = e;
     }
   });
+  // Both touch bars are continuous axes. A tap on an arrow or a pedal
+  // still reaches full lock or pressure. Slide across centre to feather
+  // either input, or swipe vertically without lifting either thumb.
+  function slidePad(e) {
+    const pad = pads.get(e.pointerId);
+    if (!pad) return;
+    const u = (e.clientX - pad.box.left) / pad.box.width - 0.5;
+    const magnitude = Math.min(1, Math.max(0, (Math.abs(u) - 0.035) / 0.215));
+    pad.request = Math.sign(u) * magnitude;
+    pad.bar.firstElementChild.classList.toggle("pressed", pad.request < 0);
+    pad.bar.lastElementChild.classList.toggle("pressed", pad.request > 0);
+  }
   function stroke(e) {
     const first = strokes.get(e.pointerId);
     if (!first) return;
@@ -496,7 +539,9 @@ export function createGame(dialog, exit, cabinet) {
   }
   function release(e) {
     strokes.delete(e.pointerId);
-    held.delete(e.pointerId);
+    const pad = pads.get(e.pointerId);
+    if (pad) for (const b of pad.bar.children) b.classList.remove("pressed");
+    pads.delete(e.pointerId);
     e.target.classList.remove("pressed");
   }
   dialog.addEventListener("pointercancel", release);
@@ -505,6 +550,7 @@ export function createGame(dialog, exit, cabinet) {
     release(e);
   });
   dialog.addEventListener("pointermove", (e) => {
+    slidePad(e);
     stroke(e);
     if (drag?.pointerId !== e.pointerId) return;
     yaw += (drag.clientX - e.clientX) * 0.008;

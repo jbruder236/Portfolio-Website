@@ -11,9 +11,9 @@ const instructions = [
   ["Q E", "Shift down / up"],
   ["C", "Camera"],
   ["V", "Cabinet view"],
-  ["T", "Shift assist"],
+  ["T", "Gearbox"],
+  ["R", "Recover"],
   ["Esc", "Pause / resume"],
-  ["P", "Pause"],
   ["M", "Sound"],
 ];
 const button = (action, name, content, cls = "") =>
@@ -75,7 +75,7 @@ export function buildDisplay(dialog) {
        </div>
        <button type="button" class="circuit" data-action="tracks" aria-label="Choose circuit"></button>
        <div class="preferences">
-         <button class="shift-pref" data-action="assist">Shift assist <b></b></button>
+         <button class="shift-pref" data-action="assist">Shifts <b></b></button>
          ${tiltSwitch()}
        </div>
        <div>
@@ -97,6 +97,7 @@ export function buildDisplay(dialog) {
        <div class="rank"><small>Position</small><strong></strong><span></span></div>
        <div class="lap"><small>Lap</small><strong></strong><span></span></div>
        <div class="clock"><small>Lap time</small><output></output></div>
+       <div class="sectors" aria-label="Sector times"><i></i><i></i><i></i><output></output></div>
      </div>
      <div class="timed"><span>Best lap</span> <output></output></div>
      <div class="course-map"><canvas width="456" height="400" aria-label="Track map"></canvas></div>
@@ -112,14 +113,15 @@ export function buildDisplay(dialog) {
      <div class="swipe-guide" aria-hidden="true">${["left", "right"].map(() => "<div><b>⌃</b>+<i></i>−<b>⌄</b></div>").join("")}</div>
      <div class="count"></div>
      <div class="warning"></div>
+     ${button("recover", "Recover vehicle", "Recover <kbd>R</kbd>", "reset-car")}
      <div class="flash"></div>
      <div class="legend">
-       ${keys("↑", "Gas")}${keys("↓", "Brake")}${keys("← →", "Steer")}${keys("Q E", "Shift − / +")}${keys("C", "View")}${keys("V", "Cabinet")}${keys("P", "Pause")}
+       ${keys("↑", "Gas")}${keys("↓", "Brake")}${keys("← →", "Steer")}${keys("Q E", "Shift")}${keys("C", "View")}${keys("V", "Cabinet")}${keys("P", "Pause")}
      </div>
      <div class="touch">
-       <div>${pedal("left", icon("back"))}${pedal("right", icon("forward"))}</div>
+       <div data-axis="steer">${pedal("left", icon("back"))}${pedal("right", icon("forward"))}</div>
        <div>${button("down", "Shift down", "−")}${button("up", "Shift up", "+")}</div>
-       <div>${pedal("brake", "Brake")}${pedal("gas", "Gas")}</div>
+       <div data-axis="pedals">${pedal("brake", "Brake")}${pedal("gas", "Gas")}</div>
        <div class="motion-tools">
          ${button("tilt", "Set up tilt driving", phoneIcon + "Tilt", "quick-tilt")}
          ${button("center", "Recenter tilt", tiltGauge + "<span>Center</span>", "calibrate")}
@@ -156,13 +158,16 @@ export function buildDisplay(dialog) {
        </div>
        <div class="how">
          <div>${help}</div>
-         <p>WASD also works. Hold brake at a stop to reverse. Shift assist changes gear for you. Use Q and E or the left and right Shift keys to override it. Press T for manual shifting.</p>
-         <p class="phone-help">Choose Tilt to steer by leaning. Tip forward for gas or back for brake. Tap Center to reset. Swipe up for a higher gear or down for a lower one. Either side works. With buttons, hold steering and a pedal together.</p>
-         <div class="preferences">${tiltSwitch()}<button class="shift-pref" data-action="assist">Shift assist <b></b></button></div>
+         <p>Brake while you’re straight. Ease off as you turn in, then feed in the throttle as you unwind the wheel. The car holds its heading when you let go.</p>
+         <p>WASD also works. Hold brake at a stop to reverse. Press R to recover. A reset, a rail hit or a shortcut costs you the lap record.</p>
+         <p class="phone-help">Slide across the arrows to steer. Slide between the pedals to vary pressure. Brake before you turn in. Swipe up or down to change gear, even with a thumb on the gas.</p>
+         <p class="phone-help">With Tilt on, lean to steer. Tip forward for gas and back for brake. Hold brake at a stop to reverse.</p>
+         <div class="preferences">${tiltSwitch()}<button class="shift-pref" data-action="assist">Shifts <b></b></button></div>
          <p class="pad-info" hidden><output></output> <button type="button" data-action="pedals">Swap pedals (F)</button></p>
        </div>
        <div class="choices">
          ${button("resume", "Resume race", "Resume", "race-start")}
+         ${button("recover", "Recover vehicle", "Recover")}
          ${button("restart", "Restart race", "Race again")}
          ${button("select", "Choose vehicle", "My garage")}
          ${button("closeHelp", "Back to selection", "Got it", "race-start")}
@@ -248,7 +253,8 @@ export function buildDisplay(dialog) {
   }
   function assist(auto) {
     for (const button of all(".shift-pref")) {
-      button.querySelector("b").textContent = auto ? "On" : "Off";
+      button.querySelector("b").textContent = auto ? "Auto" : "Manual";
+      button.title = auto ? "Switch to manual shifting" : "Switch to automatic shifting";
       button.setAttribute("aria-pressed", String(auto));
     }
   }
@@ -300,13 +306,21 @@ export function buildDisplay(dialog) {
                 : session.place === 1
                   ? "First place"
                   : "Finished " + ["", "1st", "2nd", "3rd", "4th"][session.place];
+    $('.choices [data-action="recover"]').hidden = state !== "pause" || !session?.time || !!session.recovery;
     if (state === "finish") {
       $(".result").textContent =
         (personalBest ? "New best lap!  " : "") +
         "Total " +
         stopwatch(session.time) +
-        "   ·   Best " +
-        stopwatch(best.time);
+        (best ? "   ·   Best " + stopwatch(best.time) : "   ·   No clean lap");
+      const splits = document.createElement("div");
+      splits.className = "sector-results";
+      session.lastLap.sectors.forEach((t, i, times) => {
+        const entry = document.createElement("span");
+        entry.textContent = "S" + (i + 1) + "  " + stopwatch(t - (times[i - 1] || 0));
+        splits.append(entry);
+      });
+      $(".result").append(splits);
     }
     if (state === "tracks") $(".venue").textContent = "Garage Seven";
     $(".overlay").scrollTop = 0;
@@ -320,9 +334,46 @@ export function buildDisplay(dialog) {
     lap = $(".lap strong"),
     guide = $(".warning"),
     count = $(".count"),
-    mode = $(".drive-mode");
+    mode = $(".drive-mode"),
+    reset = $(".reset-car"),
+    timing = $(".timing"),
+    section = $(".sectors output"),
+    markers = all(".sectors i"),
+    steering = $('[data-axis="steer"]'),
+    pedals = $('[data-axis="pedals"]');
+  let lastSector;
+  const narrow = matchMedia("(pointer: coarse), (max-width: 760px)");
+  function progress(session, best) {
+    const current = session.lastSector;
+    if (current !== lastSector) {
+      lastSector = current;
+      for (let i = 0; i < 3; i++) {
+        const time = session.sectors[i];
+        const reference = best?.sectors[i];
+        markers[i].dataset.time =
+          time == null ? "" : !reference ? "done" : time <= reference ? "ahead" : "behind";
+      }
+      section.textContent = "";
+      if (current && current.sector < 3 && current.clean) {
+        const delta = current.elapsed - (best?.sectors[current.sector - 1] ?? 0);
+        section.dataset.delta = !best ? "" : delta <= 0 ? "ahead" : "behind";
+        section.textContent =
+          "S" +
+          current.sector +
+          "  " +
+          (!best ? stopwatch(current.elapsed) : (delta > 0 ? "+" : "−") + Math.abs(delta).toFixed(3));
+      }
+    }
+    section.hidden = !current || session.time - current.time > 4 || !session.clean;
+    timing.classList.toggle("invalid", !session.clean);
+  }
   function meter(session, countdown, best) {
     const p = session.player;
+    progress(session, best);
+    if (narrow.matches) {
+      steering.style.setProperty("--axis", (50 + p.steer * 43).toFixed(1) + "%");
+      pedals.style.setProperty("--axis", (50 + (p.gas - p.brake) * 43).toFixed(1) + "%");
+    }
     $(".rank").hidden = !session.rivals.length;
     rank.textContent = session.place;
     $(".rank span").textContent = " / " + (session.rivals.length + 1);
@@ -344,16 +395,25 @@ export function buildDisplay(dialog) {
     dial.style.strokeDasharray = 100 * Math.min(1, p.revs) + " 100";
     dial.style.stroke = p.revs > 0.9 ? "#ff3823" : "#ff8a42";
     count.textContent = countdown > 0 ? Math.min(3, Math.ceil(countdown)) : session.time < 0.73 ? "GO" : "";
+    const wrong = Math.cos(p.heading) < 0;
+    const trouble = wrong || (Math.abs(p.speed) < 5 && p.gravel);
+    reset.hidden = !trouble || !!session.recovery;
+    const shift = p.revs > 0.934 && (!session.auto || p.override) && p.gear < p.spec.gears && p.speed > 0;
+    gear.classList.toggle("upshift", !!shift);
     guide.textContent =
-      p.impact > 0.64
-        ? "Contact"
-        : p.gravel
-          ? "Off track"
-          : p.warning
-            ? "Brake"
-            : p.revs > 0.94 && (!session.auto || p.override) && p.gear < p.spec.gears
-              ? "Shift up"
-              : "";
+      session.recovery > 0
+        ? "Hold  " + Math.ceil(session.recovery)
+        : wrong
+          ? "Wrong way"
+          : p.impact > 0.64
+            ? "Contact"
+            : p.gravel
+              ? "Off track"
+              : shift
+                ? narrow.matches
+                  ? "Shift ↑"
+                  : "Shift up · E"
+                : "";
     drawMap(session);
   }
   return {

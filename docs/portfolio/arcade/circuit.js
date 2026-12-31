@@ -184,8 +184,8 @@ function circuit(id, name, region, points, scale = 1) {
     };
   }
 
-  // A braking envelope. Rivals and the driver's warning both look beyond
-  // the next bend and budget the speed they can lose before reaching it.
+  // A braking envelope for rivals only. Integrate backwards to allow
+  // each driver time to slow down before the apex.
   const pace = new Float32Array(count);
   for (let i = 2 * count - 1; i >= 0; i--) {
     const j = i % count;

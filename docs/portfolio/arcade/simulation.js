@@ -1,8 +1,8 @@
-import { meridian, HALF_ROAD, RAIL } from "./circuit.js";
+import { angle, meridian, HALF_ROAD, RAIL } from "./circuit.js";
 
 // Vehicle identities and build descriptions come from the owner's inventory.
-// Performance, gearing, liveries and engine sound are arcade tuning, not
-// factory data. Shift assist can operate the virtual gearbox on any entry.
+// Gearing, grip and engine response are tuned for the game. The optional
+// automatic gearbox only changes gears. The driver controls both pedals.
 export const fleet = [
   {
     id: "z31",
@@ -13,10 +13,8 @@ export const fleet = [
     color: 0xb51923,
     kind: "coupe",
     thrust: 7.52,
-    grip: 18,
     top: 218,
     gears: 5,
-    voice: 3,
   },
   {
     id: "240",
@@ -27,10 +25,8 @@ export const fleet = [
     color: 0xc4ced0,
     kind: "sedan",
     thrust: 5.9,
-    grip: 16.8,
     top: 181,
     gears: 4,
-    voice: 2,
   },
   {
     id: "ranger",
@@ -41,10 +37,8 @@ export const fleet = [
     color: 0x1d537b,
     kind: "pickup",
     thrust: 6.4,
-    grip: 15.3,
     top: 173,
     gears: 4,
-    voice: 3,
   },
   {
     id: "st4",
@@ -55,10 +49,8 @@ export const fleet = [
     color: 0xc0171c,
     kind: "bike",
     thrust: 10.97,
-    grip: 20.5,
     top: 245,
     gears: 6,
-    voice: 1.4,
   },
   {
     id: "gs",
@@ -69,10 +61,8 @@ export const fleet = [
     color: 0x21447d,
     kind: "bike",
     thrust: 9.75,
-    grip: 18.7,
     top: 226,
     gears: 5,
-    voice: 2.6,
   },
   {
     id: "ktm",
@@ -83,10 +73,8 @@ export const fleet = [
     color: 0xff6413,
     kind: "bike",
     thrust: 8.2,
-    grip: 19.7,
     top: 154,
     gears: 6,
-    voice: 1,
     trail: true,
   },
   {
@@ -98,10 +86,8 @@ export const fleet = [
     color: 0x4a8b35,
     kind: "bike",
     thrust: 7.7,
-    grip: 18.3,
     top: 167,
     gears: 5,
-    voice: 1,
     trail: true,
   },
 ];
@@ -131,11 +117,21 @@ export function driver(spec, s = 0, offset = 0) {
   const bike = spec.kind === "bike";
   return {
     spec,
+    asphaltGrip: chassis[spec.id][2] * 9.81,
     bike,
     s,
     offset,
     speed: 0,
     across: 0,
+    lateral: 0,
+    yawRate: 0,
+    travel: 0,
+    wheel: 0,
+    frontSlip: 0,
+    rearSlip: 0,
+    contact: false,
+    cornering: 0,
+    traction: 0,
     steer: 0,
     gear: 1,
     revs: 0.135,
@@ -152,7 +148,6 @@ export function driver(spec, s = 0, offset = 0) {
     heading: 0,
     finished: 0,
     acceleration: 0,
-    warning: false,
   };
 }
 export function changeGear(p, delta, byHand = true) {
@@ -165,88 +160,173 @@ export function changeGear(p, delta, byHand = true) {
   return true;
 }
 
-export function drive(p, keys, auto, { road, safeSpeed } = meridian) {
-  const spec = p.spec,
-    track = road(p.s);
-  const old = p.speed,
-    abs = Math.abs(old);
+// Right is positive. speed, lateral and yawRate live in the vehicle frame.
+// Conversion to metres along and across the road happens only after solving
+// tyre forces. No line, corner radius or target speed is fed to the wheel.
+const chassis = {
+  // wheelbase, static front weight, peak lateral g, steering response, load transfer
+  z31: [2.52, 0.53, 1.13, 1.0, 0.177],
+  240: [2.64, 0.54, 1.02, 0.91, 0.205],
+  ranger: [3.08, 0.58, 0.94, 0.83, 0.236],
+  st4: [1.43, 0.51, 1.23, 1.07, 0.28],
+  gs: [1.54, 0.49, 1.12, 0.97, 0.27],
+  ktm: [1.48, 0.48, 1.02, 1.08, 0.29],
+  klr: [1.49, 0.48, 0.98, 0.94, 0.3],
+};
+const gravity = 9.81;
+const dt = step / 2;
+
+function powertrain(p, speed) {
+  const { spec, gear } = p;
+  const redline = limit(spec, gear);
+  const fraction = speed / redline;
+  p.limiter = fraction >= 1 && p.gas > 0;
+  if (p.brake > 0) {
+    if (p.reverseHold > 0.4) return -4.1 * p.brake;
+    return -Math.min(Math.max(0, speed) / dt, p.brake * p.grip * 0.96);
+  }
+  if (speed < 0) return Math.min(-speed / dt, 10 * p.gas);
+  if (p.shiftTime > 0 || p.limiter) return 0;
+  const torque = gear === 1 ? 1 : clamp(0.18 + 1.6 * fraction - 0.82 * fraction ** 2, 0.18, 1);
+  return p.gas * spec.thrust * torque * (1 - (0.47 * speed) / (spec.top / 3.6));
+}
+
+// A smooth peak followed by sliding friction. Both axes draw from the
+// same contact patch. Hard braking leaves very little grip for turning.
+function tyre(slip, normal, stiffness) {
+  return normal * Math.sin(1.47 * Math.atan(stiffness * slip));
+}
+
+function integrate(p, track, road) {
+  const { bike, spec } = p;
+  const [wheelbase, front, , response, height] = chassis[spec.id];
+  const u = p.speed,
+    v = p.lateral,
+    w = p.yawRate,
+    speed = Math.abs(u);
+  const a = wheelbase * (1 - front),
+    b = wheelbase * front;
+  // A progressive steering rack gives fine centre adjustment on straights
+  // and full mechanical lock at parking speeds, even in reverse.
+  const rack = Math.atan(
+    Math.min(bike ? 0.48 : 0.615, (wheelbase * (p.grip * 1.55)) / (u * u + 12) + (bike ? 0.054 : 0.039)),
+  );
+  const lock = p.steer * (0.69 + 0.31 * p.steer ** 2) * rack;
+  p.wheel = lock;
+  const grip = p.grip;
+  const demand = powertrain(p, u);
+  const transfer = clamp(((height * p.traction) / gravity) * 0.5, -0.09, 0.1);
+  const frontLoad = grip * (front - transfer);
+  const rearLoad = grip - frontLoad;
+  const braking = demand * u < 0;
+  const bias = braking ? clamp(front - transfer + 0.095, 0.41, 0.86) : 0;
+  let driveF = clamp(demand * bias, -frontLoad * 0.97, frontLoad * 0.97);
+  let driveR = clamp(demand * (1 - bias), -rearLoad * 0.98, rearLoad * 0.98);
+  const frontSlip = lock - Math.atan2(v + a * w, Math.max(5, u));
+  const rearSlip = -Math.atan2(v - b * w, Math.max(5, u));
+  let fyF = tyre(frontSlip, frontLoad, response * 8.8);
+  let fyR = tyre(rearSlip, rearLoad, response * 11.7);
+  const scaleF = Math.max(1, Math.hypot(fyF, driveF) / frontLoad);
+  const scaleR = Math.max(1, Math.hypot(fyR, driveR) / rearLoad);
+  driveF /= scaleF;
+  driveR /= scaleR;
+  fyF /= scaleF;
+  fyR /= scaleR;
+  p.traction += (driveF + driveR - p.traction) * 0.11;
+  const projectedF = fyF * Math.cos(lock) + driveF * Math.sin(lock);
+  const lateral = projectedF + fyR;
+  const dynamic = clamp((u - 4) / 4, 0, 1);
+  // Blend the no-slip bicycle solution in at walking pace where dividing
+  // by forward speed is ill conditioned. Reverse follows the actual lock.
+  const turn = (u * Math.tan(lock)) / wheelbase;
+  const yawAcceleration =
+    (a * projectedF - b * fyR) / (wheelbase ** 2 * (bike ? 0.29 : 0.275)) - w * (bike ? 1.32 : 1.0);
+  p.yawRate = turn * (1 - dynamic) + (w + dt * yawAcceleration) * dynamic;
+  const midRate = (p.yawRate + w) / 2;
+  p.lateral = b * turn * (1 - dynamic) + (v + (lateral - u * midRate) * dt) * dynamic;
+  const drag =
+    speed > 0.05
+      ? 0.23 +
+        0.00072 * speed ** 2 +
+        (p.gas || p.shiftTime ? 0 : 0.45 + 1.1 * p.revs) +
+        (p.gravel ? speed * (spec.trail ? 0.16 : 0.3) + 1.0 : p.curb ? 0.51 : 0) +
+        (speed > limit(spec, p.gear) ? 5 : 0)
+      : 0;
+  const grade = speed > 0.1 ? gravity * track.slope * Math.cos(p.heading) : 0;
+  const acceleration = driveF + driveR - dynamic * (fyF * Math.sin(lock) - v * midRate) - grade;
+  let next = slide(u + acceleration * dt, 0, drag * dt);
+  if (u * next < 0 || (Math.abs(next) < 0.12 && !demand)) next = 0;
+  p.speed = clamp(next, -8.5, spec.top / 3.6);
+  p.acceleration += (clamp((p.speed - u) / dt, -15, 13) - p.acceleration) * 0.115;
+  p.cornering = dynamic * lateral + (1 - dynamic) * turn * u;
+  p.frontSlip = dynamic * Math.abs(frontSlip);
+  p.rearSlip = dynamic * Math.abs(rearSlip);
+  p.slip = clamp((Math.max(p.frontSlip, p.rearSlip) - 0.064) * 8, 0, 1);
+  // Advance the world pose in the local tangent frame. Even when we're
+  // sideways or the track turns underneath us, the heading stays inertial.
+  const h = p.heading + midRate * dt * 0.5;
+  const c = Math.cos(h),
+    s = Math.sin(h);
+  const along = (p.speed * c - p.lateral * s) * dt;
+  const across = (p.speed * s + p.lateral * c) * dt;
+  const ds = along / clamp(1 - track.bend * p.offset, 0.4, 1.6);
+  const nextS = Math.max(-65, p.s + ds);
+  const nextRoad = road(nextS);
+  const yawDelta = angle(track.yaw, nextRoad.yaw);
+  p.heading = angle(0, p.heading + midRate * dt + yawDelta);
+  p.offset += across + 0.5 * along * yawDelta;
+  p.s = nextS;
+  p.travel += p.speed * dt;
+  if (p.s === -65 && ds < 0) p.speed = 0;
+  p.across = Math.sin(p.heading) * p.speed + Math.cos(p.heading) * p.lateral;
+  // The projected width grows when the car is sideways. Keep the heading
+  // at impact. Scraping a rail costs speed, it never guides you round it.
+  const boundary = RAIL - (bike ? 0.43 : 1.03) - Math.abs(Math.sin(p.heading)) * (bike ? 0.7 : 1.36);
+  if (Math.abs(p.offset) > boundary) {
+    const normal = sign(p.offset);
+    const hit = Math.max(0, p.across * normal);
+    p.offset = normal * (boundary - 0.012);
+    p.impact = Math.max(p.impact, clamp(hit * 0.16, 0.08, 1));
+    const tangent = p.speed * Math.cos(p.heading) - p.lateral * Math.sin(p.heading);
+    const keep = Math.max(0.28, 0.97 - 0.051 * hit);
+    p.across = -normal * hit * 0.16;
+    p.speed = tangent * keep * Math.cos(p.heading) + p.across * Math.sin(p.heading);
+    p.lateral = p.across * Math.cos(p.heading) - tangent * keep * Math.sin(p.heading);
+    p.yawRate *= 0.38;
+    p.contact = true;
+  }
+  return nextRoad;
+}
+
+export function drive(p, keys, auto, { road } = meridian) {
+  const { spec } = p;
   p.gas = clamp(Number(keys.gas) || 0, 0, 1);
   p.brake = clamp(Number(keys.brake) || 0, 0, 1);
   p.override = Math.max(0, p.override - step);
   p.shiftTime = Math.max(0, p.shiftTime - step);
   p.impact = Math.max(0, p.impact - 2.8 * step);
+  p.contact = false;
   if (auto && !p.override) {
-    if (p.speed > limit(spec, p.gear) * 0.965) changeGear(p, 1, false);
+    if (p.speed > limit(spec, p.gear) * 0.969) changeGear(p, 1, false);
     else if (p.gear > 1 && p.speed < limit(spec, p.gear - 1) * 0.78) changeGear(p, -1, false);
   }
-  const redline = limit(spec, p.gear);
   const shoulder = Math.abs(p.offset) + (p.bike ? 0.12 : 0.71) - HALF_ROAD;
   p.gravel = shoulder > 0.69;
   p.curb = shoulder > 0 && !p.gravel;
-  let a = 0;
-  if (p.gas && !p.brake) {
-    p.reverseHold = 0;
-    if (old < 0) a = 15 * p.gas;
-    else if (!p.shiftTime && old < redline) {
-      const power = clamp(0.49 + (0.96 * old) / redline, 0.4, 1);
-      a = p.gas * spec.thrust * (p.gear === 1 ? 1 : power) * (1 - (0.44 * old) / (spec.top / 3.6));
-    }
-  } else if (p.brake) {
-    if (old > 0.01) a = -Math.min(old / step, 16.4 * p.brake);
-    else {
-      p.reverseHold += step;
-      if (p.reverseHold > 0.32) {
-        p.gear = 1;
-        a = -4.7 * p.brake;
-      }
-    }
-  } else p.reverseHold = 0;
-  // Coasting drag, gradients and loose shoulders. Trail bikes can recover
-  // from a trip onto the grass with a smaller speed penalty.
-  if (abs > 0.1) {
-    a -= sign(old) * (0.39 + abs * abs * 0.00064 + (!p.gas ? 1 : 0));
-    a -= track.slope * 9.8;
-    if (p.gravel) a -= sign(old) * abs * (spec.trail ? 0.18 : 0.42);
-    if (p.curb) a -= sign(old) * 0.67;
-    if (abs > redline) a -= sign(old) * 7;
-  }
-  p.speed = clamp(old + a * step, -8.5, spec.top / 3.6);
-  if ((!p.gas && !p.brake && abs < 0.12) || (old > 0 && p.speed < 0) || (old < 0 && p.speed > 0)) p.speed = 0;
-  p.acceleration = slide(p.acceleration, (p.speed - old) / step, 1.4);
-  p.revs = clamp(0.135 + (0.865 * Math.abs(p.speed)) / (p.speed < 0 ? 9 : redline), 0.135, 1.02);
-  // Steering targets a slip angle. A small amount of self-alignment keeps
-  // keyboard taps useful on straights. Cornering consumes a limited grip
-  // budget, so a fast entry pushes the car to the outside of a turn.
-  p.steer = slide(
-    p.steer,
-    keys.left || keys.right ? Number(!!keys.right) - Number(!!keys.left) : clamp(keys.steer || 0, -1, 1),
-    step * (keys.left || keys.right ? 4.4 : 6.9),
-  );
-  const load = p.speed * p.speed * track.bend;
-  const grip = spec.grip * (p.gravel ? (spec.trail ? 0.91 : 0.66) : 1) * (1 - 0.14 * p.brake);
-  const target = p.steer * clamp(p.speed * 0.65, -5.6, p.bike ? 11.9 : 11.2);
-  const desired = (target - p.across) * 4.85 + load * 0.51;
-  const force = clamp(desired, -grip, grip);
-  p.across = clamp(p.across + (force - load) * step, -abs * 0.63, abs * 0.63);
-  p.across = clamp(p.across, -15, 15);
-  p.offset += p.across * step;
-  const boundary = RAIL - (p.bike ? 0.43 : 1.09);
-  if (Math.abs(p.offset) >= boundary) {
-    p.offset = sign(p.offset) * (boundary - 0.035);
-    if (Math.abs(p.across) > 1.2) {
-      p.speed *= 0.71;
-      p.impact = 1;
-    }
-    p.across = -sign(p.offset) * Math.max(0.7, Math.abs(p.across) * 0.4);
-  }
-  p.slip = clamp((Math.abs(desired) - grip * 0.86) * 0.057, 0, 1);
-  const sideforce = clamp((force + 0.22 * load) / spec.grip, -1, 1);
-  p.lean += ((p.bike ? 0.71 : -0.052) * sideforce * clamp(abs / 11, 0, 1) - p.lean) * 0.092;
-  p.heading = clamp(p.across / Math.max(17, abs), -0.36, 0.36) + p.steer * 0.049;
-  const forward = Math.sqrt(Math.max(0, p.speed * p.speed - p.across * p.across)) * sign(p.speed);
-  p.s = Math.max(-65, p.s + (forward * step) / clamp(1 - track.bend * p.offset, 0.76, 1.2));
-  if (p.s === -65 && p.speed < 0) p.speed = 0;
-  p.warning = p.speed > safeSpeed(p.s + Math.max(4, abs * 0.58), spec.grip) * 1.015;
+  p.grip = p.asphaltGrip * (p.gravel ? (spec.trail ? 0.76 : 0.48) : p.curb ? 0.88 : 1);
+  if (p.brake > 0 && p.speed <= 0.01) p.reverseHold += step;
+  else p.reverseHold = 0;
+  if (p.reverseHold > 0.4) p.gear = 1;
+  const digital = keys.left || keys.right;
+  const request = digital ? Number(!!keys.right) - Number(!!keys.left) : clamp(keys.steer || 0, -1, 1);
+  const unwind = p.steer * request < 0 || Math.abs(p.steer) > Math.abs(request);
+  p.steer = slide(p.steer, request, step * (unwind ? 5.55 : digital ? 2.45 : 6.9));
+  const next = integrate(p, road(p.s), road);
+  integrate(p, next, road);
+  const revs = 0.135 + (0.865 * Math.abs(p.speed)) / (p.speed < 0 ? 9 : limit(spec, p.gear));
+  p.revs += (clamp(revs, 0.135, 1.02) - p.revs) * (p.shiftTime > 0 ? 0.19 : 0.43);
+  const lean = p.bike ? Math.atan(p.cornering / gravity) : (-0.052 * p.cornering) / gravity;
+  p.lean += (lean - p.lean) * (p.bike ? 0.109 : 0.083);
 }
 
 function advanceRival(r, i, player, { road, safeSpeed }) {
@@ -256,26 +336,35 @@ function advanceRival(r, i, player, { road, safeSpeed }) {
     r.s += r.speed * step;
     return;
   }
-  const turn = road(r.s + 14).bend;
-  // Group the field by the chosen vehicle's performance. A slower car
-  // should be able to win with a clean drive, even against a faster bike.
-  const pace = clamp(0.776 + i * 0.046 + (player.s - r.s) * 0.00094, 0.635, 0.998);
-  const grip = Math.min(r.spec.grip, player.spec.grip * 1.01);
-  const target = Math.min(r.spec.top * 0.264, player.spec.top * 0.271, safeSpeed(r.s + 7, grip)) * pace;
+  // Match the class once, at the grid. Lap pace never depends on the
+  // player's position. Each driver has a line and braking point of its own.
+  const pace = [0.79, 0.815, 0.832][i];
+  const grip = Math.min(chassis[r.spec.id][2], chassis[player.spec.id][2]) * gravity;
+  const top = Math.min(r.spec.top, player.spec.top) / 3.6;
+  const target = Math.min(top * 0.97, safeSpeed(r.s + 8 - 2 * i, grip) * pace);
   const before = r.speed;
-  const thrust = Math.min(r.spec.thrust, player.spec.thrust * 1.074);
-  r.speed = slide(r.speed, target, step * (r.speed < target ? thrust * 0.76 : 12));
+  const thrust = Math.min(r.spec.thrust, player.spec.thrust, grip * 0.57);
+  const acceleration = thrust * (0.84 - (0.45 * r.speed) / top) - 0.00055 * r.speed ** 2;
+  r.speed = slide(before, target, step * (before < target ? Math.max(0.21, acceleration) : grip * 0.86));
   r.brake = r.speed < before - 0.04;
-  const lane = [-3.7, 0, 3.7][i];
-  let offset = lane + Math.sin(r.s * 0.027 + i) * 0.46 + clamp(turn * 50, -0.64, 0.64);
-  if (Math.abs(r.s - player.s) < 15 && Math.abs(offset - player.offset) < 2.1) {
-    offset += offset < player.offset ? -2.05 : 2.05;
+  const line = road(r.s + 6);
+  const turn = line.bend;
+  const apex = clamp(turn * 112, -2.4, 2.4);
+  const approach = clamp(road(r.s + 44).bend * 95, -1.85, 1.85);
+  const lane = [-3.25, 0, 3.25][i];
+  let offset = lane + clamp(0.66 * apex - 0.49 * approach, -1.17, 1.17);
+  if (Math.abs(r.s - player.s) < 16 && Math.abs(offset - player.offset) < 2.17) {
+    offset = player.offset + (r.offset < player.offset ? -2.23 : 2.23);
   }
   const was = r.offset;
-  r.offset = slide(r.offset, clamp(offset, -5.44, 5.44), step * clamp(r.speed * 0.23, 0.2, 3.8));
-  r.heading = (r.offset - was) / step / Math.max(28, r.speed);
-  r.lean = clamp((turn * r.speed * r.speed) / 19, -1, 1) * (r.bike ? 0.67 : -0.05);
-  r.s += r.speed * step;
+  r.offset = slide(r.offset, clamp(offset, -5.44, 5.44), step * clamp(r.speed * 0.19, 0.2, 3.6));
+  r.heading += (Math.atan2((r.offset - was) / step, Math.max(10, r.speed)) - r.heading) * 0.11;
+  r.lean +=
+    ((r.bike ? Math.atan((turn * r.speed ** 2) / gravity) : (-0.05 * turn * r.speed ** 2) / grip) - r.lean) *
+    0.077;
+  r.wheel = Math.atan(turn * chassis[r.spec.id][0]);
+  r.s += (r.speed * step) / clamp(1 - turn * r.offset, 0.81, 1.2);
+  r.travel += r.speed * step;
 }
 
 // The hill circuits put the three cars head to head or grid the four
@@ -299,16 +388,42 @@ export class Session {
     this.time = 0;
     this.lapStart = 0;
     this.splits = [];
+    this.sectors = [];
+    this.lastSector = null;
+    this.clean = true;
+    this.recovery = 0;
     this.place = this.rivals.length + 1;
     this.samples = [];
     this.replay = null;
+  }
+  recover() {
+    const p = this.player;
+    if (!this.time || this.recovery || p.finished) return false;
+    // Never gain distance with a reset. Leave space for passing traffic.
+    const s = Math.max(this.splits.length * this.circuit.length, p.s - 5);
+    Object.assign(p, driver(p.spec, Math.min(s, p.s), 0));
+    this.recovery = 1.8;
+    this.clean = false;
+    return true;
   }
   tick(input) {
     const p = this.player;
     if (p.finished) return;
     this.time += step;
     const { length } = this.circuit;
-    drive(p, input, this.auto, this.circuit);
+    if (this.recovery > 0) {
+      this.recovery = Math.max(0, this.recovery - step);
+      if (!this.recovery) {
+        const lanes = [0, -3.8, 3.8, -5.2, 5.2];
+        p.offset =
+          lanes.find(
+            (x) => !this.rivals.some((r) => Math.abs(r.s - p.s) < 6 && Math.abs(x - r.offset) < 2),
+          ) ?? 0;
+      }
+    } else {
+      drive(p, input, this.auto, this.circuit);
+      if (p.contact || Math.abs(p.offset) > HALF_ROAD + (p.bike ? 0.8 : 1.38)) this.clean = false;
+    }
     const end = length * this.laps;
     this.rivals.forEach((r, i) => {
       advanceRival(r, i, p, this.circuit);
@@ -317,7 +432,7 @@ export class Session {
       const clearance = (p.bike ? 0.33 : 0.92) + (r.bike ? 0.33 : 0.92);
       const overlap = clearance - Math.abs(p.offset - r.offset);
       const span = (p.bike ? 1 : 2.17) + (r.bike ? 1 : 2.17);
-      if (overlap <= 0 || Math.abs(gap) > span || r.finished) return;
+      if (this.recovery || overlap <= 0 || Math.abs(gap) > span || r.finished) return;
       if (Math.abs(gap) > span - 0.63 && overlap > 0.34) {
         if (gap > 0) {
           p.speed = Math.min(p.speed, r.speed * 0.98);
@@ -328,15 +443,22 @@ export class Session {
         }
       } else {
         p.across = sign(p.offset - r.offset) * Math.max(2, Math.abs(p.across) * 0.53);
+        p.lateral += p.across * Math.cos(p.heading);
         p.offset = clamp(p.offset + sign(p.across) * overlap, -8.8, 8.8);
         p.impact = 0.47;
       }
     });
     this.place = 1 + this.rivals.filter((r) => r.s > p.s || r.finished).length;
     const elapsed = this.time - this.lapStart;
+    const distance = p.s - this.splits.length * length;
+    const sector = this.sectors.length + 1;
+    if (distance >= (length * sector) / 3) {
+      this.lastSector = { sector, elapsed, time: this.time, clean: this.clean };
+      this.sectors.push(elapsed);
+    }
     if (elapsed >= this.samples.length / 10) {
       // Millimetres and milliradians preserve a smooth ghost while keeping
-      // all fourteen possible lap records comfortably inside local storage.
+      // all vehicle and course lap records comfortably inside local storage.
       this.samples.push(
         [p.s - this.splits.length * length, p.offset, p.lean, p.heading].map(
           (v) => Math.round(v * 1000) / 1000,
@@ -344,7 +466,14 @@ export class Session {
       );
     }
     if (p.s >= (this.splits.length + 1) * length) {
-      this.replay = { time: elapsed, samples: this.samples };
+      this.lastLap = this.replay = {
+        time: elapsed,
+        samples: this.samples,
+        sectors: this.sectors,
+        clean: this.clean,
+      };
+      this.sectors = [];
+      this.clean = true;
       this.splits.push(elapsed);
       this.lapStart = this.time;
       this.samples = [];

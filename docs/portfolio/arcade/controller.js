@@ -32,6 +32,7 @@ export function sampleController(device, previous, state, swap) {
     else if (pressed(3)) action = "assist";
   } else if (state === "drive") {
     if (primary) action = "pause";
+    else if (pressed(10)) action = "recover";
     else if (view) action = "camera";
     else if (down) action = "down";
     else if (up) action = "up";

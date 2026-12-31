@@ -66,6 +66,7 @@ function navigate(recenter = false) {
   const previous = page;
   page = section.id;
   body.dataset.page = page;
+  sound.visit(outsideKey() || tripKey() || page);
   sound.orient(tripKey() || page, 0);
   body.classList.toggle("detail", section.classList.contains("detail"));
   for (const el of sections) el.hidden = el !== section;

@@ -30,6 +30,23 @@ Tap the circuit name or press L to see the routes. Choose **Circuit race** for
 two laps or **Time trial** for a standing lap against your best ghost. Select
 **Start race** or press Space.
 
+The 300ZX and motorcycles start in manual. The Volvo and Ranger start in
+automatic. Select **Shifts** to change the gearbox for this vehicle. In
+either mode you steer, brake and choose when to get back on the gas.
+
+On your first lap try Orchard Hills. Use the distance boards as landmarks.
+Brake on the approach and ease off as you turn in. Watch for the inside
+kerb. Start feeding in throttle as you open the steering. If you run wide,
+back off and use less lock so the front tyres can grip again. A hard turn
+under power can break the rear loose.
+
+The three marks under the clock show your sectors. Green beats your
+previous best at that split. Orange means you have time to find. A struck
+clock means the lap still counts towards the race, but cannot replace your
+best or your ghost. Hitting a rail, cutting past the kerb or using
+**Recover** invalidates the lap. Recovery puts you back on the road at a
+standstill and the clock continues to run.
+
 ![All seven vehicles are available in the selection screen](images/garage-seven.webp)
 
 ### Drive on a phone
@@ -42,8 +59,8 @@ two laps or **Time trial** for a standing lap against your best ghost. Select
    you to accelerate. Pull it toward you to brake. Hold the brake at a stop
    for reverse.
 3. Swipe up to shift up or down to shift down. Use either side of the road
-   view. Each swipe shifts once. Turn **Shift assist** off for manual control.
-   With assist on, a swipe takes over for 2.4 seconds. The tachometer shows
+   view. Each swipe shifts once. Select **Manual** to hold each gear.
+   In **Auto**, a swipe takes over for 2.4 seconds. The tachometer shows
    the current gear, including R for reverse.
 4. Watch the dot for steering and pedal travel. Green shows throttle and
    orange shows brake pressure, with a percentage below. Tap **Center** to
@@ -53,9 +70,11 @@ two laps or **Time trial** for a standing lap against your best ghost. Select
 ![Choosing a course, checking tilt and racing with the Ranger](images/arcade-mobile.webp)
 
 You can also enable tilt during a race. To switch back, use **Pause → Tilt →
-Use buttons**. Hold steering and a pedal together, then swipe over the road
-or tap − and + to change gears. These controls also work without motion
-access. The camera icon cycles views, including the cabinet monitor.
+Use buttons**. Hold an arrow with one thumb and a pedal with the other.
+Slide either thumb towards the middle of its pair to reduce steering or
+pedal pressure. Slide through the middle to reverse direction or change
+pedals. Swipe vertically to shift without letting go, or tap − and +.
+These controls also work without motion access. The camera icon cycles views, including the cabinet monitor.
 
 ### Pick a course
 
@@ -78,7 +97,8 @@ four-vehicle mixed field. Every entry can run a time trial on every course.
 | ← → / A D | Steer |
 | Q / left Shift | Shift down |
 | E / right Shift | Shift up |
-| T | Toggle shift assist. With assist on, a manual shift temporarily overrides it. |
+| T | Switch between manual and automatic shifting |
+| R while driving | Recover a stuck or spun vehicle |
 | C | Cycle through chase, nose, far and cabinet views |
 | V | Toggle the live monitor and moving cabinet controls |
 | M | Mute or restore engine and road sounds |
@@ -149,7 +169,20 @@ software, music or game assets are required.
 - Each [circuit](../docs/portfolio/arcade/circuit.js) supplies one continuous road
   to the 3D mesh, cameras, minimap, opponents and replay. The
   [simulation](../docs/portfolio/arcade/simulation.js) runs in 1/60-second steps.
+  Each step includes two tyre calculations. Speed, side slip and yaw
+  evolve in vehicle coordinates. The road supplies the surface and
+  boundaries. The racing line and braking profile are for opponents.
+  Their pace is independent of how far ahead or behind you are.
   The game pauses when focus is lost.
+- The handling model takes cues from the
+  [single-track vehicle model](https://www.mathworks.com/help/driving/ref/bicyclemodel.html)
+  and [combined tyre forces](https://www.racecar-engineering.com/tech-explained/tyre-dynamics/).
+  The motorcycle model uses virtual steering and lean. It approximates the
+  feel of a turn without simulating rider balance.
+- The [engine](../docs/portfolio/arcade/engine.js) mixes pulses over two
+  crank revolutions, intake, tyre scrub, passing engines and shift linkage.
+  [Pulse train synthesis](https://eurasip.org/Proceedings/Eusipco/Eusipco2026/pdfs/0000076.pdf)
+  informed the sound design. Engine tuning is specific to this game.
 - [Tilt driving](../docs/portfolio/arcade/tilt.js) uses the
   [device axes](https://developer.mozilla.org/en-US/docs/Web/API/Device_orientation_events/Orientation_and_motion_data_explained)
   and [screen angle](https://www.w3.org/TR/screen-orientation/) to keep steering
@@ -157,8 +190,8 @@ software, music or game assets are required.
   cabinet or choosing touch buttons removes the sensor listeners.
 - The page saves the last vehicle, circuit, mode, pedal, sound and shifting
   preferences, best laps and replay samples under `garage-seven.v1.`.
-  Each course, vehicle and event has a separate record. Cape Meridian keeps
-  its earlier storage keys. With storage disabled, best laps last for the
+  Each course, vehicle and event has a separate record. The new records use
+  the `grip2.` subkey so old times stay separate. With storage disabled, best laps last for the
   session. Nothing is uploaded.
 - The page uses WebGL 2. With it disabled, visitors can view a still of
   the cabinet and read about the conversion. All assets are local to the
@@ -214,6 +247,7 @@ for external requests. Chromium sensor emulation and scripted events cover
 calibration, permission denial, missing samples, screen rotation, swipes with
 either thumb and fallback controls. These tests simulate phone input.
 
-The optional `--full-lap` checks a real-time finish, reload, saved replay and
+The optional `--full-lap` uses a virtual gamepad to steer, accelerate and
+brake. It checks a real-time finish, reload, saved replay and
 record separation across events and courses. Screenshots go to the ignored
 `test-results/` directory.

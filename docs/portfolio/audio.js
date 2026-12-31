@@ -140,6 +140,62 @@ export function setupSound(button) {
       bus.started = false;
     }
   }
+  // One small on-demand sound sheet. Stop any previous movement when
+  // someone skips directly through the build or navigates back quickly.
+  let movement,
+    movementSource,
+    stop,
+    sequence = 0;
+  const actions = {
+    steps: [0, 1.5, 0.27, 1.04],
+    hood: [1.5, 1, 0.31, 0.92],
+    hinge: [2.5, 3.4, 0.145, 1.28],
+    coin: [5.9, 0.82, 0.31, 1],
+    push: [6.72, 0.72, 0.2, 1.04],
+  };
+  function endMovement() {
+    sequence++;
+    if (movementSource) {
+      movementSource.gain.gain.setTargetAtTime(0, context.currentTime, 0.022);
+      movementSource.node.stop(context.currentTime + 0.13);
+      movementSource = null;
+    }
+  }
+  async function action(key) {
+    if (!context || !active()) return;
+    endMovement();
+    const id = sequence;
+    try {
+      movement ??= buffer("./movement.mp3");
+      const data = await movement;
+      if (id !== sequence || !active()) return;
+      const [start, length, level, rate] = actions[key];
+      const gain = context.createGain();
+      gain.gain.value = level;
+      gain.connect(master);
+      const node = source(data, gain);
+      node.playbackRate.value = rate;
+      node.onended = () => {
+        gain.disconnect();
+        if (movementSource?.node === node) movementSource = null;
+      };
+      movementSource = { node, gain };
+      node.start(0, start, length);
+    } catch {
+      movement = null;
+    }
+  }
+  function visit(next) {
+    const prior = stop;
+    stop = next;
+    if (!prior || prior === next || !context || !active()) return;
+    endMovement();
+    if (next === "volvo" && !["spark", "intake", "cooling"].includes(prior)) action("hood");
+    else if (next === "house" && !["aisle", "galley"].includes(prior)) action("hinge");
+    else if (next === "arcade") action("coin");
+    else if ((next === "driveway" && prior === "home") || (prior === "driveway" && next === "home"))
+      action("steps");
+  }
   function click(index = 1) {
     if (!active() || !context) return;
     if (!clips) {
@@ -236,6 +292,7 @@ export function setupSound(button) {
       return;
     }
     if (!active()) {
+      endMovement();
       label();
       if (!master) return;
       master.gain.setTargetAtTime(0, context.currentTime, 0.018);
@@ -289,10 +346,20 @@ export function setupSound(button) {
     const el = e.target.closest("a,button");
     if (!el || (e.defaultPrevented && el.matches(".pin"))) return;
     const hash = el.hash;
-    click(hash === "#compression" ? 2 : hash === "#arcade" || el.id === "play" ? 3 : 1);
+    if (el.id === "panel-test" || el.dataset.part) return void action("push");
+    if (
+      hash === "#arcade" ||
+      hash === "#driveway/volvo" ||
+      hash === "#driveway/rv/house" ||
+      (hash === "#driveway" && stop === "home") ||
+      (hash === "#home" && stop === "driveway")
+    )
+      return;
+    click(hash === "#compression" ? 2 : el.id === "play" ? 3 : 1);
   });
   return {
     engine,
+    visit,
     orient,
     pause(value) {
       paused = value;
