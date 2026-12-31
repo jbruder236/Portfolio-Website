@@ -115,6 +115,40 @@ def views(browser, url, destination, group, tall):
         raise RuntimeError(errors)
 
 
+def closeups(browser, url, destination):
+    page = browser.new_page(
+        viewport={"width": 1200, "height": 800},
+        reduced_motion="reduce",
+        device_scale_factor=1.45,
+    )
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.add_init_script(KEEP_FRAME)
+    page.route(url + "table", lambda route: route.fulfill(
+        content_type="text/html",
+        body=('<!doctype html><link rel="icon" href="data:,">'
+              '<body style="margin:0"><canvas id="garage" style="width:100vw;height:100vh"></canvas>'),
+    ))
+    page.goto(url + "table")
+    page.evaluate(Path(__file__).with_name("closeups.js").read_text(encoding="utf-8"))
+    page.wait_for_function("window.cabinetReady()")
+    for key in ("entrance", "notebook", "controller", "motorcycle", "assembled", "mail"):
+        page.evaluate("key => window.take(key)", key)
+        entrance = key == "entrance"
+        name = "outside/looking-in" if entrance else "stills/" + key
+        save(page, destination, name, 960 if entrance else 1296, 0.805, 1200)
+    page.goto(url + "#arcade")
+    page.wait_for_selector("body.ready")
+    page.click("#inspect-full")
+    for key in ("shell", "controls", "pedals", "rear"):
+        page.eval_on_selector(f'[data-part="{key}"]', "button => button.click()")
+        name = "arcade/fallback" if key == "shell" else "stills/" + key
+        save(page, destination, name, 1296, 0.812, 1900)
+    page.close()
+    if errors:
+        raise RuntimeError(errors)
+
+
 def render(groups, channel):
     with TemporaryDirectory() as tmp, sync_playwright() as pw:
         target = Path(tmp)
@@ -122,9 +156,13 @@ def render(groups, channel):
             Thread(target=server.serve_forever, daemon=True).start()
             try:
                 browser = pw.chromium.launch(channel=channel, args=["--enable-gpu", "--mute-audio"])
+                url = f"http://127.0.0.1:{server.server_port}/"
                 for group in groups:
+                    if group == "closeups":
+                        closeups(browser, url, target)
+                        continue
                     for tall in (True, False):
-                        views(browser, f"http://127.0.0.1:{server.server_port}/", target, group, tall)
+                        views(browser, url, target, group, tall)
                 browser.close()
             finally:
                 server.shutdown()
@@ -136,7 +174,7 @@ def render(groups, channel):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("groups", choices=["garage", "driveway", "details", "road"], nargs="+")
+    parser.add_argument("groups", choices=["garage", "driveway", "details", "road", "closeups"], nargs="+")
     parser.add_argument("--channel", help="Installed Chromium distribution, e.g. chrome")
     args = parser.parse_args()
     render(args.groups, args.channel)

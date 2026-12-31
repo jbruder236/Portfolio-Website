@@ -80,7 +80,7 @@ const compact = matchMedia("(max-aspect-ratio: 1/1)");
 const canvas = document.querySelector("#garage");
 const gl = canvas.getContext("webgl2", { alpha: false, antialias: false });
 
-export function startScene({ sound, mixer, initial, word, mark, play, fallback }) {
+export function startScene({ sound, mixer, initial, word, mark, play, fallback, resume }) {
   if (!gl) return null;
   let current = initial,
     invalidate = request,
@@ -94,17 +94,14 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
   const desk = document.querySelector("#lights");
   const notebook = document.querySelector("#compression");
   const about = document.querySelector("#about");
-  const fit = document.querySelector("#bodywork"),
-    ride = document.querySelector("#ride-gs");
-  let assembly,
-    loading,
-    fitted = false,
-    bikeBox;
+  const fit = document.querySelector("#bodywork");
+  let assembly, loading, bikeBox;
   function prepareBike() {
     if (assembly || loading) return;
     loading = import("./bodywork.js")
       .then(({ bodywork }) => {
         assembly = bodywork(room, sound);
+        assembly.set(fit.getAttribute("aria-pressed") === "true");
         fit.hidden = false;
         invalidate();
       })
@@ -113,19 +110,6 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
         console.warn("Bodywork unavailable", error);
       });
   }
-  fit.onclick = () => {
-    if (current !== "about" || !assembly) return;
-    fitted = !fitted;
-    assembly.set(fitted);
-    const label = fitted ? "Show frame" : "Fit bodywork";
-    fit.querySelector("span").textContent = label;
-    fit.setAttribute(
-      "aria-label",
-      fitted ? "Show frame of the Suzuki GS1150ES" : "Fit bodywork to the Suzuki GS1150ES",
-    );
-    ride.hidden = !fitted;
-    invalidate();
-  };
   function overBike(e) {
     return (
       current === "about" &&
@@ -158,12 +142,11 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
   });
   let showBoard = true,
     screens,
-    probePress,
     code = "flow";
   let fullRoom = initial === "lights" && body.classList.contains("light-room");
   function frameRig(board) {
     mixer.sample(-1);
-    probePress = null;
+    resetProbe();
     canvas.style.cursor = "";
     showBoard = board;
     angle.querySelector("span").textContent = board ? "See monitor" : "See controller";
@@ -186,44 +169,7 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
     );
     return pickControl(raycaster.ray, screens, showBoard);
   }
-  canvas.addEventListener("pointerdown", (e) => {
-    if (!atRig() || !e.isPrimary || e.button !== 0) return;
-    const target = control(e);
-    if (target < 0) return mixer.sample(-1);
-    probePress = { id: e.pointerId, target };
-    canvas.setPointerCapture(e.pointerId);
-    if (showBoard) mixer.sample(target, true);
-  });
-  canvas.addEventListener("pointermove", (e) => {
-    if (!atRig()) return;
-    const target = control(e);
-    if (e.pointerType !== "touch")
-      canvas.style.cursor = target < 0 ? "" : showBoard ? "crosshair" : "pointer";
-    if (probePress?.id === e.pointerId && showBoard && target >= 0) mixer.sample(target, true);
-  });
-  function release(e) {
-    if (probePress?.id !== e.pointerId) return;
-    const { target } = probePress;
-    probePress = null;
-    if (!atRig() || e.type !== "pointerup") return mixer.sample(-1);
-    if (showBoard) mixer.sample(mixer.group);
-    else if (control(e) === target) mixer.band(target);
-  }
-  for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
-    canvas.addEventListener(type, release);
-  canvas.addEventListener("keydown", (e) => {
-    if (!atRig() || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!showBoard) {
-      if (!e.repeat && /^[1-6]$/.test(e.key)) mixer.band(Number(e.key) - 1);
-      return;
-    }
-    const current = mixer.group;
-    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: -10, ArrowDown: 10 }[e.key];
-    if (step || e.key === "Home" || e.key === "End") {
-      e.preventDefault();
-      mixer.sample(e.key === "End" ? 99 : e.key === "Home" || current < 0 ? 0 : clamp(current + step, 0, 99));
-    }
-  });
+  const resetProbe = mixer.connect(canvas, atRig, control, () => showBoard);
   const device = garageDevice(canvas, gl);
   let texture,
     upright,
@@ -232,7 +178,7 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
     step = 0;
   const inspector = inspectCabinet({
     canvas,
-    active: () => current === "arcade",
+    active: () => current === "arcade" && !lost,
     reset: () => invalidate(),
     reduced: reduce,
     compact,
@@ -507,13 +453,16 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
       },
     });
   }
-  let letter, openingLetter;
+  let letter, openingLetter, cardOpen;
   function prepareCard() {
     if (letter || openingLetter || !screens?.envelope) return;
     openingLetter = Promise.all([import("./mail.js"), document.fonts.ready])
       .then(([{ post }]) => {
         letter = post({ room, screen: screens.envelope, sound, reduce });
-        if (current === "contact") invalidate();
+        if (current === "contact") {
+          if (cardOpen != null) letter.restore(cardOpen);
+          invalidate();
+        }
       })
       .catch((error) => {
         openingLetter = null;
@@ -553,8 +502,13 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
         console.warn("Notebook preview", err);
       });
   }
+  let pendingVisit = false;
   function visit() {
     for (const [name, site] of sites) if (name !== current) site.world?.leave();
+    // The visitor can browse the stills while the context is down. Wait
+    // to allocate buffers or compile shaders until their last choice is known.
+    pendingVisit = lost;
+    if (lost) return;
     const site = sites.get(current);
     if (!site) {
       if (!room) enterRoom();
@@ -574,6 +528,11 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
     site.opening = site
       .load()
       .then(async ({ outdoors }) => {
+        if (lost || current !== name) {
+          site.opening = null;
+          if (current === name) pendingVisit = true;
+          return;
+        }
         const world = outdoors({
           ...device,
           roomAtlas: () => ({ atlas: roomAtlas(), bodywork: () => assembly?.throughDoor() }),
@@ -583,14 +542,19 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
           sound,
           active: () => !!site.world && current === name && !lost && !paused,
         });
+        site.preparing = world;
         await world.ready;
+        if (site.preparing !== world) return;
+        site.preparing = null;
         site.world = world;
-        if (current === name) {
+        if (current === name && !lost) {
           world.enter();
           request();
         }
       })
       .catch((error) => {
+        if (site.world) return;
+        site.preparing = null;
         console.warn("Could not open " + name, error);
         if (current === name) body.classList.add("yard-error");
         site.opening = null;
@@ -606,6 +570,12 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
       setTimeout(() => body.classList.remove("arriving"), 540);
     }
     body.classList.add("ready");
+    const state = resume();
+    if (current === "arcade" && state?.part) inspector.show(state.part, false);
+    if (current === "contact" && state?.card != null) {
+      cardOpen = state.card;
+      letter?.restore(cardOpen);
+    }
   }
   function draw(time) {
     raf = 0;
@@ -669,14 +639,17 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
   function select(name, recenter = false) {
     look.stop();
     press = null;
-    if (current === "contact" && name !== current) letter?.hide();
+    if (current === "contact" && name !== current) {
+      cardOpen = null;
+      letter?.hide();
+    }
     if (current === "compression" && name !== current && book) {
       book.close();
       paintWord(texture, word, step);
     }
     if (current === "about" || current === "lights") canvas.style.cursor = "";
     if (current === "lights") {
-      probePress = null;
+      resetProbe();
       mixer.sample(-1);
     }
     const wasWide = fullRoom;
@@ -706,16 +679,28 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     lost = true;
+    resetProbe();
     look.stop();
-    for (const site of sites.values()) site.world?.release();
+    for (const [name, site] of sites) {
+      // Compilation can still be in flight. Its programs belong to the
+      // lost context, but the CPU scene is ready for the next render.
+      if (site.preparing) {
+        site.world = site.preparing;
+        site.preparing = null;
+        if (current === name) pendingVisit = true;
+      }
+      site.world?.release();
+    }
     room?.release();
     fallback();
   });
   canvas.addEventListener("webglcontextrestored", () => {
     mixer.restore();
+    if (current === "compression" && !pendingVisit) book?.open(word, step, trace);
     room?.restore();
     for (const site of sites.values()) site.world?.restore();
     lost = false;
+    if (pendingVisit) visit();
     invalidate();
   });
   document.addEventListener("visibilitychange", () => {
@@ -741,6 +726,10 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
     get cabinet() {
       return inspector.model;
     },
+    fitBodywork(fitted) {
+      assembly?.set(fitted);
+      invalidate();
+    },
     reframe() {
       invalidate();
     },
@@ -764,6 +753,7 @@ export function startScene({ sound, mixer, initial, word, mark, play, fallback }
       word = example;
       step = page;
       trace = selected;
+      if (lost) return;
       if (current === "compression" && book) book.write(word, step, trace);
       else if (texture) {
         paintWord(texture, word, step);

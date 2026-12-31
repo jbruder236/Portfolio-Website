@@ -2725,3 +2725,116 @@ body.ready.light-room.explored .room-tools > span {
   #arcade #play { padding-inline: 7px; font-size: 12px; }
   #arcade .actions .code-link { min-width: 28px; }
 }
+
+/* The working paper, Pi board and card use the same print coordinates as
+   the 3D room. Fit each shot into the space left by the project copy. */
+body[data-page].static.studying:not(.ready) .stage {
+  overflow: hidden;
+  background: #0b0b14;
+}
+body[data-page].static.studying:not(.ready) .stage::before {
+  content: "";
+  position: absolute;
+  inset: -30px;
+  height: auto;
+  background: var(--still) center / cover no-repeat;
+  filter: blur(19px);
+  opacity: 0.42;
+}
+body[data-page].static.studying:not(.ready) .shade {
+  z-index: 1;
+  background: linear-gradient(90deg, #080813fc, #080914d1 calc(var(--study-edge) - 28px), transparent calc(var(--study-edge) + 34px));
+}
+.still {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  aspect-ratio: 3 / 2;
+  background: var(--still) center / 100% 100% no-repeat;
+  mask-image: linear-gradient(90deg, transparent, black 14%, black 86%, transparent),
+    linear-gradient(transparent, black 13%, black 87%, transparent);
+  mask-composite: intersect;
+}
+[data-page="arcade"] .still {
+  mask-image: linear-gradient(90deg, transparent, black 14%, black 86%, transparent),
+    linear-gradient(transparent, black 7%, black 93%, transparent);
+}
+body[data-page="about"] .still {
+  pointer-events: auto;
+  cursor: pointer;
+}
+body.static.studying #about #bodywork { display: inline-flex; }
+body.static.studying #arcade .assembly { display: flex; }
+body.static.studying #arcade .arcade-static {
+  margin-top: 0.5em;
+  font-size: 13px;
+  line-height: 1.24;
+  color: #d8d6db;
+}
+body.static.studying #arcade .actions { margin-top: 12px; }
+body.static.studying .still canvas,
+.still-mail {
+  position: absolute;
+  inset: auto;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+}
+body.static.studying .still .spread {
+  top: 20%;
+  left: 21.33333%;
+  width: 57.33333%;
+  height: 60%;
+  filter: sepia(0.28) brightness(0.966);
+}
+body.static.studying .still .pixels {
+  top: 32.53571%;
+  left: 52.61905%;
+  width: 23.80952%;
+  height: 35.71429%;
+  cursor: crosshair;
+}
+.still-mail {
+  left: 41%;
+  top: 56%;
+  width: 19%;
+  height: 18%;
+  min-height: 40px;
+  touch-action: manipulation;
+  border-radius: 7px;
+}
+.still-mail .pin {
+  display: grid;
+  place-items: center;
+  left: auto;
+  top: auto;
+  bottom: -18px;
+  right: -18px;
+}
+.still-mail[aria-expanded="true"] {
+  left: 22%;
+  top: 26.9%;
+  width: 56%;
+  height: 46.2%;
+  box-shadow: 0 12px 34px #03040b80;
+}
+body.static.studying .still-mail canvas { border-radius: 1.5%; }
+.still-mail[aria-expanded="true"] .pin {
+  top: -19px;
+  right: -19px;
+  bottom: auto;
+}
+.still-mail[aria-expanded="true"] .pin::after { transform: rotate(45deg); }
+@media (orientation:portrait) {
+  body[data-page].static.studying:not(.ready) .shade {
+    background: linear-gradient(#0809138f, transparent 12%, transparent calc(var(--study-edge) - 36px), #080910cd calc(var(--study-edge) + 16px), #090a10 79%);
+  }
+  body[data-page].static.studying:not(.ready) main section:not(#home) {
+    max-height: calc(100dvh - var(--rail) - min(29dvh, 171px));
+  }
+}
+@media (max-height:670px) {
+  body.static.studying #arcade .assembly { margin-top: 4px; }
+  body.static.studying #arcade #part-story { min-height: 0; }
+  body.static.studying #arcade .actions { margin-top: 0; }
+}

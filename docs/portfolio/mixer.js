@@ -55,7 +55,7 @@ export function createMixer(sound, invalidate) {
     probeTimer,
     swipe,
     suppressClick = false,
-    boardOnly = false,
+    renderBoard = null,
     timer,
     warning,
     active = false;
@@ -126,7 +126,63 @@ export function createMixer(sound, invalidate) {
     probe = group;
     panel.classList.toggle("sampling", probe >= 0);
     swatch.hidden = probe < 0;
-    if (active) invalidate();
+    if (active) {
+      if (renderBoard) preview();
+      else invalidate();
+    }
+  }
+  // The panel in the room and the orthographic drawing share one probe.
+  // Only conversion from a screen position to a group depends on the view.
+  function connect(canvas, atRig, control, board = () => true) {
+    let probePress;
+    canvas.addEventListener("pointerdown", (e) => {
+      if (!atRig() || !e.isPrimary || e.button !== 0) return;
+      const target = control(e);
+      if (target < 0) return sample(-1);
+      probePress = { id: e.pointerId, target };
+      canvas.setPointerCapture(e.pointerId);
+      if (board()) sample(target, true);
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      if (!atRig()) return;
+      const target = control(e);
+      if (e.pointerType !== "touch")
+        canvas.style.cursor = target < 0 ? "" : board() ? "crosshair" : "pointer";
+      if (probePress?.id === e.pointerId && board() && target >= 0) sample(target, true);
+    });
+    function release(e) {
+      if (probePress?.id !== e.pointerId) return;
+      const { target } = probePress;
+      probePress = null;
+      if (!atRig() || e.type !== "pointerup") return sample(-1);
+      if (board()) sample(probe);
+      else if (control(e) === target) meters[target]?.button.click();
+    }
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+      canvas.addEventListener(type, release);
+    canvas.addEventListener("keydown", (e) => {
+      if (!atRig() || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!board()) {
+        if (!e.repeat && /^[1-6]$/.test(e.key)) meters[Number(e.key) - 1].button.click();
+        return;
+      }
+      const current = probe;
+      const step = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: -10, ArrowDown: 10 }[e.key];
+      if (step || e.key === "Home" || e.key === "End") {
+        e.preventDefault();
+        sample(
+          e.key === "End"
+            ? 99
+            : e.key === "Home" || current < 0
+              ? 0
+              : Math.max(0, Math.min(99, current + step)),
+        );
+      }
+    });
+
+    return () => {
+      probePress = null;
+    };
   }
   function message(text) {
     if (note.textContent !== text) note.textContent = text;
@@ -184,7 +240,7 @@ export function createMixer(sound, invalidate) {
     dimmer.style.setProperty("--amount", dimmer.value + "%");
     if (!active) return;
     if (playback) transport();
-    if (boardOnly) preview();
+    if (renderBoard) preview();
     else invalidate();
   }
   for (const key of panel.querySelectorAll("[data-light]"))
@@ -322,8 +378,8 @@ export function createMixer(sound, invalidate) {
   // Use the very same panel and data with or without a WebGL context.
   function preview() {
     clearTimeout(timer);
-    if (!boardOnly || !active || document.hidden) return;
-    draw(performance.now() / 1000, reduce.matches);
+    if (!renderBoard || !active || document.hidden) return;
+    renderBoard(draw(performance.now() / 1000, reduce.matches));
     if (!reduce.matches) timer = setTimeout(preview, 60);
   }
   document.addEventListener("visibilitychange", preview);
@@ -337,12 +393,7 @@ export function createMixer(sound, invalidate) {
   return {
     draw,
     sample,
-    get group() {
-      return probe;
-    },
-    band(index) {
-      meters[index]?.button.click();
-    },
+    connect,
     select(visible) {
       if (active === visible) return;
       active = visible;
@@ -358,12 +409,12 @@ export function createMixer(sound, invalidate) {
         draw(0, true);
       }
     },
-    fallback() {
-      boardOnly = true;
+    fallback(paint = () => {}) {
+      renderBoard = paint;
       preview();
     },
     restore() {
-      boardOnly = false;
+      renderBoard = null;
       clearTimeout(timer);
     },
   };

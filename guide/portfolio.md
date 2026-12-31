@@ -37,15 +37,21 @@ The menu has a direct list at `#projects`. With the scene focused, use arrow
 keys to turn, + or − to zoom and Home to reset. Tab to the markers or use
 the menu. Escape closes the menu, leaves a project or resets the garage.
 Reduced motion removes camera transitions, momentum and animated lighting.
-Without WebGL 2, a rendered image replaces the scene and the list still works.
-Without JavaScript the page presents the sections in reading order.
+If WebGL 2 is unavailable, open **Explore projects**. You can still follow
+a letter through the notebook, read any of the 100 LED groups, inspect four
+views of the arcade, fit the Suzuki’s bodywork and open the business card.
+The [lightweight views](../docs/portfolio/stills.js) use the same artwork,
+input handling and audio as the room. The race needs WebGL 2. Without
+JavaScript the page presents the sections in reading order.
 
 The garage, driveway and road share one WebGL context. When a visitor
 leaves a scene, [the renderer](../docs/web/resources.js) releases the mesh
 buffers and textures on the GPU. The browser keeps the geometry and artwork
 so it can draw them again without another download. Garage Seven has a
 separate context. Closing it releases the course, mirrors and cabinet screen
-and shrinks its hidden drawing buffer to one pixel.
+and shrinks its hidden drawing buffer to one pixel. If the browser loses a
+graphics context, a running race pauses. The notebook selection, lighting
+controls and road camera are still there when the context returns.
 
 ### The card in the envelope
 
@@ -202,6 +208,8 @@ prints, cabinet controls, working service bay and contact shadows.
   sets the cameras, targets and render loop. [look.js](../docs/portfolio/look.js) maps gestures.
 - [drafting.js](../docs/portfolio/drafting.js) builds the desk and travel prints.
   [bench.js](../docs/portfolio/bench.js) paints the CRT and notebook in the texture atlas.
+  [pages.js](../docs/portfolio/pages.js) handles notebook gestures and
+  [card.js](../docs/portfolio/card.js) prints the business card in both views.
 - [audio.js](../docs/portfolio/audio.js) mixes the room. [examples.js](../docs/portfolio/examples.js)
   maps levels to the preview and provides the notebook example.
   [mixer.js](../docs/portfolio/mixer.js) updates the meters and listening controls.
@@ -213,6 +221,16 @@ prints, cabinet controls, working service bay and contact shadows.
   Include new assets there. The vendored Three.js modules retain their MIT
   license. DM Sans and Space Grotesk are Latin variable fonts from Fontsource
   with their SIL Open Font Licenses in [fonts](../docs/portfolio/fonts/).
+
+After changing a workshop model, render the landing views, the tabletop
+demos and the view from the driveway. The overhead camera dimensions in
+[closeups.js](../tools/closeups.js) register the two live canvases with
+their backgrounds. Keep them in sync with the rules for `.still` in
+[site.css](../docs/portfolio/site.css).
+
+```sh
+python tools/render_views.py garage closeups
+```
 
 Run the graphics tests with a recent Node.js. The browser tests use the
 [Playwright environment](../README.md#browser-tests) and a temporary static

@@ -23,6 +23,7 @@ for (const surface of [canvas, $(".pins"), $("#yard-pins"), $("#road-pins")]) {
 const closeMenu = () => menu.close();
 let page,
   scene,
+  views,
   game,
   launching = false,
   inspecting = false,
@@ -35,6 +36,23 @@ const drives = new Map([
   ["#arcade/drive/st4", { back: "#home", vehicle: "st4" }],
 ]);
 const isDrive = (hash = location.hash) => drives.has(hash);
+
+const overview = $("#part-story").textContent.trim();
+const fit = $("#bodywork");
+fit.onclick = () => {
+  if (page !== "about") return;
+  const fitted = fit.getAttribute("aria-pressed") !== "true";
+  fit.setAttribute("aria-pressed", String(fitted));
+  fit.querySelector("span").textContent = fitted ? "Show frame" : "Fit bodywork";
+  fit.setAttribute(
+    "aria-label",
+    fitted ? "Show frame of the Suzuki GS1150ES" : "Fit bodywork to the Suzuki GS1150ES",
+  );
+  $("#ride-gs").hidden = !fitted;
+  if (scene) scene.fitBodywork(fitted);
+  else sound.mechanical();
+  views?.bike();
+};
 
 const notes = fieldNotes();
 const mixer = createMixer(sound, () => scene?.light());
@@ -159,6 +177,7 @@ function navigate(recenter = false) {
   if (drive) startGame(false);
   else if (scene) scene.select(page, recenter);
   else mountScene();
+  if (body.classList.contains("static")) showStills();
   if (note) notes.show(note);
 }
 
@@ -195,7 +214,13 @@ window.addEventListener("keydown", (e) => {
   if (body.classList.contains("full")) $("#inspect-full").click();
   else if (body.classList.contains("light-room")) location.hash = "lights";
   else if (page === "road" && body.matches(".seated,.camping,.looking")) $("#road .return").click();
-  else if (page === "contact" && $("#letter").getAttribute("aria-expanded") === "true") $("#letter").click();
+  else if (page === "contact" && views?.dismiss()) return;
+  else if (
+    page === "contact" &&
+    !body.classList.contains("static") &&
+    $("#letter").getAttribute("aria-expanded") === "true"
+  )
+    $("#letter").click();
   else if (page === "driveway") location.hash = $("#driveway .return").hash;
   else if (page !== "home") location.hash = "home";
   else scene?.select("home", true);
@@ -270,6 +295,7 @@ function writeWord() {
   }
   $(".transform").dataset.stage = stage;
   scene?.write(example, stage, selection);
+  views?.write(example, stage, selection);
 }
 word.oninput = writeWord;
 word.onfocus = () => word.select();
@@ -355,11 +381,32 @@ async function startGame(fromCabinet) {
 }
 launchButton.onclick = () => play();
 
+function mark(index) {
+  row = index;
+  writeWord();
+}
+let loadingStills;
+async function showStills() {
+  if (!views && !["lights", "compression", "arcade", "about", "contact"].includes(page)) return;
+  try {
+    if (!views) {
+      loadingStills ??= import("./stills.js");
+      const { stills } = await loadingStills;
+      if (!body.classList.contains("static")) return;
+      views ??= stills({ mixer, mark, sound, overview });
+    }
+    views.select(page, example, stage, traceByte(example, row));
+  } catch (error) {
+    console.warn("Workbench stills unavailable", error);
+    views?.hide();
+  }
+}
 function fallback() {
   mixer.fallback();
   setFull(false);
   body.classList.remove("ready", "outdoors");
   body.classList.add("static");
+  showStills();
 }
 
 // A race bookmark opens independently. Wait until the visitor backs out
@@ -380,9 +427,9 @@ function mountScene() {
         mixer,
         fallback,
         word: example,
-        mark(index) {
-          row = index;
-          writeWord();
+        mark,
+        resume() {
+          return views?.hide();
         },
         play,
       });

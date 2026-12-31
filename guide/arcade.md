@@ -366,9 +366,12 @@ set the pose in the live view and at any point in a replay.
   Each course, vehicle and event has a separate record. The new records use
   the `grip2.` subkey so old times stay separate. With storage disabled, best laps last for the
   session. Nothing is uploaded.
-- The page uses WebGL 2. With it disabled, visitors can view a still of
-  the cabinet and read about the conversion. All assets are local to the
-  static export.
+- Garage Seven needs WebGL 2. Without it, visitors can switch between
+  rendered views of the cabinet, wheel, pedals and PC bay. The calibration
+  demo in **Build notes** still works. Run `python tools/render_views.py closeups`
+  after changing the cabinet. The static export contains all the artwork.
+- If the browser loses graphics access mid-race, the game pauses. After
+  recovery, select **Resume** to continue at the same point on the clock.
 
 ## Optional standalone 3D model
 
