@@ -309,5 +309,5 @@ export function createModel(draft = false) {
     g.computeBoundingSphere();
     return g;
   }
-  return { group, box, panel, oval, rod, pipe, ring, surface, shell, sleeve, finish };
+  return { draft, group, box, panel, oval, rod, pipe, ring, surface, shell, sleeve, finish };
 }
