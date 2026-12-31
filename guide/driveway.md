@@ -16,7 +16,9 @@ Tab to a marker and press Enter to open it.
 Tap the object, use its marker or follow the text link below the description.
 The back link and Escape move up one level and restore the preceding overview.
 Browser Back retraces your visits. Turn all the way around in the driveway
-and aim for the open garage, or tap **JB** to face the bench.
+and aim for the open garage, or tap **JB** to face the bench. On the way around,
+the RV hides the Volvo's marker as it passes in front of it. Look past the
+garage jamb and the two motorcycles shift in perspective as you move.
 
 ## Volvo 240
 
@@ -41,6 +43,10 @@ and the [engine photographs of a 1991 244 GL](https://www.biddershighway.com/en/
 [The 1992 owner’s manual](https://volvotips.com/brochures/240-260/instruction-books/Volvo-240-owners-manual-USA-Canada-1992.pdf#page=93)
 shows the bay and accessory locations. See also the [drive belt illustration](https://volvotips.com/brochures/240-260/instruction-books/Volvo-240-owners-manual-USA-Canada-1992.pdf#page=101)
 and [engine specifications](https://volvotips.com/brochures/240-260/instruction-books/Volvo-240-owners-manual-USA-Canada-1992.pdf#page=151).
+The [lamp diagrams and photographs](https://volvotips.com/brochures/240-260/instruction-books/Volvo-240-owners-manual-USA-Canada-1992.pdf#page=119)
+in the same manual informed the corner lamps and two rows of lenses on the sedan.
+In the arcade, the lower outside lamps brighten under braking.
+
 The result is a visual interpretation of the longitudinal B230F. The belts
 follow external tangents, with pulley speeds set by their relative radii.
 While the engine runs, the selected assembly shows a slow highlight along
@@ -94,9 +100,12 @@ a portfolio model, with no live telemetry or installation specifications.
 
 The [outside modules](../docs/portfolio/outside/) load on first visit, apart from
 the menu text, styling and small silhouette in the garage. The two scenes share
-one renderer. Direct links defer room construction until you go inside. The
-exterior returns screen-sized buffers when you leave. The engine, framing and
-interior assemblies are built on demand.
+one renderer. Turning back toward the open door builds a simplified version
+of the room, using the same workshop, bikes, prints and lighting positions.
+Direct links to the engine or wiring can skip that work. Software rendering
+uses a still image for the door. Entering the room loads its full renderer.
+The exterior returns screen-sized buffers when you leave. The engine, framing
+and interior assemblies are built on demand.
 
 The [static exporter](../tools/build_portfolio.py) includes the outdoor modules
 and preview images. On devices without WebGL 2, the preview image, descriptions and navigation still work. The controls that depend on the
